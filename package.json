@@ -1,0 +1,35 @@
+{
+  "name": "1coe-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "prepare": "husky",
+    "dev": "concurrently -n shared,api,web -c cyan,green,magenta \"npm run dev -w @1coe/shared\" \"npm run dev -w @1coe/api\" \"npm run dev -w @1coe/web\"",
+    "dev:api": "npm run dev -w @1coe/api",
+    "dev:web": "npm run dev -w @1coe/web",
+    "build": "npm run build -w @1coe/shared && npm run build -w @1coe/api && npm run build -w @1coe/web",
+    "typecheck": "npm run typecheck -w @1coe/shared && npm run typecheck -w @1coe/api && npm run typecheck -w @1coe/web",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check:secrets": "node scripts/check-secrets.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.25.0",
+    "eslint-config-prettier": "^10.1.2",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.19",
+    "globals": "^16.0.0",
+    "husky": "^9.1.7",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.30.1"
+  }
+}

@@ -1,0 +1,1 @@
+export { MemorialView } from './MemorialView';
