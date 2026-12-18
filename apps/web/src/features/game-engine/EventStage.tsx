@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { apiRequest } from '../../lib/api-client';
+import { getTotalNetWorth } from '../finance/finance-engine';
 import type { GameRunState, StatDelta, StoryletChoice } from './types';
 
 interface EventStageProps {
@@ -76,7 +77,7 @@ export function EventStage({
           name: trimmed,
           age: run.age,
           province: run.province.name,
-          netWorth: run.cash + run.savings,
+          netWorth: getTotalNetWorth(run),
           seed: run.seed,
           endingTitle: run.endingTitle ?? 'ตำนาน CoE',
           playstyle,
@@ -92,7 +93,7 @@ export function EventStage({
   }
 
   if (run.isEnded) {
-    const netWorth = run.cash + run.savings;
+    const netWorth = getTotalNetWorth(run);
     return (
       <div className="rounded-2xl border border-amber-500/30 bg-[#12151b] p-5 sm:p-6">
         <div className="flex items-center gap-2 text-amber-400">

@@ -25,6 +25,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useState } from 'react';
+import { getTotalNetWorth } from '../finance/finance-engine';
 import { getStageLabel } from './engine';
 import type { GameRunState, GameSpeed } from './types';
 
@@ -72,7 +73,7 @@ export function ControlDeck({
   onNewRun,
 }: ControlDeckProps) {
   const [seedDraft, setSeedDraft] = useState('');
-  const netWorth = run.cash + run.savings;
+  const netWorth = getTotalNetWorth(run);
 
   function handleSeedSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

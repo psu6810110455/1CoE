@@ -1,3 +1,4 @@
+import { getTotalNetWorth } from '../../finance/finance-engine';
 import type { GameRunState } from '../types';
 
 export interface EndingDefinition {
@@ -7,7 +8,7 @@ export interface EndingDefinition {
 }
 
 export function evaluateEnding(state: GameRunState): EndingDefinition | null {
-  const netWorth = state.cash + state.savings;
+  const netWorth = getTotalNetWorth(state);
   const hasFlag = (flag: string) => state.flags.includes(flag);
 
   if (state.stats.hp <= 0) {
@@ -26,7 +27,10 @@ export function evaluateEnding(state: GameRunState): EndingDefinition | null {
     };
   }
 
-  if (netWorth <= -80000 && hasFlag('loan_shark_debt')) {
+  if (
+    netWorth <= -120000 &&
+    (hasFlag('loan_shark_debt') || state.finance.debts['loan-shark'] > 0)
+  ) {
     return {
       id: 'loan-shark-collapse',
       title: 'ตำนานหนี้นอกระบบประตู 108',
@@ -34,7 +38,7 @@ export function evaluateEnding(state: GameRunState): EndingDefinition | null {
     };
   }
 
-  if (netWorth <= -100000) {
+  if (netWorth <= -150000) {
     return {
       id: 'bankrupt-yolo',
       title: 'ผู้กล้าซิ่งวัดดวงแห่งแดนใต้',

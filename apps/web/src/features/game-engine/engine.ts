@@ -1,4 +1,13 @@
 import type { Playstyle } from '@1coe/shared';
+import {
+  createInitialFinanceState,
+  getEconomyMultiplier,
+  getMonthlyAssetUpkeep,
+  getMonthlyDebtInterest,
+  getMonthlyPassiveIncome,
+  getTotalNetWorth,
+  safeNum,
+} from '../finance/finance-engine';
 import { evaluateEnding } from './data/endings';
 import { FAMILY_OCCUPATIONS } from './data/occupations';
 import { SOUTHERN_PROVINCES } from './data/provinces';
@@ -6,12 +15,14 @@ import rawStorylets from './data/storylets.json';
 import { CHARACTER_TRAITS } from './data/traits';
 import type {
   CharacterTrait,
+  ChoiceSource,
   GameRunState,
   LifePhase,
   SouthernSeason,
   StatDelta,
   Storylet,
   StoryletChoice,
+  TimelineCategory,
 } from './types';
 
 const STORYLETS = rawStorylets as Storylet[];
@@ -35,7 +46,7 @@ export function mulberry32Step(state: number): [number, number] {
 }
 
 function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
+  return Math.max(min, Math.min(max, safeNum(value, min)));
 }
 
 export function getSeasonFromMonth(month: number): SouthernSeason {
@@ -68,6 +79,54 @@ export function getStageLabel(state: Pick<GameRunState, 'age' | 'phase' | 'unive
     return 'Principal / Founder';
   }
   return 'วัยเกษียณแดนใต้';
+}
+
+function classifyStorylet(event: Storylet): TimelineCategory {
+  if (event.isCritical) return 'milestone';
+  const combined = `${event.id} ${event.tag} ${event.title}`.toLowerCase();
+  if (combined.includes('nurse') || combined.includes('wedding') || combined.includes('ความรัก')) {
+    return 'love';
+  }
+  if (
+    combined.includes('loan') ||
+    combined.includes('gambling') ||
+    combined.includes('freelance') ||
+    combined.includes('cafe') ||
+    combined.includes('การเงิน') ||
+    combined.includes('ลงทุน') ||
+    combined.includes('รายได้')
+  ) {
+    return 'finance';
+  }
+  if (
+    combined.includes('sart') ||
+    combined.includes('ramadan') ||
+    combined.includes('vegetarian') ||
+    combined.includes('shrine') ||
+    combined.includes('nangtalung') ||
+    combined.includes('kolae') ||
+    combined.includes('dialect') ||
+    combined.includes('วัฒนธรรม') ||
+    combined.includes('ภูมิปัญญา')
+  ) {
+    return 'culture';
+  }
+  return 'coe';
+}
+
+function computeImpactScore(event: Storylet, delta: StatDelta): number {
+  const statMagnitude =
+    Math.abs(delta.hp ?? 0) +
+    Math.abs(delta.sanity ?? 0) +
+    Math.abs(delta.tech ?? 0) +
+    Math.abs(delta.social ?? 0) +
+    Math.round(Math.abs(delta.gpa ?? 0) * 40);
+  const moneyMagnitude = Math.min(
+    35,
+    Math.round((Math.abs(delta.cash ?? 0) + Math.abs(delta.savings ?? 0)) / 8000),
+  );
+  const criticalBonus = event.isCritical ? 25 : 0;
+  return clamp(statMagnitude + moneyMagnitude + criticalBonus, 5, 100);
 }
 
 function interpolateText(text: string, state: GameRunState): string {
@@ -234,6 +293,8 @@ export function createInitialRun(seedInput?: string): GameRunState {
     (trait1.cashBonus ?? 0) +
     (trait2.cashBonus ?? 0);
   const startingSavings = province.startingSavings + occupation.startingSavings;
+  const initialFinance = createInitialFinanceState(6);
+  const initialNetWorth = startingCash + startingSavings;
 
   const baseState: GameRunState = {
     seed,
@@ -249,6 +310,11 @@ export function createInitialRun(seedInput?: string): GameRunState {
     stats,
     cash: startingCash,
     savings: startingSavings,
+    finance: {
+      ...initialFinance,
+      monthlyIncome: Math.round(occupation.annualSupport / 12),
+      monthlyExpense: 1800,
+    },
     university: {
       enrolled: false,
       graduated: false,
@@ -273,7 +339,20 @@ export function createInitialRun(seedInput?: string): GameRunState {
         eventTitle: `ถือกำเนิดที่จ.${province.name} ครอบครัว${occupation.name}`,
         choiceLabel: `Trait: ${trait1.name} / ${trait2.name}`,
         summary: `${province.dialectFlavor} • ${occupation.description}`,
+        source: 'auto',
+        category: 'milestone',
+        impactScore: 80,
         delta: { cash: startingCash, savings: startingSavings },
+      },
+    ],
+    lifeHistory: [
+      {
+        age: 6,
+        label: '6 ปี',
+        netWorth: initialNetWorth,
+        hp: stats.hp,
+        sanity: stats.sanity,
+        eventTitle: `เกิดที่จ.${province.name} (${occupation.name})`,
       },
     ],
     financeLog: [
@@ -348,15 +427,44 @@ export function pickChoiceByPolicy(
   return event.choices.find((c) => c.style === preferred) ?? event.choices[0];
 }
 
-export function applyChoiceToRun(state: GameRunState, choice: StoryletChoice): GameRunState {
+export function applyChoiceToRun(
+  state: GameRunState,
+  choice: StoryletChoice,
+  source: ChoiceSource = 'manual',
+): GameRunState {
   if (state.isEnded || !state.currentEvent) {
     return state;
+  }
+
+  const eventCategory = classifyStorylet(state.currentEvent);
+  const items = state.finance.items;
+  const effectiveDelta: StatDelta = { ...choice.delta };
+
+  if (items.includes('senior-cheatsheet') && state.phase === 'university') {
+    if ((effectiveDelta.gpa ?? 0) !== 0 || (effectiveDelta.tech ?? 0) > 0) {
+      effectiveDelta.gpa = Number(((effectiveDelta.gpa ?? 0) + 0.06).toFixed(2));
+    }
+  }
+  if (items.includes('snooker-cue') && (effectiveDelta.social ?? 0) > 0) {
+    effectiveDelta.social = (effectiveDelta.social ?? 0) + 4;
+  }
+  if (items.includes('khanom-la') && eventCategory === 'culture') {
+    effectiveDelta.sanity = (effectiveDelta.sanity ?? 0) + 4;
+  }
+  if (items.includes('luang-phor-thuad') && state.currentEvent.isCritical) {
+    if ((effectiveDelta.cash ?? 0) < 0) {
+      effectiveDelta.cash = Math.round((effectiveDelta.cash ?? 0) * 0.75);
+    }
+    if ((effectiveDelta.gpa ?? 0) < 0) {
+      effectiveDelta.gpa = Number(((effectiveDelta.gpa ?? 0) * 0.5).toFixed(2));
+    }
   }
 
   let nextAge = state.age;
   let nextMonth = state.month;
   let nextPhase: LifePhase = state.phase;
   const uni = { ...state.university };
+  const monthsElapsed = state.phase === 'university' ? 1 : 12;
 
   if (state.phase === 'childhood') {
     nextAge += 1;
@@ -379,8 +487,8 @@ export function applyChoiceToRun(state: GameRunState, choice: StoryletChoice): G
     if (nextMonth === 6) {
       uni.uniYear += 1;
     }
-    uni.gpa = clamp(Number((uni.gpa + (choice.delta.gpa ?? 0)).toFixed(2)), 0.5, 4.0);
-    uni.credits += choice.delta.credits ?? 3;
+    uni.gpa = clamp(Number((uni.gpa + (effectiveDelta.gpa ?? 0)).toFixed(2)), 0.5, 4.0);
+    uni.credits += effectiveDelta.credits ?? 3;
     if (choice.add_flags?.includes('thesis_completed')) {
       uni.thesisDone = true;
     }
@@ -420,48 +528,86 @@ export function applyChoiceToRun(state: GameRunState, choice: StoryletChoice): G
 
   const nextSeason = getSeasonFromMonth(nextMonth);
 
-  let passiveCashFlow = 0;
-  if (state.phase === 'childhood') {
-    passiveCashFlow = Math.round(state.occupation.annualSupport * 0.12);
-  } else if (state.phase === 'university') {
-    const monthlySupport = Math.round(state.occupation.annualSupport / 12);
-    const monthlyDormLiving = 3200;
-    passiveCashFlow = monthlySupport - monthlyDormLiving;
-  } else if (state.phase === 'career') {
-    const degreeMultiplier = uni.graduated ? 1.25 : 0.9;
-    const annualIncome = Math.round(
-      (260000 + state.stats.tech * 5400 + state.stats.social * 2200) * degreeMultiplier,
-    );
-    const annualExpense = 210000;
-    passiveCashFlow = annualIncome - annualExpense;
-  } else {
-    passiveCashFlow = -95000;
+  const [rubRand, rngAfterRub] = mulberry32Step(state.rngState);
+  const [palmRand, rngAfterEcon] = mulberry32Step(rngAfterRub);
+  const monsoonDrift = nextSeason === 'monsoon' ? -1.5 : 1.5;
+  const nextRubberPrice = Number(
+    clamp(state.finance.rubberPrice + (rubRand - 0.5) * 14 + monsoonDrift, 42, 98).toFixed(1),
+  );
+  const nextPalmPrice = Number(
+    clamp(state.finance.palmPrice + (palmRand - 0.5) * 1.6 + monsoonDrift * 0.1, 4.2, 9.8).toFixed(
+      2,
+    ),
+  );
+
+  const nextDebts = { ...state.finance.debts };
+  if (choice.add_flags?.includes('loan_shark_debt') && nextDebts['loan-shark'] === 0) {
+    nextDebts['loan-shark'] = 25000;
+  }
+  if (choice.remove_flags?.includes('loan_shark_debt')) {
+    nextDebts['loan-shark'] = 0;
   }
 
-  const loanSharkPenalty = state.flags.includes('loan_shark_debt')
-    ? state.phase === 'university'
-      ? -1800
-      : -18000
-    : 0;
-
-  const interestRate = state.phase === 'university' ? 0.003 : 0.038;
-  const savingsInterest = Math.round(Math.max(0, state.savings) * interestRate);
-
-  const hpAgeDrift = state.phase === 'elder' ? -3 : state.age >= 48 ? -1 : 0;
-  const delta: StatDelta = {
-    hp: (choice.delta.hp ?? 0) + hpAgeDrift,
-    sanity: choice.delta.sanity ?? 0,
-    tech: choice.delta.tech ?? 0,
-    social: choice.delta.social ?? 0,
-    cash: (choice.delta.cash ?? 0) + passiveCashFlow + loanSharkPenalty,
-    savings: (choice.delta.savings ?? 0) + savingsInterest,
+  const nextFinanceBase = {
+    ...state.finance,
+    debts: nextDebts,
+    rubberPrice: nextRubberPrice,
+    palmPrice: nextPalmPrice,
   };
 
+  const econMultiplier = getEconomyMultiplier({ ...state, finance: nextFinanceBase });
+  let monthlyBaseIncome = 0;
+  let monthlyBaseExpense = 0;
+
+  if (state.phase === 'childhood') {
+    monthlyBaseIncome = Math.round((state.occupation.annualSupport / 12) * 0.35 * econMultiplier);
+    monthlyBaseExpense = 800;
+  } else if (state.phase === 'university') {
+    monthlyBaseIncome = Math.round((state.occupation.annualSupport / 12) * econMultiplier);
+    monthlyBaseExpense = 3200;
+  } else if (state.phase === 'career') {
+    const degreeMultiplier = uni.graduated ? 1.25 : 0.9;
+    const laptopBonus = state.finance.assets.includes('gaming-laptop') ? 1.08 : 1;
+    monthlyBaseIncome = Math.round(
+      ((260000 + state.stats.tech * 5400 + state.stats.social * 2200) / 12) *
+        degreeMultiplier *
+        laptopBonus,
+    );
+    monthlyBaseExpense = 17500;
+  } else {
+    monthlyBaseIncome = 6000;
+    monthlyBaseExpense = 13500;
+  }
+
+  const monthlyPassiveIncome = getMonthlyPassiveIncome(nextFinanceBase, nextSeason);
+  const monthlyAssetUpkeep = getMonthlyAssetUpkeep(nextFinanceBase);
+  const monthlyDebtInterest = getMonthlyDebtInterest(nextFinanceBase);
+
+  const totalMonthlyIncome = safeNum(monthlyBaseIncome + monthlyPassiveIncome);
+  const totalMonthlyExpense = safeNum(
+    monthlyBaseExpense + monthlyAssetUpkeep + monthlyDebtInterest,
+  );
+  const periodNetCashFlow = safeNum((totalMonthlyIncome - totalMonthlyExpense) * monthsElapsed);
+
+  const autoSaveRatio = clamp(state.finance.autoSaveRate, 0, 50) / 100;
+  const autoSavedAmount = periodNetCashFlow > 0 ? Math.round(periodNetCashFlow * autoSaveRatio) : 0;
+  const cashAfterAutoSave = periodNetCashFlow - autoSavedAmount;
+
+  const savingsRate = monthsElapsed === 1 ? 0.035 / 12 : 0.035;
+  const savingsInterest = Math.round(Math.max(0, state.savings) * savingsRate);
+
+  const friendDebtSocialPenalty = nextDebts['friend-loan'] > 0 ? -1 : 0;
+  const hpAgeDrift = state.phase === 'elder' ? -3 : state.age >= 48 ? -1 : 0;
+
   const nextStats = {
-    hp: clamp(state.stats.hp + (delta.hp ?? 0), 0, 100),
-    sanity: clamp(state.stats.sanity + (delta.sanity ?? 0), 0, 100),
-    tech: clamp(state.stats.tech + (delta.tech ?? 0), 0, 100),
-    social: clamp(state.stats.social + (delta.social ?? 0), 0, 100),
+    hp: clamp(state.stats.hp + (effectiveDelta.hp ?? 0) + hpAgeDrift, 0, 100),
+    sanity: clamp(state.stats.sanity + (effectiveDelta.sanity ?? 0), 0, 100),
+    tech: clamp(state.stats.tech + (effectiveDelta.tech ?? 0), 0, 100),
+    social: clamp(
+      state.stats.social + (effectiveDelta.social ?? 0) + friendDebtSocialPenalty,
+      0,
+      100,
+    ),
   };
 
   let nextFlags = [...state.flags];
@@ -479,6 +625,30 @@ export function applyChoiceToRun(state: GameRunState, choice: StoryletChoice): G
       ? [...state.unlockedCodexIds, choice.codex_unlock_id]
       : state.unlockedCodexIds;
 
+  const nextEconomyHistory = [
+    ...state.finance.economyHistory,
+    {
+      label: `${nextAge}ป`,
+      age: nextAge,
+      rubberPrice: nextRubberPrice,
+      palmPrice: nextPalmPrice,
+      season: nextSeason,
+    },
+  ].slice(-24);
+
+  const nextFinance = {
+    ...nextFinanceBase,
+    economyHistory: nextEconomyHistory,
+    monthlyIncome: totalMonthlyIncome,
+    monthlyExpense: totalMonthlyExpense,
+    monthlyPassiveIncome,
+  };
+
+  const nextCash = safeNum(state.cash + cashAfterAutoSave + (effectiveDelta.cash ?? 0));
+  const nextSavings = safeNum(
+    state.savings + autoSavedAmount + savingsInterest + (effectiveDelta.savings ?? 0),
+  );
+
   const timelineEntry = {
     id: `turn-${state.turn}`,
     age: state.age,
@@ -488,59 +658,83 @@ export function applyChoiceToRun(state: GameRunState, choice: StoryletChoice): G
     eventTitle: state.currentEvent.title,
     choiceLabel: choice.label,
     summary: choice.summary,
-    delta: choice.delta,
+    source,
+    category: eventCategory,
+    impactScore: computeImpactScore(state.currentEvent, effectiveDelta),
+    delta: effectiveDelta,
   };
 
   const financeAdditions = [];
-  if (passiveCashFlow + loanSharkPenalty !== 0) {
+  if (cashAfterAutoSave !== 0) {
     financeAdditions.push({
       id: `flow-${state.turn}`,
       age: state.age,
       month: state.month,
-      label:
-        loanSharkPenalty < 0
-          ? 'กระแสเงินสดสุทธิ + ดอกเบี้ยหนี้นอกระบบ'
-          : state.phase === 'university'
-            ? 'ค่าขนมรายเดือนหักค่าหอพัก'
-            : 'รายได้สุทธิประจำปี',
-      amount: passiveCashFlow + loanSharkPenalty,
+      label: monthsElapsed === 1 ? 'กระแสเงินสดสุทธิรายเดือน' : 'กระแสเงินสดสุทธิรายปี',
+      amount: cashAfterAutoSave,
       account: 'cash' as const,
     });
   }
-  if (choice.delta.cash) {
+  if (autoSavedAmount + savingsInterest > 0) {
+    financeAdditions.push({
+      id: `sav-${state.turn}`,
+      age: state.age,
+      month: state.month,
+      label: `Auto-Save (${state.finance.autoSaveRate}%) + ดอกเบี้ยออมทรัพย์`,
+      amount: autoSavedAmount + savingsInterest,
+      account: 'savings' as const,
+    });
+  }
+  if (effectiveDelta.cash) {
     financeAdditions.push({
       id: `ev-c-${state.turn}`,
       age: state.age,
       month: state.month,
       label: state.currentEvent.title,
-      amount: choice.delta.cash,
+      amount: effectiveDelta.cash,
       account: 'cash' as const,
     });
   }
-  if ((choice.delta.savings ?? 0) + savingsInterest !== 0) {
-    financeAdditions.push({
-      id: `ev-s-${state.turn}`,
-      age: state.age,
-      month: state.month,
-      label: choice.delta.savings ? `${state.currentEvent.title} + ดอกเบี้ย` : 'ดอกเบี้ยเงินเก็บ',
-      amount: (choice.delta.savings ?? 0) + savingsInterest,
-      account: 'savings' as const,
-    });
-  }
+
+  const nextNetWorth = getTotalNetWorth({
+    cash: nextCash,
+    savings: nextSavings,
+    finance: nextFinance,
+  });
+
+  const lastSnapshot = state.lifeHistory[state.lifeHistory.length - 1];
+  const shouldAppendSnapshot =
+    !lastSnapshot || lastSnapshot.age !== nextAge || state.currentEvent.isCritical;
+  const nextLifeHistory = shouldAppendSnapshot
+    ? [
+        ...state.lifeHistory,
+        {
+          age: nextAge,
+          label: `${nextAge} ปี`,
+          netWorth: nextNetWorth,
+          hp: nextStats.hp,
+          sanity: nextStats.sanity,
+          eventTitle: state.currentEvent.title,
+        },
+      ].slice(-120)
+    : state.lifeHistory;
 
   const provisional: GameRunState = {
     ...state,
+    rngState: rngAfterEcon,
     age: nextAge,
     month: nextMonth,
     phase: nextPhase,
     season: nextSeason,
     turn: state.turn + 1,
     stats: nextStats,
-    cash: state.cash + (delta.cash ?? 0),
-    savings: state.savings + (delta.savings ?? 0),
+    cash: nextCash,
+    savings: nextSavings,
+    finance: nextFinance,
     university: uni,
     flags: nextFlags,
     timeline: [timelineEntry, ...state.timeline].slice(0, 120),
+    lifeHistory: nextLifeHistory,
     financeLog: [...financeAdditions.reverse(), ...state.financeLog].slice(0, 80),
     unlockedCodexIds,
     currentEvent: null,
@@ -580,14 +774,14 @@ export function transferBetweenAccounts(
     if (actual <= 0) return state;
     return {
       ...state,
-      cash: state.cash - actual,
-      savings: state.savings + actual,
+      cash: safeNum(state.cash - actual),
+      savings: safeNum(state.savings + actual),
       financeLog: [
         {
           id: `dep-${Date.now()}`,
           age: state.age,
           month: state.month,
-          label: 'โอนเงินสดเข้าบัญชีเงินเก็บ',
+          label: 'โอนเงินสดเข้าบัญชีออมทรัพย์',
           amount: actual,
           account: 'savings' as const,
         },
@@ -600,14 +794,14 @@ export function transferBetweenAccounts(
   if (actual <= 0) return state;
   return {
     ...state,
-    cash: state.cash + actual,
-    savings: state.savings - actual,
+    cash: safeNum(state.cash + actual),
+    savings: safeNum(state.savings - actual),
     financeLog: [
       {
         id: `wdr-${Date.now()}`,
         age: state.age,
         month: state.month,
-        label: 'ถอนเงินเก็บมาใช้เป็นเงินสด',
+        label: 'ถอนออมทรัพย์มาเป็นเงินสด',
         amount: actual,
         account: 'cash' as const,
       },

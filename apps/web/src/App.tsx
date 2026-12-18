@@ -2,6 +2,7 @@ import type { MemorialEntry } from '@1coe/shared';
 import { BookOpen, Brain, Cpu, Gamepad2, HeartPulse, History, Trophy, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { FinanceView } from './features/finance';
+import { getTotalNetWorth } from './features/finance/finance-engine';
 import { ControlDeck, EventStage, useGameStore, type GameSpeed } from './features/game-engine';
 import { MemorialView } from './features/memorial';
 import { SouthernCodexView } from './features/southern-codex';
@@ -41,6 +42,13 @@ export function App() {
   const skipToNextEvent = useGameStore((s) => s.skipToNextEvent);
   const runAutoBatch = useGameStore((s) => s.runAutoBatch);
   const transferFunds = useGameStore((s) => s.transferFunds);
+  const setAutoSaveRate = useGameStore((s) => s.setAutoSaveRate);
+  const buyInvestment = useGameStore((s) => s.buyInvestment);
+  const sellInvestment = useGameStore((s) => s.sellInvestment);
+  const borrowDebt = useGameStore((s) => s.borrowDebt);
+  const repayDebt = useGameStore((s) => s.repayDebt);
+  const buyAsset = useGameStore((s) => s.buyAsset);
+  const buySouthernItem = useGameStore((s) => s.buySouthernItem);
   const clearPauseReason = useGameStore((s) => s.clearPauseReason);
 
   const [activeTab, setActiveTab] = useState<TabId>('play');
@@ -87,7 +95,7 @@ export function App() {
     setActiveTab('memorial');
   }
 
-  const netWorth = run.cash + run.savings;
+  const netWorth = getTotalNetWorth(run);
 
   return (
     <div className="min-h-screen bg-[#0b0d10] pb-20 text-zinc-100 lg:pb-8">
@@ -101,7 +109,7 @@ export function App() {
               <h1 className="text-sm font-bold tracking-tight text-white sm:text-base">
                 เกิดใหม่เป็น 1 ใน CoE
               </h1>
-              <p className="font-mono-num text-[11px] text-zinc-500">v0.2 • {run.seed}</p>
+              <p className="font-mono-num text-[11px] text-zinc-500">v0.3 • {run.seed}</p>
             </div>
           </div>
 
@@ -171,21 +179,27 @@ export function App() {
                 onMemorialSubmitted={handleMemorialSubmitted}
                 onDismissPause={clearPauseReason}
               />
-              <TimelineView records={run.timeline.slice(0, 4)} />
+              <TimelineView records={run.timeline.slice(0, 4)} compact />
             </div>
           )}
 
           {activeTab === 'finance' && (
             <FinanceView
-              cash={run.cash}
-              savings={run.savings}
-              records={run.financeLog}
-              disabled={run.isEnded}
+              run={run}
               onTransfer={transferFunds}
+              onAutoSaveRateChange={setAutoSaveRate}
+              onBuyInvestment={buyInvestment}
+              onSellInvestment={sellInvestment}
+              onBorrowDebt={borrowDebt}
+              onRepayDebt={repayDebt}
+              onBuyAsset={buyAsset}
+              onBuyItem={buySouthernItem}
             />
           )}
 
-          {activeTab === 'timeline' && <TimelineView records={run.timeline} />}
+          {activeTab === 'timeline' && (
+            <TimelineView records={run.timeline} lifeHistory={run.lifeHistory} />
+          )}
 
           {activeTab === 'codex' && <SouthernCodexView unlockedIds={run.unlockedCodexIds} />}
 

@@ -2,13 +2,29 @@ import type { Playstyle } from '@1coe/shared';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import {
+  borrowDebtAmount,
+  buyInvestmentUnit,
+  purchaseAsset,
+  purchaseSouthernItem,
+  repayDebtAmount,
+  sellInvestmentUnit,
+} from '../finance/finance-engine';
+import {
   applyChoiceToRun,
   createInitialRun,
   detectPauseReason,
   pickChoiceByPolicy,
   transferBetweenAccounts,
 } from './engine';
-import type { GameRunState, GameSpeed, StoryletChoice } from './types';
+import type {
+  AssetId,
+  DebtId,
+  GameRunState,
+  GameSpeed,
+  InvestmentId,
+  SouthernItemId,
+  StoryletChoice,
+} from './types';
 
 interface GameStoreState {
   run: GameRunState;
@@ -25,6 +41,13 @@ interface GameStoreState {
   skipToNextEvent: () => void;
   runAutoBatch: (steps: number) => void;
   transferFunds: (direction: 'deposit' | 'withdraw', amount: number) => void;
+  setAutoSaveRate: (rate: number) => void;
+  buyInvestment: (id: InvestmentId) => void;
+  sellInvestment: (id: InvestmentId) => void;
+  borrowDebt: (id: DebtId, amount: number) => void;
+  repayDebt: (id: DebtId, amount: number) => void;
+  buyAsset: (id: AssetId) => void;
+  buySouthernItem: (id: SouthernItemId) => void;
   clearPauseReason: () => void;
 }
 
@@ -67,14 +90,14 @@ export const useGameStore = create<GameStoreState>()(
 
       chooseOption: (choice) =>
         set((state) => ({
-          run: applyChoiceToRun(state.run, choice),
+          run: applyChoiceToRun(state.run, choice, 'manual'),
         })),
 
       skipToNextEvent: () =>
         set((state) => {
           if (state.run.isEnded || !state.run.currentEvent) return state;
           const choice = pickChoiceByPolicy(state.run, state.run.currentEvent, state.playstyle);
-          const nextRun = applyChoiceToRun(state.run, choice);
+          const nextRun = applyChoiceToRun(state.run, choice, 'auto');
           const pauseReason = state.smartAutoPause ? detectPauseReason(nextRun) : null;
           return {
             run: pauseReason ? { ...nextRun, lastPauseReason: pauseReason } : nextRun,
@@ -94,7 +117,7 @@ export const useGameStore = create<GameStoreState>()(
           for (let i = 0; i < steps; i += 1) {
             if (current.isEnded || !current.currentEvent) break;
             const choice = pickChoiceByPolicy(current, current.currentEvent, state.playstyle);
-            current = applyChoiceToRun(current, choice);
+            current = applyChoiceToRun(current, choice, 'auto');
 
             if (current.isEnded) break;
             if (state.smartAutoPause) {
@@ -121,13 +144,37 @@ export const useGameStore = create<GameStoreState>()(
           run: transferBetweenAccounts(state.run, direction, amount),
         })),
 
+      setAutoSaveRate: (rate) =>
+        set((state) => ({
+          run: {
+            ...state.run,
+            finance: {
+              ...state.run.finance,
+              autoSaveRate: Math.max(0, Math.min(50, Math.round(rate))),
+            },
+          },
+        })),
+
+      buyInvestment: (id) => set((state) => ({ run: buyInvestmentUnit(state.run, id) })),
+
+      sellInvestment: (id) => set((state) => ({ run: sellInvestmentUnit(state.run, id) })),
+
+      borrowDebt: (id, amount) =>
+        set((state) => ({ run: borrowDebtAmount(state.run, id, amount) })),
+
+      repayDebt: (id, amount) => set((state) => ({ run: repayDebtAmount(state.run, id, amount) })),
+
+      buyAsset: (id) => set((state) => ({ run: purchaseAsset(state.run, id) })),
+
+      buySouthernItem: (id) => set((state) => ({ run: purchaseSouthernItem(state.run, id) })),
+
       clearPauseReason: () =>
         set((state) => ({
           run: { ...state.run, lastPauseReason: null },
         })),
     }),
     {
-      name: '1coe-life-sim-v02',
+      name: '1coe-life-sim-v03',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         run: state.run,

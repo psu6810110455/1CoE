@@ -3,6 +3,15 @@ import type { Playstyle } from '@1coe/shared';
 export type LifePhase = 'childhood' | 'university' | 'career' | 'elder';
 export type SouthernSeason = 'monsoon' | 'summer';
 export type GameSpeed = 0 | 1 | 2 | 4 | 8 | 16;
+export type TimelineCategory = 'milestone' | 'coe' | 'finance' | 'love' | 'culture';
+export type ChoiceSource = 'manual' | 'auto';
+
+export type InvestmentId =
+  'index-fund' | 'tea-roti-shares' | 'rubber-expansion' | 'agritech-startup' | 'snooker-club';
+
+export type DebtId = 'student-loan' | 'friend-loan' | 'loan-shark';
+export type AssetId = 'used-laptop' | 'gaming-laptop' | 'motorcycle' | 'southern-land';
+export type SouthernItemId = 'khanom-la' | 'luang-phor-thuad' | 'snooker-cue' | 'senior-cheatsheet';
 
 export interface PlayerStats {
   hp: number;
@@ -99,6 +108,9 @@ export interface TimelineRecord {
   eventTitle: string;
   choiceLabel: string;
   summary: string;
+  source: ChoiceSource;
+  category: TimelineCategory;
+  impactScore: number;
   delta: StatDelta;
 }
 
@@ -108,7 +120,38 @@ export interface FinanceRecord {
   month: number;
   label: string;
   amount: number;
-  account: 'cash' | 'savings';
+  account: 'cash' | 'savings' | 'investment' | 'debt';
+}
+
+export interface EconomyPoint {
+  label: string;
+  age: number;
+  rubberPrice: number;
+  palmPrice: number;
+  season: SouthernSeason;
+}
+
+export interface LifeSnapshot {
+  age: number;
+  label: string;
+  netWorth: number;
+  hp: number;
+  sanity: number;
+  eventTitle: string;
+}
+
+export interface FinanceState {
+  autoSaveRate: number;
+  investments: Record<InvestmentId, number>;
+  debts: Record<DebtId, number>;
+  assets: AssetId[];
+  items: SouthernItemId[];
+  rubberPrice: number;
+  palmPrice: number;
+  economyHistory: EconomyPoint[];
+  monthlyIncome: number;
+  monthlyExpense: number;
+  monthlyPassiveIncome: number;
 }
 
 export interface UniversityProgress {
@@ -137,11 +180,13 @@ export interface GameRunState {
   stats: PlayerStats;
   cash: number;
   savings: number;
+  finance: FinanceState;
   university: UniversityProgress;
   flags: string[];
   currentEvent: Storylet | null;
   usedEventIds: string[];
   timeline: TimelineRecord[];
+  lifeHistory: LifeSnapshot[];
   financeLog: FinanceRecord[];
   unlockedCodexIds: string[];
   lastPauseReason: string | null;
