@@ -1,10 +1,14 @@
 import type { Playstyle } from '@1coe/shared';
 import {
+  BellRing,
   Brain,
+  Briefcase,
+  CloudRain,
   Cpu,
   Dices,
   FastForward,
   Flame,
+  GraduationCap,
   HeartPulse,
   Landmark,
   MapPin,
@@ -13,6 +17,9 @@ import {
   Play,
   RotateCcw,
   Shield,
+  SkipForward,
+  Sparkles,
+  Sun,
   Users,
   Wallet,
   Zap,
@@ -26,16 +33,21 @@ interface ControlDeckProps {
   speed: GameSpeed;
   autoPlay: boolean;
   playstyle: Playstyle;
+  smartAutoPause: boolean;
   onSpeedChange: (speed: GameSpeed) => void;
   onToggleAutoPlay: () => void;
   onPlaystyleChange: (style: Playstyle) => void;
+  onToggleSmartAutoPause: () => void;
+  onSkipNext: () => void;
   onNewRun: (seed?: string) => void;
 }
 
 const SPEEDS: { value: GameSpeed; label: string }[] = [
   { value: 0, label: '0x' },
   { value: 1, label: '1x' },
+  { value: 2, label: '2x' },
   { value: 4, label: '4x' },
+  { value: 8, label: '8x' },
   { value: 16, label: '16x' },
 ];
 
@@ -43,6 +55,7 @@ const PLAYSTYLES: { value: Playstyle; label: string; icon: typeof Shield }[] = [
   { value: 'safe', label: 'สายเซฟ', icon: Shield },
   { value: 'grind', label: 'ปั่น CoE', icon: Cpu },
   { value: 'yolo', label: 'ซิ่งวัดดวง', icon: Flame },
+  { value: 'trait-driven', label: 'ตาม Trait', icon: Sparkles },
 ];
 
 export function ControlDeck({
@@ -50,9 +63,12 @@ export function ControlDeck({
   speed,
   autoPlay,
   playstyle,
+  smartAutoPause,
   onSpeedChange,
   onToggleAutoPlay,
   onPlaystyleChange,
+  onToggleSmartAutoPause,
+  onSkipNext,
   onNewRun,
 }: ControlDeckProps) {
   const [seedDraft, setSeedDraft] = useState('');
@@ -68,28 +84,87 @@ export function ControlDeck({
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-zinc-800/90 bg-[#12151b] p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-300">
-              <MapPin className="h-3.5 w-3.5" />
-              <span>จ.{run.province.name}</span>
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-300">
+                <MapPin className="h-3 w-3" />
+                จ.{run.province.name}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[11px] text-zinc-300">
+                {run.season === 'monsoon' ? (
+                  <CloudRain className="h-3 w-3 text-sky-400" />
+                ) : (
+                  <Sun className="h-3 w-3 text-amber-400" />
+                )}
+                {run.season === 'monsoon' ? 'ฝนแปด' : 'แดดสี่'}
+              </span>
             </div>
-            <h2 className="mt-2 text-lg font-semibold text-white">
-              อายุ <span className="font-mono-num text-amber-400">{run.age}</span> ปี
+            <h2 className="pt-1 text-lg font-semibold text-white">
+              อายุ <span className="font-mono-num text-amber-400">{run.age}</span> ปี{' '}
+              {run.phase === 'university' && (
+                <span className="font-mono-num text-xs font-normal text-zinc-400">
+                  (เดือน {run.month})
+                </span>
+              )}
             </h2>
-            <p className="text-xs text-zinc-400">{getStageLabel(run.age)}</p>
+            <p className="text-xs text-zinc-400">{getStageLabel(run)}</p>
           </div>
           <button
             type="button"
             onClick={() => onNewRun()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-amber-500/60 hover:text-amber-300"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-amber-500/60 hover:text-amber-300"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>เกิดใหม่</span>
           </button>
         </div>
 
-        <p className="mt-2.5 text-xs leading-relaxed text-zinc-400">{run.province.trait}</p>
+        <div className="mt-3 flex items-center gap-1.5 text-xs text-zinc-300">
+          <Briefcase className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+          <span>ครอบครัว{run.occupation.name}</span>
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {run.traits.map((trait) => (
+            <span
+              key={trait.id}
+              title={trait.description}
+              className="inline-flex items-center gap-1 rounded-md border border-zinc-700/80 bg-[#0b0d10] px-2 py-1 text-[11px] font-medium text-zinc-200"
+            >
+              <Sparkles className="h-3 w-3 text-amber-400" />
+              <span>{trait.name}</span>
+            </span>
+          ))}
+        </div>
+
+        {run.phase === 'university' && (
+          <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-zinc-800 bg-[#0b0d10] p-2.5 text-center">
+            <div>
+              <p className="text-[10px] text-zinc-500">GPA</p>
+              <p
+                className={`font-mono-num text-xs font-bold ${
+                  run.university.gpa < 2.0 ? 'text-rose-400' : 'text-emerald-400'
+                }`}
+              >
+                {run.university.gpa.toFixed(2)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] text-zinc-500">หน่วยกิต</p>
+              <p className="font-mono-num text-xs font-bold text-white">
+                {run.university.credits}/120
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] text-zinc-500">สถานะ</p>
+              <p className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-amber-300">
+                <GraduationCap className="h-3 w-3" />
+                {run.university.probationCount > 0 ? 'ติดโปร' : 'ปกติ'}
+              </p>
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleSeedSubmit} className="mt-3 flex items-center gap-2">
           <div className="flex flex-1 items-center gap-1.5 rounded-lg border border-zinc-800 bg-[#0b0d10] px-2.5 py-1.5">
@@ -165,7 +240,11 @@ export function ControlDeck({
               <Wallet className="h-3.5 w-3.5 text-emerald-400" />
               <span>เงินสด</span>
             </div>
-            <p className="font-mono-num mt-1 text-sm font-semibold text-white">
+            <p
+              className={`font-mono-num mt-1 text-sm font-semibold ${
+                run.cash < 0 ? 'text-rose-400' : 'text-white'
+              }`}
+            >
               {run.cash.toLocaleString()} ฿
             </p>
           </div>
@@ -182,7 +261,7 @@ export function ControlDeck({
       </div>
 
       <div className="rounded-2xl border border-zinc-800/90 bg-[#12151b] p-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
             Time & Auto-Play
           </span>
@@ -200,7 +279,7 @@ export function ControlDeck({
           </button>
         </div>
 
-        <div className="mt-3 grid grid-cols-4 gap-1.5">
+        <div className="mt-3 grid grid-cols-6 gap-1">
           {SPEEDS.map((item) => {
             const active = speed === item.value;
             return (
@@ -208,7 +287,7 @@ export function ControlDeck({
                 key={item.value}
                 type="button"
                 onClick={() => onSpeedChange(item.value)}
-                className={`font-mono-num flex items-center justify-center gap-1 rounded-lg border py-1.5 text-xs font-semibold transition ${
+                className={`font-mono-num flex flex-col items-center justify-center gap-0.5 rounded-lg border py-1.5 text-[11px] font-semibold transition ${
                   active
                     ? 'border-amber-500 bg-amber-500 text-zinc-950'
                     : 'border-zinc-800 bg-[#0b0d10] text-zinc-300 hover:border-zinc-600'
@@ -227,7 +306,17 @@ export function ControlDeck({
           })}
         </div>
 
-        <div className="mt-3 grid grid-cols-3 gap-1.5">
+        <button
+          type="button"
+          disabled={run.isEnded}
+          onClick={onSkipNext}
+          className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 py-2 text-xs font-medium text-zinc-200 transition hover:border-amber-500/50 hover:text-amber-300 disabled:opacity-40"
+        >
+          <SkipForward className="h-3.5 w-3.5" />
+          <span>ข้ามไปเหตุการณ์ถัดไป</span>
+        </button>
+
+        <div className="mt-3 grid grid-cols-2 gap-1.5">
           {PLAYSTYLES.map((style) => {
             const Icon = style.icon;
             const active = playstyle === style.value;
@@ -236,9 +325,9 @@ export function ControlDeck({
                 key={style.value}
                 type="button"
                 onClick={() => onPlaystyleChange(style.value)}
-                className={`flex flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-[11px] font-medium transition ${
+                className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-medium transition ${
                   active
-                    ? 'border-zinc-500 bg-zinc-800 text-white'
+                    ? 'border-amber-500/50 bg-zinc-800 text-white'
                     : 'border-zinc-800 bg-[#0b0d10] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
                 }`}
               >
@@ -248,6 +337,22 @@ export function ControlDeck({
             );
           })}
         </div>
+
+        <button
+          type="button"
+          onClick={onToggleSmartAutoPause}
+          className={`mt-2.5 flex w-full items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition ${
+            smartAutoPause
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+              : 'border-zinc-800 bg-[#0b0d10] text-zinc-400'
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <BellRing className="h-3.5 w-3.5" />
+            <span>Smart Auto-Pause</span>
+          </span>
+          <span className="font-mono-num text-[11px]">{smartAutoPause ? 'ON' : 'OFF'}</span>
+        </button>
       </div>
     </div>
   );

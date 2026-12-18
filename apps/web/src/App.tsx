@@ -1,17 +1,8 @@
-import type { MemorialEntry, Playstyle } from '@1coe/shared';
+import type { MemorialEntry } from '@1coe/shared';
 import { BookOpen, Brain, Cpu, Gamepad2, HeartPulse, History, Trophy, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { FinanceView } from './features/finance';
-import {
-  applyChoiceToRun,
-  ControlDeck,
-  createInitialRun,
-  EventStage,
-  pickChoiceByPlaystyle,
-  transferBetweenAccounts,
-  type EventChoice,
-  type GameSpeed,
-} from './features/game-engine';
+import { ControlDeck, EventStage, useGameStore, type GameSpeed } from './features/game-engine';
 import { MemorialView } from './features/memorial';
 import { SouthernCodexView } from './features/southern-codex';
 import { TimelineView } from './features/timeline';
@@ -27,18 +18,32 @@ const TABS: { id: TabId; label: string; icon: typeof Gamepad2 }[] = [
   { id: 'memorial', label: 'ตำนาน CoE', icon: Trophy },
 ];
 
-const SPEED_INTERVAL_MS: Record<Exclude<GameSpeed, 0>, number> = {
-  1: 1600,
-  4: 420,
-  16: 120,
+const SPEED_CONFIG: Record<Exclude<GameSpeed, 0>, { intervalMs: number; batchSize: number }> = {
+  1: { intervalMs: 1400, batchSize: 1 },
+  2: { intervalMs: 700, batchSize: 1 },
+  4: { intervalMs: 350, batchSize: 1 },
+  8: { intervalMs: 220, batchSize: 2 },
+  16: { intervalMs: 160, batchSize: 4 },
 };
 
 export function App() {
-  const [run, setRun] = useState(() => createInitialRun());
+  const run = useGameStore((s) => s.run);
+  const speed = useGameStore((s) => s.speed);
+  const autoPlay = useGameStore((s) => s.autoPlay);
+  const playstyle = useGameStore((s) => s.playstyle);
+  const smartAutoPause = useGameStore((s) => s.smartAutoPause);
+  const setSpeed = useGameStore((s) => s.setSpeed);
+  const toggleAutoPlay = useGameStore((s) => s.toggleAutoPlay);
+  const setPlaystyle = useGameStore((s) => s.setPlaystyle);
+  const toggleSmartAutoPause = useGameStore((s) => s.toggleSmartAutoPause);
+  const startNewRun = useGameStore((s) => s.startNewRun);
+  const chooseOption = useGameStore((s) => s.chooseOption);
+  const skipToNextEvent = useGameStore((s) => s.skipToNextEvent);
+  const runAutoBatch = useGameStore((s) => s.runAutoBatch);
+  const transferFunds = useGameStore((s) => s.transferFunds);
+  const clearPauseReason = useGameStore((s) => s.clearPauseReason);
+
   const [activeTab, setActiveTab] = useState<TabId>('play');
-  const [speed, setSpeed] = useState<GameSpeed>(0);
-  const [autoPlay, setAutoPlay] = useState(false);
-  const [playstyle, setPlaystyle] = useState<Playstyle>('grind');
   const [memorials, setMemorials] = useState<MemorialEntry[]>([]);
   const [memorialsLoading, setMemorialsLoading] = useState(false);
   const [memorialsError, setMemorialsError] = useState<string | null>(null);
@@ -64,41 +69,17 @@ export function App() {
     if (speed === 0 || !autoPlay || run.isEnded) {
       return undefined;
     }
+    const { intervalMs, batchSize } = SPEED_CONFIG[speed];
     const timer = window.setInterval(() => {
-      setRun((prev) => {
-        if (prev.isEnded || !prev.currentEvent) {
-          return prev;
-        }
-        const choice = pickChoiceByPlaystyle(prev.currentEvent, playstyle);
-        return applyChoiceToRun(prev, choice);
-      });
-    }, SPEED_INTERVAL_MS[speed]);
+      runAutoBatch(batchSize);
+    }, intervalMs);
 
     return () => window.clearInterval(timer);
-  }, [speed, autoPlay, playstyle, run.isEnded]);
-
-  function handleSelectChoice(choice: EventChoice) {
-    setRun((prev) => applyChoiceToRun(prev, choice));
-  }
+  }, [speed, autoPlay, run.isEnded, runAutoBatch]);
 
   function handleNewRun(seed?: string) {
-    setSpeed(0);
-    setRun(createInitialRun(seed));
+    startNewRun(seed);
     setActiveTab('play');
-  }
-
-  function handleToggleAutoPlay() {
-    setAutoPlay((prev) => {
-      const next = !prev;
-      if (next && speed === 0) {
-        setSpeed(1);
-      }
-      return next;
-    });
-  }
-
-  function handleTransfer(direction: 'deposit' | 'withdraw', amount: number) {
-    setRun((prev) => transferBetweenAccounts(prev, direction, amount));
   }
 
   function handleMemorialSubmitted(entry: MemorialEntry) {
@@ -120,7 +101,7 @@ export function App() {
               <h1 className="text-sm font-bold tracking-tight text-white sm:text-base">
                 เกิดใหม่เป็น 1 ใน CoE
               </h1>
-              <p className="font-mono-num text-[11px] text-zinc-500">v0.1 • {run.seed}</p>
+              <p className="font-mono-num text-[11px] text-zinc-500">v0.2 • {run.seed}</p>
             </div>
           </div>
 
@@ -169,9 +150,12 @@ export function App() {
             speed={speed}
             autoPlay={autoPlay}
             playstyle={playstyle}
+            smartAutoPause={smartAutoPause}
             onSpeedChange={setSpeed}
-            onToggleAutoPlay={handleToggleAutoPlay}
+            onToggleAutoPlay={toggleAutoPlay}
             onPlaystyleChange={setPlaystyle}
+            onToggleSmartAutoPause={toggleSmartAutoPause}
+            onSkipNext={skipToNextEvent}
             onNewRun={handleNewRun}
           />
         </aside>
@@ -182,9 +166,10 @@ export function App() {
               <EventStage
                 run={run}
                 playstyle={playstyle}
-                onSelectChoice={handleSelectChoice}
+                onSelectChoice={chooseOption}
                 onNewRun={() => handleNewRun()}
                 onMemorialSubmitted={handleMemorialSubmitted}
+                onDismissPause={clearPauseReason}
               />
               <TimelineView records={run.timeline.slice(0, 4)} />
             </div>
@@ -196,7 +181,7 @@ export function App() {
               savings={run.savings}
               records={run.financeLog}
               disabled={run.isEnded}
-              onTransfer={handleTransfer}
+              onTransfer={transferFunds}
             />
           )}
 

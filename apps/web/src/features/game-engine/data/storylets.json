@@ -1,0 +1,1741 @@
+[
+  {
+    "id": "child-help-family-work",
+    "title": "ช่วยงานบ้านกิจการ{{occupation}}",
+    "tag": "วัยเด็กแดนใต้",
+    "description": "เช้าวันเสาร์ที่จ.{{province}} อากาศ{{weather}} ที่บ้านชวนไปช่วยงาน{{occupation}} เพื่อเรียนรู้ความลำบากและรู้จักคุณค่าของเงิน",
+    "conditions": { "phase": "childhood", "min_age": 6, "max_age": 14 },
+    "choices": [
+      {
+        "id": "ch-fw-safe",
+        "label": "ช่วยงานอย่างตั้งใจแล้วเก็บค่าขนมใส่กระปุก",
+        "style": "safe",
+        "summary": "ได้ฝึกความรับผิดชอบและเริ่มมีเงินเก็บก้อนแรก",
+        "delta": { "hp": 3, "sanity": 3, "savings": 1500 },
+        "codex_unlock_id": "rubber-tapping"
+      },
+      {
+        "id": "ch-fw-grind",
+        "label": "ช่วยทำบัญชีรายรับรายจ่ายด้วยตารางคำนวณ",
+        "style": "grind",
+        "summary": "ที่บ้านทึ่งในหัวคิดเชิงระบบและเริ่มมองเห็นแววสายเทค",
+        "delta": { "tech": 6, "sanity": -2, "cash": 800 }
+      },
+      {
+        "id": "ch-fw-yolo",
+        "label": "ช่วยงานครึ่งวันแล้วชวนเพื่อนแถวบ้านไปเล่นริม{{landmark}}",
+        "style": "yolo",
+        "summary": "สนุกสุดเหวี่ยงและมีเพื่อนซี้เต็มหมู่บ้าน",
+        "delta": { "hp": 4, "social": 8, "sanity": 5 }
+      }
+    ]
+  },
+  {
+    "id": "child-first-pc-teardown",
+    "title": "แกะคอมพิวเตอร์เครื่องแรกของบ้าน",
+    "tag": "จุดประกาย CoE",
+    "description": "คอมพิวเตอร์ตั้งโต๊ะที่จ.{{province}} เปิดไม่ติด เสียงพัดลมดังสนั่น คุณจ้องไขควงในมือด้วยความสงสัย",
+    "conditions": { "phase": "childhood", "min_age": 9, "max_age": 15 },
+    "choices": [
+      {
+        "id": "ch-pc-safe",
+        "label": "เปิดคู่มือดูทีละขั้นตอนแล้วทำความสะอาดแรมอย่างระวัง",
+        "style": "safe",
+        "summary": "คอมกลับมาเปิดติดอย่างปลอดภัย ได้ความมั่นใจเต็มเปี่ยม",
+        "delta": { "tech": 7, "sanity": 4 }
+      },
+      {
+        "id": "ch-pc-grind",
+        "label": "รื้อประกอบใหม่หมดพร้อมลงระบบปฏิบัติการ Linux ทดลอง",
+        "style": "grind",
+        "summary": "หลงใหลโลกคอมพิวเตอร์เข้าเส้นจนอยากเข้า CoE",
+        "delta": { "tech": 12, "hp": -3, "sanity": -2 },
+        "add_flags": ["early_coder"]
+      },
+      {
+        "id": "ch-pc-yolo",
+        "label": "ลองโอเวอร์คล็อกตามคลิปต่างประเทศจนกลิ่นไหม้ลอยมา",
+        "style": "yolo",
+        "summary": "พาวเวอร์ซัพพลายพังแต่ได้บทเรียนเรื่องฮาร์ดแวร์จำขึ้นใจ",
+        "delta": { "tech": 9, "cash": -1500, "social": 3 }
+      }
+    ]
+  },
+  {
+    "id": "child-monsoon-school",
+    "title": "ฝ่าฝนแปดแดดสี่ไปโรงเรียน",
+    "tag": "ภูมิอากาศใต้",
+    "description": "เข้าสู่ช่วง{{weather}} ฝนเทลงมาไม่หยุดตั้งแต่เช้า ถนนหน้าโรงเรียนในจ.{{province}} น้ำท่วมขังครึ่งล้อ",
+    "conditions": { "phase": "childhood", "season": "monsoon", "min_age": 7, "max_age": 16 },
+    "choices": [
+      {
+        "id": "ch-ms-safe",
+        "label": "ใส่เสื้อกันฝนและรองเท้าแตะลุยน้ำไปอย่างใจเย็น",
+        "style": "safe",
+        "summary": "ไปทันเข้าแถวและไม่เป็นหวัด",
+        "delta": { "hp": 4, "sanity": 4 },
+        "codex_unlock_id": "fon-paet-daet-si"
+      },
+      {
+        "id": "ch-ms-grind",
+        "label": "ใช้เวลาติดฝนในห้องสมุดอ่านหนังสือคณิตศาสตร์ล่วงหน้า",
+        "style": "grind",
+        "summary": "พื้นฐานคณิตศาสตร์แน่นขึ้นแบบก้าวกระโดด",
+        "delta": { "tech": 6, "sanity": -2 },
+        "codex_unlock_id": "fon-paet-daet-si"
+      },
+      {
+        "id": "ch-ms-yolo",
+        "label": "เตะบอลกลางฝนกับเพื่อนหลังเลิกเรียนอย่างเมามัน",
+        "style": "yolo",
+        "summary": "เปียกปอนแต่ความทรงจำวัยเด็กโคตรมีความสุข",
+        "delta": { "social": 8, "sanity": 7, "hp": -4 }
+      }
+    ]
+  },
+  {
+    "id": "child-specialty-festival",
+    "title": "งานเทศกาลของดีจ.{{province}}",
+    "tag": "วิถีบ้านเกิด",
+    "description": "ที่{{landmark}} จัดงานประจำปี มีทั้ง{{specialty}} และการแสดงพื้นบ้านคึกคักทั้งเมือง",
+    "conditions": { "phase": "childhood", "min_age": 5, "max_age": 16 },
+    "choices": [
+      {
+        "id": "ch-sp-safe",
+        "label": "เดินเที่ยวกับครอบครัวและกิน{{specialty}} อย่างเต็มอิ่ม",
+        "style": "safe",
+        "summary": "พลังกายและใจฟูเต็มร้อย",
+        "delta": { "hp": 6, "sanity": 8, "cash": -300 },
+        "codex_unlock_id": "roi-raeng"
+      },
+      {
+        "id": "ch-sp-grind",
+        "label": "ช่วยถ่ายรูปทำเพจโปรโมตของดีบ้านเกิดให้ร้านญาติ",
+        "style": "grind",
+        "summary": "ได้ฝึกทักษะดิจิทัลและรับค่าขนมเพิ่ม",
+        "delta": { "tech": 5, "social": 5, "cash": 1200 }
+      },
+      {
+        "id": "ch-sp-yolo",
+        "label": "แอบไปดูโรงหนังตะลุงหลังเวทีและหัดพากย์เสียงตัวตลก",
+        "style": "yolo",
+        "summary": "ซึมซับเสน่ห์ศิลปะพื้นบ้านภาคใต้เข้าสายเลือด",
+        "delta": { "social": 9, "sanity": 6 },
+        "add_flags": ["loves_nangtalung"],
+        "codex_unlock_id": "nang-talung"
+      }
+    ]
+  },
+  {
+    "id": "child-posn-camp",
+    "title": "ค่ายโอลิมปิกคอมพิวเตอร์ สอวน. ศูนย์ ม.อ.",
+    "tag": "ม.ปลายสายวิทย์",
+    "description": "อาจารย์แนะแนวชวนสมัครสอบเข้าค่าย สอวน. คอมพิวเตอร์ ที่ ม.อ. หาดใหญ่ เพื่อปูทางเข้าคณะวิศวกรรมศาสตร์",
+    "conditions": { "phase": "childhood", "min_age": 14, "max_age": 16 },
+    "choices": [
+      {
+        "id": "ch-posn-safe",
+        "label": "สมัครลองสนามเพื่อเก็บประสบการณ์ไม่กดดันตัวเอง",
+        "style": "safe",
+        "summary": "ได้เห็นบรรยากาศมหาลัยและได้เพื่อนใหม่จากหลายจังหวัดใต้",
+        "delta": { "tech": 6, "social": 6, "sanity": 3 }
+      },
+      {
+        "id": "ch-posn-grind",
+        "label": "ซ้อมโจทย์ C++ และ Dynamic Programming ทุกคืนจนติดค่าย 2",
+        "style": "grind",
+        "summary": "พอร์ตโหดระดับจังหวัด พร้อมชิงโควตาเข้า CoE",
+        "delta": { "tech": 15, "hp": -6, "sanity": -5 },
+        "add_flags": ["posn_alumni"]
+      },
+      {
+        "id": "ch-posn-yolo",
+        "label": "ไปค่ายเพื่อหาเพื่อนตั้งทีมแข่งเกมและเขียนม็อดแทน",
+        "style": "yolo",
+        "summary": "สกิลทีมเวิร์กพุ่งปรี๊ดและได้ก๊วนเพื่อนสายเทค",
+        "delta": { "tech": 7, "social": 11, "cash": -500 }
+      }
+    ]
+  },
+  {
+    "id": "child-kolae-wisdom",
+    "title": "เรียนรู้ภูมิปัญญาเรือกอและและงานช่างใต้",
+    "tag": "ภูมิปัญญาท้องถิ่น",
+    "description": "ช่วงปิดเทอมได้ไปเยี่ยมญาติที่ทำประมงและงานช่างฝีมือ ชาวบ้านสอนวิธีสังเกตลมมรสุมและงานเขียนลาย",
+    "conditions": { "phase": "childhood", "min_age": 10, "max_age": 16 },
+    "choices": [
+      {
+        "id": "ch-kl-safe",
+        "label": "จดบันทึกความรู้ท้องถิ่นและช่วยซ่อมอุปกรณ์เบา ๆ",
+        "style": "safe",
+        "summary": "เข้าใจรากเหง้าภูมิปัญญาภาคใต้มากขึ้น",
+        "delta": { "sanity": 6, "hp": 4 },
+        "codex_unlock_id": "kolae-boat"
+      },
+      {
+        "id": "ch-kl-grind",
+        "label": "ทดลองวาดแบบลายเรือกอและด้วยโปรแกรมกราฟิกในคอม",
+        "style": "grind",
+        "summary": "เริ่มเห็นแนวทางเชื่อมงานศิลป์ดั้งเดิมกับเทคโนโลยี",
+        "delta": { "tech": 8, "sanity": 4 },
+        "codex_unlock_id": "kolae-boat"
+      },
+      {
+        "id": "ch-kl-yolo",
+        "label": "ขอติดเรือออกไปดูการวางอวนตอนเช้ามืด",
+        "style": "yolo",
+        "summary": "เมาคลื่นนิดหน่อยแต่ได้ประสบการณ์ชีวิตสุดเข้มข้น",
+        "delta": { "hp": 7, "social": 7, "sanity": 3 },
+        "codex_unlock_id": "kolae-boat"
+      }
+    ]
+  },
+  {
+    "id": "child-lan-cafe",
+    "title": "ร้านเกมหลังเลิกเรียนกับมิตรภาพวัยรุ่น",
+    "tag": "ชีวิต ม.ต้น-ม.ปลาย",
+    "description": "หลังเลิกเรียนเพื่อนชวนไปตีป้อมร้านเน็ตใกล้โรงเรียน เจ้าของร้านเปิดแอร์เย็นฉ่ำพร้อมโปรเหมาชั่วโมง",
+    "conditions": { "phase": "childhood", "min_age": 12, "max_age": 16 },
+    "choices": [
+      {
+        "id": "ch-lan-safe",
+        "label": "เล่นแค่หนึ่งชั่วโมงแล้วรีบกลับบ้านทำการบ้าน",
+        "style": "safe",
+        "summary": "ได้ผ่อนคลายโดยไม่เสียการเรียนและไม่โดนแม่ดุ",
+        "delta": { "sanity": 6, "social": 4, "cash": -60 }
+      },
+      {
+        "id": "ch-lan-grind",
+        "label": "ขอพี่เจ้าของร้านดูวิธีตั้งค่าเซิร์ฟเวอร์ Diskless LAN",
+        "style": "grind",
+        "summary": "ได้ความรู้ระบบเครือข่ายติดตัวก่อนเพื่อนร่วมรุ่น",
+        "delta": { "tech": 9, "social": 3 }
+      },
+      {
+        "id": "ch-lan-yolo",
+        "label": "ลงแข่งทัวร์นาเมนต์ร้านเกมชิงเงินรางวัลประจำอำเภอ",
+        "style": "yolo",
+        "summary": "คว้าชัยชนะสุดมันส์พร้อมเงินรางวัลติดกระเป๋า",
+        "delta": { "social": 9, "sanity": 8, "cash": 1500, "hp": -3 }
+      }
+    ]
+  },
+  {
+    "id": "child-dialect-pride",
+    "title": "โต้วาทีและแหลงใต้หน้าเสาธง",
+    "tag": "ภาษาและตัวตน",
+    "description": "โรงเรียนจัดกิจกรรมสัปดาห์ภาษาท้องถิ่น ครูชวนคุณขึ้นเวทีเล่าเรื่องจ.{{province}} เป็นภาษาใต้",
+    "conditions": { "phase": "childhood", "min_age": 11, "max_age": 16 },
+    "choices": [
+      {
+        "id": "ch-dl-safe",
+        "label": "เขียนสคริปต์สุภาพและซ้อมอ่านอย่างมั่นใจ",
+        "style": "safe",
+        "summary": "ได้รับเสียงปรบมือและคำชมจากครูทั้งโรงเรียน",
+        "delta": { "social": 6, "sanity": 5 },
+        "codex_unlock_id": "laeng-tai"
+      },
+      {
+        "id": "ch-dl-grind",
+        "label": "ทำสไลด์อินโฟกราฟิกประกอบการพูดให้ดูทันสมัย",
+        "style": "grind",
+        "summary": "ได้ทั้งสกิลพรีเซนต์และทักษะการสื่อสารเชิงเทคนิค",
+        "delta": { "tech": 5, "social": 7 },
+        "codex_unlock_id": "laeng-tai"
+      },
+      {
+        "id": "ch-dl-yolo",
+        "label": "ด้นสดแหลงใต้ไฟแลบใส่มุกตลกจนเพื่อนฮาทั้งสนาม",
+        "style": "yolo",
+        "summary": "กลายเป็นดาวเด่นประจำโรงเรียนทันที",
+        "delta": { "social": 12, "sanity": 8 },
+        "codex_unlock_id": "plai-fon"
+      }
+    ]
+  },
+  {
+    "id": "child-highschool-cram",
+    "title": "โค้งสุดท้าย ม.6 เตรียมสอบเข้ามหาวิทยาลัย",
+    "tag": "หัวเลี้ยวหัวต่อ",
+    "description": "เหลือเวลาอีกไม่กี่เดือนจะสอบเข้ามหาลัย เพื่อนหลายคนเริ่มเครียด ส่วนที่บ้านยังคงทำงาน{{occupation}} เพื่อส่งคุณเรียน",
+    "conditions": { "phase": "childhood", "min_age": 16, "max_age": 16 },
+    "choices": [
+      {
+        "id": "ch-hs-safe",
+        "label": "วางตารางอ่านหนังสือและนอนพักให้ครบ 7 ชั่วโมง",
+        "style": "safe",
+        "summary": "สภาพจิตใจและร่างกายพร้อมเต็มที่สำหรับสนามสอบ",
+        "delta": { "hp": 5, "sanity": 6, "tech": 5 }
+      },
+      {
+        "id": "ch-hs-grind",
+        "label": "ลุยข้อสอบเก่า PAT1-PAT3 และฟิสิกส์วันละ 6 ชั่วโมง",
+        "style": "grind",
+        "summary": "คะแนนจำลองพุ่งทะลุเกณฑ์วิศวะคอมพิวเตอร์",
+        "delta": { "tech": 12, "hp": -6, "sanity": -5 }
+      },
+      {
+        "id": "ch-hs-yolo",
+        "label": "จับกลุ่มติวกับเพื่อนที่ร้านน้ำชาแล้วไปไหว้ขอพรที่{{landmark}}",
+        "style": "yolo",
+        "summary": "ได้ทั้งกำลังใจและแนวข้อสอบเด็ดจากรุ่นพี่",
+        "delta": { "social": 8, "sanity": 9, "tech": 4, "cash": -400 }
+      }
+    ]
+  },
+  {
+    "id": "coe-entrance-exam",
+    "title": "วันประกาศผลสอบเข้า CoE ม.อ. หาดใหญ่",
+    "tag": "เหตุการณ์สำคัญ",
+    "isCritical": true,
+    "description": "ถึงวันตัดสินชะตาชีวิตวัย 17 ปี หน้าจอระบบ TCAS กำลังโหลดผลการคัดเลือกเข้าสาขาวิศวกรรมคอมพิวเตอร์ (CoE) ม.อ. หาดใหญ่",
+    "conditions": { "phase": "childhood", "min_age": 17, "max_age": 17 },
+    "choices": [
+      {
+        "id": "ent-safe",
+        "label": "ยืนยันสิทธิ์เข้า CoE และวางแผนจัดงบค่าหอพักอย่างรอบคอบ",
+        "style": "safe",
+        "summary": "สอบติด CoE สมใจ! ที่บ้านดีใจและมอบทุนตั้งตัวเข้าหอพัก",
+        "delta": { "sanity": 12, "tech": 6, "cash": 8000 },
+        "add_flags": ["coe_admitted"]
+      },
+      {
+        "id": "ent-grind",
+        "label": "ยืนยันสิทธิ์พร้อมซื้อตำรา C, Linux และโน้ตบุ๊กสายโค้ดเตรียมลุย",
+        "style": "grind",
+        "summary": "พร้อมเปิดเทอมด้วยสเปกเครื่องจัดเต็มและไฟแรงสุดขีด",
+        "delta": { "tech": 14, "sanity": 8, "cash": -6500 },
+        "add_flags": ["coe_admitted", "pro_laptop"]
+      },
+      {
+        "id": "ent-yolo",
+        "label": "สอบติดแล้ว! ฉลองจัดเต็มกับเพื่อนด้วย{{specialty}} ก่อนแพ็กกระเป๋าเข้าหาดใหญ่",
+        "style": "yolo",
+        "summary": "เปิดตัวชีวิตเฟรชชี่อย่างยิ่งใหญ่พร้อมกำลังใจเต็มถัง",
+        "delta": { "social": 12, "sanity": 14, "cash": -2000 },
+        "add_flags": ["coe_admitted"]
+      }
+    ]
+  },
+  {
+    "id": "uni-one-night-miracle",
+    "title": "One Night Miracle ก่อนส่ง Lab Data Structures",
+    "tag": "CoE Survival",
+    "repeatable": true,
+    "description": "ตีหนึ่งแล้วแต่โค้ด Graph & Tree ยังติด Segmentation Fault พรุ่งนี้แปดโมงเช้าต้องเดโมต่อหน้า TA ที่ตึกวิศวะ",
+    "conditions": { "phase": "university", "min_age": 18, "max_age": 24 },
+    "choices": [
+      {
+        "id": "onm-safe",
+        "label": "ส่งเท่าที่รันผ่านเกณฑ์พื้นฐานแล้วรีบนอนรักษาสุขภาพ",
+        "style": "safe",
+        "summary": "เกรดพอประคองตัวได้และตื่นมาหัวไม่เบลอ",
+        "delta": { "hp": 3, "sanity": 4, "tech": 3, "gpa": 0.04, "cash": -120 },
+        "codex_unlock_id": "one-night-miracle"
+      },
+      {
+        "id": "onm-grind",
+        "label": "ซัดกาแฟกับชาชัก ดีบักยันตีห้าจนผ่านทุกเทสต์เคส",
+        "style": "grind",
+        "summary": "สร้างปาฏิหาริย์สำเร็จ โค้ดผ่าน 100% แต่ร่างกายล้าหนัก",
+        "delta": { "hp": -11, "sanity": -8, "tech": 10, "gpa": 0.16, "cash": -180 },
+        "add_flags": ["survived_onm"],
+        "codex_unlock_id": "one-night-miracle"
+      },
+      {
+        "id": "onm-yolo",
+        "label": "รื้ออัลกอริทึมใหม่หมดตอนตีสองพร้อมใส่ Visualizer แถม",
+        "style": "yolo",
+        "summary": "TA ตะลึงกับความบ้าพลัง ได้คะแนนพิเศษและชื่อเสียงในรุ่น",
+        "delta": { "hp": -14, "sanity": -10, "tech": 13, "social": 5, "gpa": 0.2, "cash": -240 },
+        "add_flags": ["survived_onm"],
+        "codex_unlock_id": "one-night-miracle"
+      }
+    ]
+  },
+  {
+    "id": "uni-snooker-after-class",
+    "title": "แทงสนุ้กหลังเลิกเรียนหน้า ม.อ.",
+    "tag": "ชีวิตมหาลัย",
+    "repeatable": true,
+    "description": "เพิ่งออกจากคาบ Computer Architecture เพื่อนในก๊วนชวนไปเปิดโต๊ะสนุ้กประตู 108 คลายเครียดก่อนกลับหอ",
+    "conditions": { "phase": "university", "min_age": 18, "max_age": 24 },
+    "choices": [
+      {
+        "id": "snk-safe",
+        "label": "ไปนั่งเชียร์จิบน้ำชากับเพื่อนแล้วกลับหออ่านหนังสือ",
+        "style": "safe",
+        "summary": "ได้ผ่อนคลายโดยไม่เสียการเรียนและไม่เปลืองเงิน",
+        "delta": { "sanity": 7, "social": 5, "cash": -90 },
+        "codex_unlock_id": "snooker-psu"
+      },
+      {
+        "id": "snk-grind",
+        "label": "ขอตัวกลับไปปั่นแล็บ Operating Systems ที่หอแทน",
+        "style": "grind",
+        "summary": "งานเสร็จเร็วแต่โดนเพื่อนแซวว่าเป็นวิญญาณห้องแล็บ",
+        "delta": { "tech": 7, "gpa": 0.1, "social": -4, "sanity": -3 }
+      },
+      {
+        "id": "snk-yolo",
+        "label": "ลงไม้คิวเต็มเกม ท้าเดิมพันค่าชาชักทั้งโต๊ะ",
+        "style": "yolo",
+        "summary": "ตบดำหลุมกลางอย่างเฉียบ เพื่อนเฮลั่นและได้คอนเนกชันรุ่นพี่",
+        "delta": { "sanity": 10, "social": 11, "hp": -3, "gpa": -0.05, "cash": 550 },
+        "codex_unlock_id": "snooker-psu"
+      }
+    ]
+  },
+  {
+    "id": "uni-illegal-gambling",
+    "title": "เพื่อนชวนลงพนันบอลคู่ดึกและหวยใต้ดิน",
+    "tag": "สายเสี่ยงดวง",
+    "description": "คืนวันเสาร์กลุ่มเพื่อนห้องข้าง ๆ ชวนลงขันแทงบอลพรีเมียร์ลีก บอกว่าคืนนี้ทีเด็ดชัวร์ รวยไวกว่าปั่นฟรีแลนซ์",
+    "conditions": {
+      "phase": "university",
+      "min_age": 19,
+      "max_age": 24,
+      "forbid_flags": ["rejected_gambling"]
+    },
+    "choices": [
+      {
+        "id": "gmb-safe",
+        "label": "ปฏิเสธเด็ดขาด เก็บเงินไว้จ่ายค่าหอกับค่าข้าวดีกว่า",
+        "style": "safe",
+        "summary": "รอดพ้นวังวนอบายมุขและนอนหลับอย่างบายใจ",
+        "delta": { "sanity": 6, "savings": 1000 },
+        "add_flags": ["rejected_gambling"]
+      },
+      {
+        "id": "gmb-grind",
+        "label": "ไม่ลงเงิน แต่ลองเขียนโมเดลสถิติวิเคราะห์ความน่าจะเป็นแทน",
+        "style": "grind",
+        "summary": "ได้โปรเจกต์ Data Science สุดเจ๋งโดยไม่เสียเงินสักบาท",
+        "delta": { "tech": 9, "gpa": 0.08, "sanity": 2 },
+        "add_flags": ["rejected_gambling"]
+      },
+      {
+        "id": "gmb-yolo",
+        "label": "ทุ่มเงินค่าขนมครึ่งเดือนวัดดวงคู่เอกคืนนี้",
+        "style": "yolo",
+        "summary": "โดนยิงทดเจ็บนาทีสุดท้าย เงินปลิววับและเริ่มติดใจอยากเอาคืน",
+        "delta": { "cash": -5500, "sanity": -12, "gpa": -0.1 },
+        "add_flags": ["gambling_habit"]
+      }
+    ]
+  },
+  {
+    "id": "uni-loan-shark",
+    "title": "วิกฤตเงินช็อตและข้อเสนอหนี้นอกระบบ",
+    "tag": "วิกฤตการเงิน",
+    "isCritical": true,
+    "description": "เงินสดติดลบจนจ่ายค่าหอไม่ทัน มีคนแนะนำแหล่งกู้นอกระบบดอกเบี้ยรายสัปดาห์แถวหลังมอ อนุมัติไวในสิบนาที",
+    "conditions": {
+      "phase": ["university", "career"],
+      "max_cash": -100,
+      "forbid_flags": ["loan_shark_debt"]
+    },
+    "choices": [
+      {
+        "id": "ln-safe",
+        "label": "กลั้นใจโทรปรึกษาที่บ้านและขอผ่อนผันค่าหอพัก",
+        "style": "safe",
+        "summary": "โดนบ่นยาวแต่รอดจากหนี้นอกระบบและได้เงินประคองตัว",
+        "delta": { "cash": 6500, "sanity": -6, "social": -3 }
+      },
+      {
+        "id": "ln-grind",
+        "label": "รับงานซ่อมคอมและเขียนสคริปต์ด่วนข้ามคืนหาเงินสด",
+        "style": "grind",
+        "summary": "เหนื่อยสายตัวแทบขาดแต่หาเงินมาอุดรูรั่วได้ด้วยตัวเอง",
+        "delta": { "cash": 5800, "hp": -12, "sanity": -8, "tech": 5 }
+      },
+      {
+        "id": "ln-yolo",
+        "label": "เซ็นกู้นอกระบบ 25,000 บาทมาหมุนก่อนค่อยว่ากัน",
+        "style": "yolo",
+        "summary": "ได้เงินสดทันใจ แต่ดอกเบี้ยโหดเริ่มกัดกินชีวิตทุกเดือน",
+        "delta": { "cash": 25000, "sanity": -14 },
+        "add_flags": ["loan_shark_debt"]
+      }
+    ]
+  },
+  {
+    "id": "uni-nurse-psu-reservoir",
+    "title": "สาวพยาบาลชวนเดินอ่างเก็บน้ำ ม.อ.",
+    "tag": "ความรักในรั้ว ม.อ.",
+    "isCritical": true,
+    "description": "เย็นวันศุกร์หลังฝนซา รุ่นน้องคณะพยาบาลที่เคยช่วยซ่อมโน้ตบุ๊กทักมาชวนเดินรับลมริมอ่างเก็บน้ำ ม.อ. แต่คืนนี้มีควิซย่อย",
+    "conditions": {
+      "phase": "university",
+      "min_age": 19,
+      "max_age": 23,
+      "forbid_flags": ["met_nurse"]
+    },
+    "choices": [
+      {
+        "id": "nrs-safe",
+        "label": "เดินคุยกันหนึ่งชั่วโมงริมอ่างเก็บน้ำแล้วกลับมาอ่านหนังสือต่อ",
+        "style": "safe",
+        "summary": "บรรยากาศละมุนใจมาก แลกคอนแท็กต์คุยกันต่ออย่างสม่ำเสมอ",
+        "delta": { "sanity": 14, "social": 10, "gpa": 0.03, "cash": -180 },
+        "add_flags": ["met_nurse", "dating_nurse"],
+        "codex_unlock_id": "psu-reservoir"
+      },
+      {
+        "id": "nrs-grind",
+        "label": "ปฏิเสธอย่างสุภาพ ขอปั่นแล็บและเตรียมควิซให้ได้เต็มก่อน",
+        "style": "grind",
+        "summary": "ควิซได้คะแนนเต็ม แต่เสียดายโอกาสสำคัญไปอย่างน่าเสียดาย",
+        "delta": { "tech": 8, "gpa": 0.14, "sanity": -6, "social": -5 },
+        "add_flags": ["met_nurse"]
+      },
+      {
+        "id": "nrs-yolo",
+        "label": "เดินยาวจนฟ้ามืดแล้วพาไปเลี้ยงชาชัก-โรตีร้านดังหน้ามอ",
+        "style": "yolo",
+        "summary": "ค่ำคืนสุดโรแมนติก ความสัมพันธ์พัฒนาแบบก้าวกระโดด",
+        "delta": { "sanity": 18, "social": 15, "cash": -650, "gpa": -0.04 },
+        "add_flags": ["met_nurse", "dating_nurse"],
+        "codex_unlock_id": "psu-reservoir"
+      }
+    ]
+  },
+  {
+    "id": "uni-academic-probation",
+    "title": "ใบเตือนติดโปร (Academic Probation)",
+    "tag": "วิกฤตการเรียน",
+    "isCritical": true,
+    "description": "เกรดเฉลี่ยสะสมร่วงต่ำกว่า 2.00 อาจารย์ที่ปรึกษาเรียกเข้าพบด่วน หากเทอมหน้าไม่ดึงเกรดขึ้นมีสิทธิ์ถูกรีไทร์!",
+    "conditions": { "phase": "university", "max_gpa": 2.0 },
+    "choices": [
+      {
+        "id": "prb-safe",
+        "label": "ดรอปวิชาหินบางตัวและจัดตารางติวกับเพื่อนอย่างมีวินัย",
+        "style": "safe",
+        "summary": "อาจจบช้ากว่าเพื่อนแต่เกรดเริ่มฟื้นตัวและไม่เสี่ยงรีไทร์",
+        "delta": { "gpa": 0.25, "sanity": -4, "tech": 4 }
+      },
+      {
+        "id": "prb-grind",
+        "label": "ปิดโซเชียลทั้งหมด ฝังตัวในหอสมุดคุณหญิงหลงฯ ทุกวัน",
+        "style": "grind",
+        "summary": "พลิกสถานการณ์ดึงเกรดขึ้นมาอย่างปาฏิหาริย์แต่ร่างกายโทรม",
+        "delta": { "gpa": 0.42, "tech": 10, "hp": -12, "sanity": -10 }
+      },
+      {
+        "id": "prb-yolo",
+        "label": "เสี่ยงลงครบทุกตัวหวังเก็บเกรด A รวดเดียวให้จบพร้อมเพื่อน",
+        "style": "yolo",
+        "summary": "เดิมพันสูงมาก ความกดดันพุ่งทะลุเพดาน",
+        "delta": { "gpa": 0.15, "hp": -10, "sanity": -14, "social": 4 }
+      }
+    ]
+  },
+  {
+    "id": "uni-dorm-flood-hatyai",
+    "title": "มรสุมถล่มและน้ำท่วมหอพักหาดใหญ่",
+    "tag": "ฤดูฝนแปดแดดสี่",
+    "description": "ฝนตกหนักติดต่อกันสามวันในฤดู{{weather}} น้ำคลองอู่ตะเภาเอ่อล้นเข้าซอยหอพัก ต้องรีบยกปลั๊กไฟและโน้ตบุ๊กหนีน้ำ",
+    "conditions": { "phase": "university", "season": "monsoon" },
+    "choices": [
+      {
+        "id": "fld-safe",
+        "label": "รีบย้ายของขึ้นชั้นบน สำรองไฟและตุนเสบียงไว้ล่วงหน้า",
+        "style": "safe",
+        "summary": "อุปกรณ์ทุกชิ้นปลอดภัยและช่วยเพื่อนข้างห้องได้ทัน",
+        "delta": { "sanity": 4, "social": 6, "cash": -500 },
+        "codex_unlock_id": "fon-paet-daet-si"
+      },
+      {
+        "id": "fld-grind",
+        "label": "เขียนสคริปต์ดึงข้อมูลระดับน้ำคลองอู่ตะเภาแจ้งเตือนเพื่อนในหอ",
+        "style": "grind",
+        "summary": "เว็บแจ้งเตือนเล็ก ๆ ถูกแชร์ทั่ว ม.อ. และอาจารย์ชื่นชมมาก",
+        "delta": { "tech": 11, "social": 10, "hp": -5 },
+        "add_flags": ["flood_hero"],
+        "codex_unlock_id": "fon-paet-daet-si"
+      },
+      {
+        "id": "fld-yolo",
+        "label": "ลุยน้ำระดับเข่าไปช่วยเพื่อนย้ายมอเตอร์ไซค์แล้วต้มมาม่ากินกัน",
+        "style": "yolo",
+        "summary": "มิตรภาพยามยากแน่นแฟ้นขึ้นเป็นเท่าตัว",
+        "delta": { "social": 12, "hp": -6, "sanity": 5, "cash": -350 }
+      }
+    ]
+  },
+  {
+    "id": "uni-sart-duan-sip",
+    "title": "ประเพณีสารทเดือนสิบและพิธีชิงเปรต",
+    "tag": "วัฒนธรรมปักษ์ใต้",
+    "repeatable": true,
+    "description": "เข้าสู่ช่วงบุญสารทเดือนสิบ ที่บ้านจ.{{province}} โทรมาชวนกลับไปทำบุญและรับขนมลา-ขนมพอง-ขนมเจาะหู",
+    "conditions": { "phase": ["university", "career"], "season": "monsoon" },
+    "choices": [
+      {
+        "id": "sds-safe",
+        "label": "นั่งรถกลับจ.{{province}} ทำบุญพร้อมหน้าครอบครัว",
+        "style": "safe",
+        "summary": "ใจสงบเต็มที่ แถมได้เสบียง{{specialty}} และเงินขวัญถุงกลับมา",
+        "delta": { "hp": 8, "sanity": 12, "social": 5, "cash": 2200 },
+        "codex_unlock_id": "sart-duan-sip"
+      },
+      {
+        "id": "sds-grind",
+        "label": "อยู่หอปั่นงานต่อแล้ววิดีโอคอลร่วมทำบุญกับที่บ้าน",
+        "style": "grind",
+        "summary": "งานคืบหน้าเร็วและได้ทักษะเพิ่ม แต่แอบคิดถึงบ้าน",
+        "delta": { "tech": 8, "gpa": 0.1, "sanity": -4 },
+        "codex_unlock_id": "sart-duan-sip"
+      },
+      {
+        "id": "sds-yolo",
+        "label": "ชวนเพื่อน CoE กลับไปร่วมงานชิงเปรตที่วัดใกล้{{landmark}}",
+        "style": "yolo",
+        "summary": "สนุกสนานสุดเหวี่ยง เพื่อนประทับใจวัฒนธรรมใต้แบบลืมไม่ลง",
+        "delta": { "social": 13, "sanity": 11, "cash": -900 },
+        "codex_unlock_id": "sart-duan-sip"
+      }
+    ]
+  },
+  {
+    "id": "uni-ramadan-hariraya",
+    "title": "เดือนรอมฎอนและร่วมละศีลอดกับเพื่อน CoE",
+    "tag": "พหุวัฒนธรรมใต้",
+    "description": "เพื่อนมุสลิมในภาควิชาชวนคุณไปเดินตลาดรอมฎอนและร่วมมื้อละศีลอด (เปิดบวช) พร้อมชวนไปเที่ยววันฮารีรายอ",
+    "conditions": { "phase": ["university", "career"] },
+    "choices": [
+      {
+        "id": "rmd-safe",
+        "label": "ไปร่วมมื้อละศีลอดอย่างสุภาพและช่วยเตรียมอาหาร",
+        "style": "safe",
+        "summary": "อบอุ่นใจและเข้าใจวิถีพหุวัฒนธรรมภาคใต้อย่างลึกซึ้ง",
+        "delta": { "sanity": 9, "social": 9, "hp": 4, "cash": -250 },
+        "codex_unlock_id": "ramadan-hariraya"
+      },
+      {
+        "id": "rmd-grind",
+        "label": "ช่วยทำแอปเล็ก ๆ แจ้งเวลาละศีลอดและพิกัดร้านอาหารฮาลาลใน ม.อ.",
+        "style": "grind",
+        "summary": "เพื่อน ๆ ใช้งานกันทั้งคณะ ได้ทั้งบุญและผลงานจริง",
+        "delta": { "tech": 10, "social": 11, "gpa": 0.08 },
+        "codex_unlock_id": "ramadan-hariraya"
+      },
+      {
+        "id": "rmd-yolo",
+        "label": "เหมาโรตีมะตะบะและชาชักเลี้ยงทั้งโต๊ะฉลองมิตรภาพ",
+        "style": "yolo",
+        "summary": "หรอยแรงและกลายเป็นที่รักของเพื่อนทุกกลุ่ม",
+        "delta": { "social": 14, "sanity": 10, "cash": -850 },
+        "codex_unlock_id": "ramadan-hariraya"
+      }
+    ]
+  },
+  {
+    "id": "uni-vegetarian-festival",
+    "title": "เทศกาลกินเจแดนใต้",
+    "tag": "วัฒนธรรมปักษ์ใต้",
+    "description": "ธงเหลืองปลิวไสวทั่วหาดใหญ่ในเทศกาลกินเจ ร้านอาหารเจเปิดเรียงรายเต็มซอยพร้อมขบวนแห่พระอันยิ่งใหญ่",
+    "conditions": { "phase": ["university", "career"], "season": "monsoon" },
+    "choices": [
+      {
+        "id": "veg-safe",
+        "label": "ตั้งใจกินเจครบเก้าวันเพื่อพักร่างกายและฝึกวินัย",
+        "style": "safe",
+        "summary": "สุขภาพกายดีขึ้นชัดเจนและจิตใจผ่องใส",
+        "delta": { "hp": 10, "sanity": 9, "cash": -400 },
+        "codex_unlock_id": "kin-je-south"
+      },
+      {
+        "id": "veg-grind",
+        "label": "ช่วยอาสาสมัครศาลเจ้าจัดการระบบลงทะเบียนออนไลน์",
+        "style": "grind",
+        "summary": "ได้ฝึกแก้ปัญหาระบบคนใช้งานจริงจำนวนมาก",
+        "delta": { "tech": 8, "social": 8, "sanity": 4 },
+        "codex_unlock_id": "kin-je-south"
+      },
+      {
+        "id": "veg-yolo",
+        "label": "ตระเวนชิมอาหารเจสูตรเด็ดทั่วหาดใหญ่กับเพื่อนสายกิน",
+        "style": "yolo",
+        "summary": "อิ่มอร่อยจนลืมไปเลยว่าเป็นอาหารเจ",
+        "delta": { "hp": 6, "social": 10, "sanity": 8, "cash": -700 },
+        "codex_unlock_id": "kin-je-south"
+      }
+    ]
+  },
+  {
+    "id": "uni-southern-shrine",
+    "title": "ไหว้พระมหาธาตุ-หลวงพ่อทวด-ไอ้ไข่ ก่อนสอบไฟนอล",
+    "tag": "สายมูแดนใต้",
+    "description": "ใกล้สอบไฟนอลวิชาสุดหิน รุ่นพี่ชวนนั่งรถไฟไปไหว้ขอพรสิ่งศักดิ์สิทธิ์คู่บ้านคู่เมืองภาคใต้เพื่อเสริมสิริมงคล",
+    "conditions": { "phase": ["university", "career"] },
+    "choices": [
+      {
+        "id": "shr-safe",
+        "label": "ไปไหว้พระสงบจิตใจแล้วกลับมาทบทวนสรุปบทเรียน",
+        "style": "safe",
+        "summary": "ใจนิ่งเป็นสมาธิ ทำข้อสอบได้ราบรื่นเกินคาด",
+        "delta": { "sanity": 12, "gpa": 0.12, "cash": -450 },
+        "codex_unlock_id": "southern-shrines"
+      },
+      {
+        "id": "shr-grind",
+        "label": "พกชีทสรุปไปอ่านบนรถไฟระหว่างเดินทางไปไหว้พระ",
+        "style": "grind",
+        "summary": "ได้ทั้งพลังศรัทธาและเนื้อหาแน่นปึ้ก",
+        "delta": { "tech": 7, "gpa": 0.18, "sanity": 6, "hp": -3, "cash": -450 },
+        "codex_unlock_id": "southern-shrines"
+      },
+      {
+        "id": "shr-yolo",
+        "label": "บนบานประทัดชุดใหญ่ขอให้ผ่านทุกวิชาแบบไม่ต้องซ่อม",
+        "style": "yolo",
+        "summary": "รอดหวุดหวิดทุกวิชาจนเพื่อนยกให้เป็นเจ้าพ่อสายมู CoE",
+        "delta": { "sanity": 14, "social": 9, "gpa": 0.1, "cash": -1200 },
+        "codex_unlock_id": "southern-shrines"
+      }
+    ]
+  },
+  {
+    "id": "uni-esp32-lab-smoke",
+    "title": "บอร์ด Embedded ควันขึ้นกลางแล็บ Hardware",
+    "tag": "CoE Lab",
+    "description": "ต่อไฟสลับขั้วตอนทดสอบเซนเซอร์บนบอร์ด ESP32 กลิ่นไหม้ลอยคลุ้งทั้งโต๊ะก่อนเวลาส่งสองชั่วโมง",
+    "conditions": { "phase": "university", "min_age": 19, "max_age": 24 },
+    "choices": [
+      {
+        "id": "esp-safe",
+        "label": "ขอเบิกบอร์ดสำรองแล้วไล่วงจรทีละเส้นอย่างใจเย็น",
+        "style": "safe",
+        "summary": "ส่งงานทันเวลาอย่างปลอดภัยไม่เสียเงินเพิ่ม",
+        "delta": { "tech": 6, "gpa": 0.08, "sanity": -2, "cash": -150 }
+      },
+      {
+        "id": "esp-grind",
+        "label": "บัดกรีซ่อมจุดไหม้เองและเขียน Firmware ดัก Fault เพิ่ม",
+        "style": "grind",
+        "summary": "อาจารย์ชมว่าแก้ปัญหาหน้างานระดับวิศวกรตัวจริง",
+        "delta": { "tech": 12, "gpa": 0.16, "hp": -6, "sanity": -4, "cash": -250 }
+      },
+      {
+        "id": "esp-yolo",
+        "label": "แว้นไปซื้อบอร์ดรุ่นท็อปพร้อมจอ OLED มาอัปเกรดทันที",
+        "style": "yolo",
+        "summary": "โปรเจกต์เด่นสุดในแล็บแต่กระเป๋าเบาไปเกือบพัน",
+        "delta": { "tech": 10, "social": 7, "gpa": 0.14, "cash": -980 }
+      }
+    ]
+  },
+  {
+    "id": "uni-psu-hackathon",
+    "title": "Hackathon 48 ชั่วโมง ตึกวิศวะ ม.อ.",
+    "tag": "การแข่งขัน",
+    "description": "รุ่นพี่ CoE ชวนตั้งทีมแข่งพัฒนาโซลูชันแก้ปัญหาเมืองหาดใหญ่และภาคใต้ ชิงเงินรางวัลและตั๋วฝึกงาน",
+    "conditions": { "phase": "university", "min_age": 19, "max_age": 24 },
+    "choices": [
+      {
+        "id": "hck-safe",
+        "label": "แบ่งเวรนอนชัดเจนและรับหน้าที่ออกแบบระบบกับพรีเซนต์",
+        "style": "safe",
+        "summary": "คว้ารางวัลชมเชยพร้อมเงินแบ่งทีมโดยไม่โทรม",
+        "delta": { "tech": 6, "social": 8, "cash": 3500, "hp": -3 }
+      },
+      {
+        "id": "hck-grind",
+        "label": "แบกทั้ง Backend, AI และ Deploy ขึ้น Cloud ไม่หลับไม่นอน",
+        "style": "grind",
+        "summary": "คว้ารางวัลชนะเลิศพร้อมเงินก้อนโตและโปรไฟล์สุดโหด",
+        "delta": { "tech": 15, "gpa": 0.12, "hp": -13, "sanity": -8, "cash": 9500 },
+        "add_flags": ["hackathon_winner"]
+      },
+      {
+        "id": "hck-yolo",
+        "label": "จัดเต็ม Live Demo สดบนเวทีแบบด้นสคริปต์",
+        "style": "yolo",
+        "summary": "กรรมการประทับใจมาก ได้ทั้งรางวัลและนามบัตร CTO",
+        "delta": { "tech": 11, "social": 13, "sanity": -5, "cash": 6500 },
+        "add_flags": ["cto_network"]
+      }
+    ]
+  },
+  {
+    "id": "uni-cha-chak-roti",
+    "title": "วงชาชัก-โรตีหลังแล็บตีหนึ่ง",
+    "tag": "ชีวิตเด็กหาดใหญ่",
+    "repeatable": true,
+    "description": "เพิ่งปั่นงานแล็บเสร็จตอนตีหนึ่ง เพื่อนชวนไปนั่งร้านน้ำชาหน้าโรงช้างสั่งชาชักหวานน้อยกับโรตีกรอบ",
+    "conditions": { "phase": "university" },
+    "choices": [
+      {
+        "id": "cc-safe",
+        "label": "สั่งชาร้อนแก้วเดียว คุยแลกเปลี่ยนความรู้แล้วแยกย้ายนอน",
+        "style": "safe",
+        "summary": "สบายท้องและได้ทริกเขียนโค้ดดี ๆ จากเพื่อน",
+        "delta": { "sanity": 7, "tech": 3, "social": 5, "cash": -70 },
+        "codex_unlock_id": "cha-chak"
+      },
+      {
+        "id": "cc-grind",
+        "label": "เปิดโน้ตบุ๊กรีวิวโค้ดกันกลางร้านน้ำชาจนร้านปิด",
+        "style": "grind",
+        "summary": "บั๊กหายเกลี้ยงแต่คาเฟอีนทำให้ตาค้างถึงเช้า",
+        "delta": { "tech": 8, "gpa": 0.08, "hp": -5, "cash": -110 },
+        "codex_unlock_id": "cha-chak"
+      },
+      {
+        "id": "cc-yolo",
+        "label": "จัดเต็มชาชัก โรตีทิชชู่ และมะตะบะฉลองรอดเดดไลน์",
+        "style": "yolo",
+        "summary": "หรอยแรงและหัวเราะกันจนลืมความเครียดทั้งหมด",
+        "delta": { "sanity": 12, "social": 10, "hp": -2, "cash": -260 },
+        "codex_unlock_id": "cha-chak"
+      }
+    ]
+  },
+  {
+    "id": "uni-discrete-math",
+    "title": "สอบ Midterm Discrete Math & Algorithms",
+    "tag": "วิชาหิน CoE",
+    "description": "ข้อสอบพิสูจน์ Induction และ Big-O สี่ข้อใหญ่ทำเอาทั้งห้องสอบเงียบกริบ เหลือเวลาอีกเพียงครึ่งชั่วโมง",
+    "conditions": { "phase": "university", "min_age": 18, "max_age": 22 },
+    "choices": [
+      {
+        "id": "dm-safe",
+        "label": "เก็บคะแนนข้อที่มั่นใจให้ครบทุกขั้นตอนอย่างละเอียด",
+        "style": "safe",
+        "summary": "ผ่านมีนได้อย่างสบายใจไม่เสียคะแนนฟรี",
+        "delta": { "gpa": 0.14, "tech": 5, "sanity": 2 }
+      },
+      {
+        "id": "dm-grind",
+        "label": "ทุ่มสมาธิทั้งหมดไล่พิสูจน์ข้อโบนัสจนวินาทีสุดท้าย",
+        "style": "grind",
+        "summary": "ได้คะแนนท็อปเซกชันและอาจารย์ชวนเป็นผู้ช่วยสอน",
+        "delta": { "gpa": 0.24, "tech": 10, "sanity": -7, "hp": -4 }
+      },
+      {
+        "id": "dm-yolo",
+        "label": "ใช้สัญชาตญาณและตัวอย่างเคสย่อยเดาโครงสร้างการพิสูจน์",
+        "style": "yolo",
+        "summary": "ได้คะแนนช่วยมาพอประคองตัว รอดตายหวุดหวิด",
+        "delta": { "gpa": 0.04, "sanity": 5, "social": 3 }
+      }
+    ]
+  },
+  {
+    "id": "uni-dimsum-sunday",
+    "title": "ติ่มซำเช้าวันอาทิตย์กับรุ่นพี่ CoE",
+    "tag": "วัฒนธรรมหาดใหญ่",
+    "description": "เช้าวันอาทิตย์อากาศ{{weather}} รุ่นพี่ศิษย์เก่ากลับมาหาดใหญ่แล้วชวนไปกินติ่มซำเจ้าดังพร้อมแชร์เส้นทางทำงานสายเทค",
+    "conditions": { "phase": "university" },
+    "choices": [
+      {
+        "id": "dms-safe",
+        "label": "ไปร่วมโต๊ะ จดคำแนะนำเรื่องการทำ Resume และการฝึกงาน",
+        "style": "safe",
+        "summary": "อิ่มท้องและได้แผนที่ชีวิตสายวิศวกรที่ชัดเจนขึ้น",
+        "delta": { "hp": 6, "sanity": 7, "social": 7, "tech": 4 },
+        "codex_unlock_id": "dimsum-hatyai"
+      },
+      {
+        "id": "dms-grind",
+        "label": "ขอให้รุ่นพี่ช่วยรีวิว GitHub และสถาปัตยกรรมโปรเจกต์ตรงนั้นเลย",
+        "style": "grind",
+        "summary": "ได้คอมเมนต์ระดับ Senior Engineer และโอกาส Refer เข้าบริษัทใหญ่",
+        "delta": { "tech": 10, "social": 6, "gpa": 0.06 },
+        "codex_unlock_id": "dimsum-hatyai"
+      },
+      {
+        "id": "dms-yolo",
+        "label": "สั่งติ่มซำและบักกุ๊ดเต๋จัดเต็มแล้วอาสาเป็นเจ้ามือรอบน้ำชา",
+        "style": "yolo",
+        "summary": "รุ่นพี่ถูกชะตามาก สัญญาว่าจะช่วยแนะนำงานทันทีที่เรียนจบ",
+        "delta": { "social": 13, "sanity": 9, "cash": -750 },
+        "add_flags": ["senior_referral"],
+        "codex_unlock_id": "dimsum-hatyai"
+      }
+    ]
+  },
+  {
+    "id": "uni-senior-project",
+    "title": "โปรเจกต์จบ CoE: เลือกหัวข้อชี้ชะตา",
+    "tag": "เหตุการณ์สำคัญ",
+    "isCritical": true,
+    "description": "เข้าสู่ช่วงทำโปรเจกต์จบปริญญาตรี CoE อาจารย์ให้เลือกหัวข้อที่จะกลายเป็นลายเซ็นและใบเบิกทางอาชีพของคุณ",
+    "conditions": { "phase": "university", "min_age": 21, "forbid_flags": ["thesis_completed"] },
+    "choices": [
+      {
+        "id": "prj-safe",
+        "label": "ระบบ AgriTech IoT & AI วิเคราะห์ผลผลิตสวนยาง-ปาล์มจ.{{province}}",
+        "style": "safe",
+        "summary": "โปรเจกต์จบผ่านฉลุยและเกษตรกรภาคใต้สนใจนำไปใช้จริง!",
+        "delta": { "tech": 14, "gpa": 0.28, "credits": 18, "hp": -6, "cash": -1500 },
+        "add_flags": ["thesis_completed", "agritech_pioneer"],
+        "codex_unlock_id": "agritech-south"
+      },
+      {
+        "id": "prj-grind",
+        "label": "สถาปัตยกรรม Cloud & Distributed System ประสิทธิภาพสูง",
+        "style": "grind",
+        "summary": "กรรมการสอบจบชื่นชมระดับเกียรตินิยม บริษัทเทคจีบเข้าทำงานทันที",
+        "delta": { "tech": 18, "gpa": 0.32, "credits": 18, "hp": -10, "sanity": -8 },
+        "add_flags": ["thesis_completed", "cloud_architect"]
+      },
+      {
+        "id": "prj-yolo",
+        "label": "หนังตะลุง AI โต้ตอบภาษาใต้แบบเรียลไทม์ด้วย Generative AI",
+        "style": "yolo",
+        "summary": "กลายเป็นโปรเจกต์ไวรัลระดับประเทศและคว้ารางวัลนวัตกรรมวัฒนธรรม!",
+        "delta": { "tech": 15, "social": 14, "gpa": 0.3, "credits": 18, "cash": -2000 },
+        "add_flags": ["thesis_completed", "nangtalung_ai"],
+        "codex_unlock_id": "nang-talung"
+      }
+    ]
+  },
+  {
+    "id": "uni-super-senior",
+    "title": "เรียนปี 5-6 ซุปเปอร์ซีเนียร์ CoE",
+    "tag": "เส้นทางนักสู้",
+    "description": "เพื่อนร่วมรุ่นหลายคนรับปริญญาไปแล้ว แต่คุณยังมีหน่วยกิตค้างอีกเล็กน้อย ต้องเลือกว่าจะจัดการช่วงเวลาปี 5 อย่างไร",
+    "conditions": { "phase": "university", "min_age": 22, "forbid_flags": ["super_senior"] },
+    "choices": [
+      {
+        "id": "ss-safe",
+        "label": "ตั้งใจเก็บวิชาที่เหลือทีละตัวให้ผ่านชัวร์และรับงานพาร์ทไทม์",
+        "style": "safe",
+        "summary": "ไม่กดดันตัวเองเกินไป มีเงินใช้และเก็บหน่วยกิตได้ครบ",
+        "delta": { "gpa": 0.22, "credits": 15, "cash": 6000, "sanity": 6 },
+        "add_flags": ["super_senior"]
+      },
+      {
+        "id": "ss-grind",
+        "label": "ลงเต็มพิกัดพร้อมทำผลงาน Open Source ชดเชยเวลาที่เสียไป",
+        "style": "grind",
+        "summary": "จบช้ากว่าเพื่อนแต่สกิลแน่นกว่าเด็กจบใหม่ทั่วไปหลายเท่า",
+        "delta": { "gpa": 0.3, "credits": 20, "tech": 14, "hp": -8 },
+        "add_flags": ["super_senior"]
+      },
+      {
+        "id": "ss-yolo",
+        "label": "ชวนรุ่นน้องทำสตาร์ทอัพเล็ก ๆ ควบคู่กับการเก็บวิชาสุดท้าย",
+        "style": "yolo",
+        "summary": "กลายเป็นรุ่นพี่ตำนานประจำตึกวิศวะที่มีรายได้ตั้งแต่ยังไม่จบ",
+        "delta": { "credits": 15, "social": 12, "cash": 12000, "sanity": 5 },
+        "add_flags": ["super_senior"]
+      }
+    ]
+  },
+  {
+    "id": "uni-coop-internship",
+    "title": "เลือกที่ฝึกงานสหกิจศึกษา",
+    "tag": "ก้าวแรกสู่อาชีพ",
+    "description": "ถึงเวลาออกฝึกงานสหกิจศึกษา คุณได้รับข้อเสนอจากทั้งบริษัทซอฟต์แวร์ใหญ่ในกรุงเทพฯ และสตาร์ทอัพสายเทคที่หาดใหญ่",
+    "conditions": { "phase": "university", "min_age": 21, "forbid_flags": ["did_coop"] },
+    "choices": [
+      {
+        "id": "cp-safe",
+        "label": "ฝึกงานบริษัทซอฟต์แวร์ที่หาดใหญ่ ใกล้บ้านและประหยัดค่าครองชีพ",
+        "style": "safe",
+        "summary": "ได้ประสบการณ์จริง เก็บเงินเบี้ยเลี้ยงได้ครบและอยู่ใกล้ครอบครัว",
+        "delta": { "tech": 8, "sanity": 6, "cash": 14000, "credits": 12 },
+        "add_flags": ["did_coop"]
+      },
+      {
+        "id": "cp-grind",
+        "label": "บินไปฝึกงานบริษัทเทคระดับท็อปในกรุงเทพฯ",
+        "style": "grind",
+        "summary": "งานหนักแต่ได้มาตรฐานระดับ Production และข้อเสนองานล่วงหน้า",
+        "delta": { "tech": 15, "hp": -8, "sanity": -5, "cash": 18000, "credits": 12 },
+        "add_flags": ["did_coop", "bkk_tech_exp"]
+      },
+      {
+        "id": "cp-yolo",
+        "label": "ฝึกงานแบบ Remote กับทีมสตาร์ทอัพต่างประเทศจากคาเฟ่หาดใหญ่",
+        "style": "yolo",
+        "summary": "ภาษาอังกฤษและสกิลระดับอินเตอร์พุ่งปรี๊ดพร้อมรายได้เป็นดอลลาร์",
+        "delta": { "tech": 12, "social": 9, "cash": 26000, "credits": 12 },
+        "add_flags": ["did_coop", "remote_global"]
+      }
+    ]
+  },
+  {
+    "id": "uni-nurse-promise",
+    "title": "สัญญาใจริมอ่างเก็บน้ำ ม.อ. ก่อนเรียนจบ",
+    "tag": "ความรัก",
+    "description": "ช่วงใกล้เรียนจบ สาวพยาบาลที่เดินเคียงข้างกันมาตลอดชวนมานั่งดูพระอาทิตย์ตกริมอ่างเก็บน้ำ ม.อ. และถามถึงอนาคตหลังรับปริญญา",
+    "conditions": {
+      "phase": "university",
+      "min_age": 21,
+      "require_flags": ["dating_nurse"],
+      "forbid_flags": ["nurse_committed"]
+    },
+    "choices": [
+      {
+        "id": "np-safe",
+        "label": "สัญญากันว่าจะช่วยกันสร้างฐานะที่ภาคใต้และไม่ทิ้งกัน",
+        "style": "safe",
+        "summary": "ความสัมพันธ์มั่นคงเป็นพลังใจชั้นยอดในวัยทำงาน",
+        "delta": { "sanity": 15, "social": 10, "hp": 5 },
+        "add_flags": ["nurse_committed"]
+      },
+      {
+        "id": "np-grind",
+        "label": "ตกลงกันว่าจะต่างคนต่างลุยงานสร้างตัวสักสองปีแล้วค่อยวางแผนแต่งงาน",
+        "style": "grind",
+        "summary": "ต่างฝ่ายต่างเข้าใจและผลักดันกันให้เติบโตในอาชีพ",
+        "delta": { "tech": 6, "sanity": 10, "savings": 10000 },
+        "add_flags": ["nurse_committed"]
+      },
+      {
+        "id": "np-yolo",
+        "label": "จองตั๋วพาไปเที่ยวทะเลจ.{{province}} ฉลองล่วงหน้าแบบจัดเต็ม",
+        "style": "yolo",
+        "summary": "ทริปสุดประทับใจที่กลายเป็นความทรงจำตลอดชีวิต",
+        "delta": { "sanity": 18, "social": 12, "cash": -4500 },
+        "add_flags": ["nurse_committed"]
+      }
+    ]
+  },
+  {
+    "id": "uni-dorm-blackout",
+    "title": "ไฟดับทั้งหอในคืนก่อนส่งเปเปอร์",
+    "tag": "ชีวิตหอพัก",
+    "description": "พายุเข้าหาดใหญ่ในฤดู{{weather}} ทำให้ไฟดับทั้งโซนหอพัก แบตโน้ตบุ๊กเหลือ 28% แต่รายงานกลุ่มยังไม่ได้รวมเล่ม",
+    "conditions": { "phase": "university", "season": "monsoon" },
+    "choices": [
+      {
+        "id": "blk-safe",
+        "label": "ใช้โหมดประหยัดพลังงานเซฟงานขึ้นคลาวด์แล้วรอไฟมา",
+        "style": "safe",
+        "summary": "งานไม่หายและส่งทันก่อนเส้นตายแบบหวุดหวิด",
+        "delta": { "sanity": 4, "gpa": 0.06 }
+      },
+      {
+        "id": "blk-grind",
+        "label": "แบกโน้ตบุ๊กฝ่าฝนไปนั่งปั่นต่อที่ร้านกาแฟ 24 ชั่วโมง",
+        "style": "grind",
+        "summary": "เปเปอร์สมบูรณ์แบบได้คะแนนเต็ม แต่เสียค่ากาแฟและเปียกฝน",
+        "delta": { "tech": 7, "gpa": 0.14, "hp": -5, "cash": -220 }
+      },
+      {
+        "id": "blk-yolo",
+        "label": "จุดเทียนนั่งดีดกีตาร์แหลงใต้กับเพื่อนทั้งชั้นจนไฟมา",
+        "style": "yolo",
+        "summary": "คืนที่ไฟดับกลายเป็นคืนที่สนิทกับเพื่อนหอที่สุดในชีวิต",
+        "delta": { "social": 11, "sanity": 10, "gpa": -0.04 }
+      }
+    ]
+  },
+  {
+    "id": "uni-parttime-tutor",
+    "title": "เปิดติวเขียนโปรแกรมให้น้องปี 1",
+    "tag": "หารายได้เสริม",
+    "description": "รุ่นน้องปี 1 กำลังงงกับ Pointer ในภาษา C พากันมาขอให้คุณช่วยติวตัวต่อตัวช่วงสุดสัปดาห์",
+    "conditions": { "phase": "university", "min_age": 19 },
+    "choices": [
+      {
+        "id": "tut-safe",
+        "label": "รับติวกลุ่มเล็กคิดราคามิตรภาพพอเป็นค่าข้าว",
+        "style": "safe",
+        "summary": "ได้ทบทวนพื้นฐานตัวเองและมีรายได้เสริมทุกสัปดาห์",
+        "delta": { "tech": 5, "social": 6, "cash": 3200 }
+      },
+      {
+        "id": "tut-grind",
+        "label": "ทำชีทสรุปและคอร์สวิดีโอขายออนไลน์ให้นักศึกษาทั่วประเทศ",
+        "style": "grind",
+        "summary": "ขายดีเกินคาด เริ่มมี Passive Income ตั้งแต่สมัยเรียน",
+        "delta": { "tech": 9, "savings": 11000, "hp": -5 }
+      },
+      {
+        "id": "tut-yolo",
+        "label": "ติวฟรีแลกเลี้ยงชาชักและสร้างทีมแข่ง Hackathon รุ่นใหม่",
+        "style": "yolo",
+        "summary": "ได้เครือข่ายรุ่นน้องฝีมือดีที่พร้อมช่วยงานในอนาคต",
+        "delta": { "social": 13, "sanity": 7, "tech": 4 }
+      }
+    ]
+  },
+  {
+    "id": "uni-summer-beach-trip",
+    "title": "ทริปปิดเทอมหน้าร้อนทะเลใต้",
+    "tag": "ปิดเทอมแดดสี่",
+    "description": "เข้าสู่ช่วง{{weather}} ทะเลอันดามันและอ่าวไทยใสแจ๋ว เพื่อนชวนจัดทริปเกาะหลีเป๊ะ-กระบี่คลายเครียดหลังสอบเสร็จ",
+    "conditions": { "phase": "university", "season": "summer" },
+    "choices": [
+      {
+        "id": "bch-safe",
+        "label": "ไปทริปวันเดย์ทริปงบประหยัดแบบไม่ให้กระทบเงินเก็บ",
+        "style": "safe",
+        "summary": "ได้ชาร์จแบตเต็มที่ในงบที่ควบคุมได้",
+        "delta": { "hp": 8, "sanity": 11, "social": 6, "cash": -1500 },
+        "codex_unlock_id": "bai-jai"
+      },
+      {
+        "id": "bch-grind",
+        "label": "อยู่หาดใหญ่ลงเรียนคอร์ส Cloud Certification ช่วงซัมเมอร์",
+        "style": "grind",
+        "summary": "ได้ใบเซอร์ระดับสากลติดพอร์ตก่อนขึ้นปีถัดไป",
+        "delta": { "tech": 12, "gpa": 0.08, "sanity": -4, "cash": -2200 }
+      },
+      {
+        "id": "bch-yolo",
+        "label": "จัดเต็มทริป 4 วัน 3 คืน ดำน้ำดูปะการังแบบไม่คิดเรื่องเงิน",
+        "style": "yolo",
+        "summary": "ความสุขเต็มร้อยและได้ภาพความทรงจำสุดล้ำค่า",
+        "delta": { "hp": 10, "sanity": 16, "social": 12, "cash": -4800 },
+        "codex_unlock_id": "bai-jai"
+      }
+    ]
+  },
+  {
+    "id": "uni-server-room-intern",
+    "title": "ผู้ช่วยดูแลห้องเซิร์ฟเวอร์ประจำภาควิชา",
+    "tag": "CoE Experience",
+    "description": "อาจารย์ประจำห้องแล็บเครือข่ายเปิดรับนักศึกษาช่วยดูแลคลัสเตอร์เซิร์ฟเวอร์และระบบ Wi-Fi ของภาควิชา",
+    "conditions": { "phase": "university", "min_age": 19 },
+    "choices": [
+      {
+        "id": "srv-safe",
+        "label": "รับทำพาร์ทไทม์อาทิตย์ละ 2 วันช่วยตรวจเช็กระบบ",
+        "style": "safe",
+        "summary": "ได้เบี้ยเลี้ยงและชั่วโมงบินดูแล Linux Server จริง",
+        "delta": { "tech": 8, "cash": 4500, "sanity": 2 }
+      },
+      {
+        "id": "srv-grind",
+        "label": "อาสาเขียนระบบ Monitoring และ Automated Backup ใหม่ทั้งตึก",
+        "style": "grind",
+        "summary": "ได้ทักษะ DevOps ระดับโปรและจดหมายรับรองจากหัวหน้าภาค",
+        "delta": { "tech": 14, "gpa": 0.12, "hp": -6, "cash": 6000 }
+      },
+      {
+        "id": "srv-yolo",
+        "label": "ขอใช้โหนดว่างรันทดลองเทรนโมเดล AI เล็ก ๆ ตอนกลางคืน",
+        "style": "yolo",
+        "summary": "ได้ผลลัพธ์งานวิจัยสุดล้ำแต่โดนอาจารย์เตือนเรื่องค่าไฟ",
+        "delta": { "tech": 13, "social": 4, "sanity": 4 }
+      }
+    ]
+  },
+  {
+    "id": "uni-local-food-startup",
+    "title": "ทำแอปสั่ง{{specialty}} ส่งตรงถึงหอพัก",
+    "tag": "ผู้ประกอบการรุ่นใหม่",
+    "description": "สังเกตว่าเพื่อนในหออยากกิน{{specialty}} และของอร่อยท้องถิ่นแต่ขี้เกียจฝ่าฝนออกไปซื้อเอง",
+    "conditions": { "phase": "university", "min_age": 20 },
+    "choices": [
+      {
+        "id": "fds-safe",
+        "label": "เริ่มจากกลุ่มแชตพรีออเดอร์เล็ก ๆ ไม่ต้องลงเงินก้อน",
+        "style": "safe",
+        "summary": "กำไรสม่ำเสมอและเข้าใจความต้องการลูกค้าจริง",
+        "delta": { "social": 7, "cash": 5500, "tech": 3 }
+      },
+      {
+        "id": "fds-grind",
+        "label": "พัฒนาเว็บสั่งอาหารเต็มรูปแบบเชื่อมต่อระบบจ่ายเงินอัตโนมัติ",
+        "style": "grind",
+        "summary": "ได้ทั้งพอร์ต Full-Stack และรายได้เสริมเข้าบัญชี",
+        "delta": { "tech": 12, "cash": 9000, "hp": -6 }
+      },
+      {
+        "id": "fds-yolo",
+        "label": "ระดมทุนจากเพื่อนตั้งทีมเดลิเวอรีเฉพาะกิจทั่ว ม.อ.",
+        "style": "yolo",
+        "summary": "ยอดสั่งทะลักในช่วงสอบ กลายเป็นคนดังประจำหอใน",
+        "delta": { "social": 13, "cash": 14000, "sanity": -5, "hp": -6 }
+      }
+    ]
+  },
+  {
+    "id": "career-agritech-startup",
+    "title": "ต่อยอด AgriTech ยกระดับสวนยาง-ปาล์มจ.{{province}}",
+    "tag": "ภูมิปัญญา x เทคโนโลยี",
+    "description": "สหกรณ์เกษตรกรในจ.{{province}} เห็นผลงานโปรเจกต์จบ AgriTech ของคุณและชวนร่วมพัฒนาแพลตฟอร์มเกษตรอัจฉริยะเต็มรูปแบบ",
+    "conditions": {
+      "phase": "career",
+      "require_flags": ["agritech_pioneer"],
+      "forbid_flags": ["agritech_unicorn"]
+    },
+    "choices": [
+      {
+        "id": "agt-safe",
+        "label": "เริ่มนำร่อง 20 แปลงแรกในบ้านเกิดแล้วค่อยขยายผล",
+        "style": "safe",
+        "summary": "เกษตรกรลดต้นทุนได้จริงและจ่ายค่าบริการรายปีสม่ำเสมอ",
+        "delta": { "tech": 8, "social": 10, "savings": 180000, "sanity": 6 },
+        "add_flags": ["agritech_unicorn"],
+        "codex_unlock_id": "agritech-south"
+      },
+      {
+        "id": "agt-grind",
+        "label": "พัฒนาเซนเซอร์ IoT + AI พยากรณ์ราคายางและปาล์มครบวงจร",
+        "style": "grind",
+        "summary": "ได้รับทุนวิจัยระดับประเทศและขยายไปทั่ว 14 จังหวัดภาคใต้!",
+        "delta": { "tech": 15, "savings": 450000, "hp": -10, "sanity": -6 },
+        "add_flags": ["agritech_unicorn"],
+        "codex_unlock_id": "agritech-south"
+      },
+      {
+        "id": "agt-yolo",
+        "label": "เปิดระดมทุน Seed Round ปั้นสตาร์ทอัพ AgriTech แดนใต้",
+        "style": "yolo",
+        "summary": "นักลงทุนเทใจให้เต็มที่ มูลค่าบริษัทพุ่งทะยาน!",
+        "delta": { "cash": -50000, "savings": 850000, "social": 15, "sanity": -8 },
+        "add_flags": ["agritech_unicorn"],
+        "codex_unlock_id": "agritech-south"
+      }
+    ]
+  },
+  {
+    "id": "career-nangtalung-ai",
+    "title": "หนังตะลุง AI ขึ้นเวทีวัฒนธรรมดิจิทัลระดับชาติ",
+    "tag": "ศิลปะใต้ x AI",
+    "description": "โปรเจกต์หนังตะลุง AI ของคุณถูกเชิญไปแสดงในงานมหกรรมวัฒนธรรมและเทคโนโลยี นายหนังอาวุโสอยากร่วมถ่ายทอดบทกลอนใต้แท้ ๆ",
+    "conditions": {
+      "phase": "career",
+      "require_flags": ["nangtalung_ai"],
+      "forbid_flags": ["nangtalung_ai_master"]
+    },
+    "choices": [
+      {
+        "id": "nt-safe",
+        "label": "จัดทำคลังข้อมูลเสียงและบทกลอนหนังตะลุงเป็น Open Archive",
+        "style": "safe",
+        "summary": "ได้รับคำยกย่องจากวงการศิลปวัฒนธรรมและมูลนิธิสนับสนุน",
+        "delta": { "sanity": 12, "social": 12, "savings": 160000 },
+        "add_flags": ["nangtalung_ai_master"],
+        "codex_unlock_id": "nang-talung"
+      },
+      {
+        "id": "nt-grind",
+        "label": "พัฒนาโมเดลสังเคราะห์เสียงภาษาใต้และหุ่นเชิด AR แบบเรียลไทม์",
+        "style": "grind",
+        "summary": "คว้ารางวัลนวัตกรรมแห่งปีและถูกเชิญไปโชว์ต่างประเทศ!",
+        "delta": { "tech": 14, "social": 12, "savings": 380000, "hp": -8 },
+        "add_flags": ["nangtalung_ai_master"],
+        "codex_unlock_id": "nang-talung"
+      },
+      {
+        "id": "nt-yolo",
+        "label": "เปิดโรงแสดงหนังตะลุง Interactive ผสมคอนเสิร์ตที่หาดใหญ่",
+        "style": "yolo",
+        "summary": "บัตรขายหมดทุกรอบ กลายเป็นซอฟต์พาวเวอร์ภาคใต้ยุคใหม่",
+        "delta": { "social": 18, "sanity": 10, "cash": 260000 },
+        "add_flags": ["nangtalung_ai_master"],
+        "codex_unlock_id": "nang-talung"
+      }
+    ]
+  },
+  {
+    "id": "career-loan-shark-payback",
+    "title": "ทวงหนี้นอกระบบหน้าออฟฟิศ",
+    "tag": "วิกฤตหนี้สิน",
+    "isCritical": true,
+    "description": "เจ้าหนี้นอกระบบสมัยเรียนตามมาทวงเงินต้นพร้อมดอกเบี้ยสะสม ต้องตัดสินใจเคลียร์ปัญหานี้ให้จบเสียที",
+    "conditions": { "phase": ["university", "career"], "require_flags": ["loan_shark_debt"] },
+    "choices": [
+      {
+        "id": "pay-safe",
+        "label": "ขอสินเชื่อในระบบดอกเบี้ยต่ำมาปิดหนี้นอกระบบทั้งหมด",
+        "style": "safe",
+        "summary": "หลุดพ้นจากวังวนดอกเบี้ยโหดและกลับมาหายใจได้เต็มปอด",
+        "delta": { "cash": -38000, "sanity": 14 },
+        "remove_flags": ["loan_shark_debt"]
+      },
+      {
+        "id": "pay-grind",
+        "label": "โหมรับงานนอกสองเดือนรวดเอาเงินก้อนไปปิดบัญชีทันที",
+        "style": "grind",
+        "summary": "ปิดหนี้ได้เกลี้ยงด้วยน้ำพักน้ำแรงแต่ร่างกายล้าหนัก",
+        "delta": { "cash": -32000, "hp": -12, "sanity": 10, "tech": 5 },
+        "remove_flags": ["loan_shark_debt"]
+      },
+      {
+        "id": "pay-yolo",
+        "label": "ต่อรองจ่ายเฉพาะดอกเบี้ยไปก่อนแล้วขอผัดผ่อนอีกงวด",
+        "style": "yolo",
+        "summary": "ยืดเวลาได้ชั่วคราวแต่หนี้ยังคงตามหลอกหลอนต่อไป",
+        "delta": { "cash": -12000, "sanity": -10 }
+      }
+    ]
+  },
+  {
+    "id": "career-nurse-wedding",
+    "title": "งานแต่งงานคู่รัก CoE & พยาบาล ม.อ.",
+    "tag": "ครอบครัว",
+    "isCritical": true,
+    "description": "หลังฝ่าฟันชีวิตทำงานมาด้วยกัน ถึงเวลาจัดพิธีมงคลสมรสที่จ.{{province}} ท่ามกลางเพื่อน CoE และคณะพยาบาล",
+    "conditions": {
+      "phase": "career",
+      "min_age": 26,
+      "require_flags": ["nurse_committed"],
+      "forbid_flags": ["married_nurse"]
+    },
+    "choices": [
+      {
+        "id": "wed-safe",
+        "label": "จัดงานอบอุ่นเรียบง่ายตามประเพณีภาคใต้ เน้นเก็บเงินสร้างบ้าน",
+        "style": "safe",
+        "summary": "งานซาบซึ้งมากและมีเงินสินสอด-ซองงานแต่งเก็บไว้ตั้งตัว",
+        "delta": { "sanity": 18, "social": 12, "savings": 120000, "cash": -60000 },
+        "add_flags": ["married_nurse"]
+      },
+      {
+        "id": "wed-grind",
+        "label": "เขียนเว็บเชิญงานแต่งและระบบเช็กอิน QR Code ด้วยตัวเอง",
+        "style": "grind",
+        "summary": "แขกทั้งงานประทับใจสไตล์วิศวกรคอมพิวเตอร์สุดคูล",
+        "delta": { "sanity": 15, "tech": 6, "social": 12, "cash": -75000, "savings": 90000 },
+        "add_flags": ["married_nurse"]
+      },
+      {
+        "id": "wed-yolo",
+        "label": "จัดเลี้ยงโต๊ะจีนและดนตรีสดเต็มรูปแบบพร้อมอาหารใต้ขึ้นชื่อ",
+        "style": "yolo",
+        "summary": "งานแต่งแห่งปีที่เพื่อนรุ่นพูดถึงไปอีกสิบปี!",
+        "delta": { "sanity": 20, "social": 20, "cash": -180000, "savings": 110000 },
+        "add_flags": ["married_nurse"]
+      }
+    ]
+  },
+  {
+    "id": "career-production-outage",
+    "title": "วิกฤต Production ล่มตีสองคืนวันศุกร์",
+    "tag": "ชีวิตวิศวกร",
+    "repeatable": true,
+    "description": "ระบบหลักที่มีผู้ใช้งานหลายแสนคนเกิด Database Deadlock กลางดึก เสียงแจ้งเตือน Pager ดังลั่นห้องนอน",
+    "conditions": { "phase": "career" },
+    "choices": [
+      {
+        "id": "out-safe",
+        "label": "Rollback เวอร์ชันก่อนหน้าให้ระบบกลับมาแล้วไล่หา Root Cause ตอนเช้า",
+        "style": "safe",
+        "summary": "ระบบฟื้นตัวใน 10 นาที ลดผลกระทบได้ยอดเยี่ยม",
+        "delta": { "tech": 5, "sanity": -3, "cash": 15000 }
+      },
+      {
+        "id": "out-grind",
+        "label": "ไล่จูน Query Plan และแก้ Memory Leak สด ๆ จนระบบนิ่งสนิท",
+        "style": "grind",
+        "summary": "ได้รับโบนัสพิเศษและคำชมจากทีมผู้บริหาร แต่สุขภาพลดลง",
+        "delta": { "tech": 11, "hp": -8, "sanity": -6, "cash": 45000 }
+      },
+      {
+        "id": "out-yolo",
+        "label": "สลับทราฟฟิกขึ้นคลัสเตอร์สำรองที่แอบออกแบบไว้ล่วงหน้า",
+        "style": "yolo",
+        "summary": "กู้วิกฤตอย่างเหนือชั้น กลายเป็นตำนานประจำทีมวิศวกรรม",
+        "delta": { "tech": 9, "social": 10, "sanity": -4, "cash": 35000 }
+      }
+    ]
+  },
+  {
+    "id": "career-hatyai-cafe",
+    "title": "เพื่อนเก่า CoE ชวนเปิดคาเฟ่-CoWorking หาดใหญ่",
+    "tag": "การลงทุน",
+    "description": "เพื่อนสนิทสมัยเรียนชวนลงขันเปิดร้านกาแฟ + พื้นที่นั่งโค้ดใกล้มหาวิทยาลัย จับกลุ่มนักศึกษาและ Digital Nomad",
+    "conditions": { "phase": "career", "min_age": 26 },
+    "choices": [
+      {
+        "id": "caf-safe",
+        "label": "ลงขันแบบพาร์ทเนอร์เงียบในงบที่ไม่กระทบเงินสำรอง",
+        "style": "safe",
+        "summary": "รับปันผลทุกปีและมีพื้นที่นัดเจอเพื่อนเก่าประจำ",
+        "delta": { "savings": 65000, "social": 7, "sanity": 5 }
+      },
+      {
+        "id": "caf-grind",
+        "label": "วางระบบ POS, Wi-Fi และระบบสมาชิกแลกหุ้นโดยไม่ควักเงินสด",
+        "style": "grind",
+        "summary": "ใช้ทักษะ CoE สร้างสินทรัพย์สร้างกระแสเงินสดระยะยาว",
+        "delta": { "tech": 7, "savings": 110000, "hp": -5 }
+      },
+      {
+        "id": "caf-yolo",
+        "label": "ทุ่มทุนเปิดสาขาใหญ่พร้อมโซนชาชักคราฟต์และห้องแข่ง E-Sports",
+        "style": "yolo",
+        "summary": "ร้านไวรัลทั่วหาดใหญ่ กำไรพุ่งแรงแต่ต้องช่วยบริหารหนัก",
+        "delta": { "cash": -80000, "savings": 290000, "social": 14, "hp": -7 }
+      }
+    ]
+  },
+  {
+    "id": "career-freelance-south",
+    "title": "รับงานออกแบบระบบให้ธุรกิจโรงแรมและร้านอาหารใต้",
+    "tag": "รายได้เสริม",
+    "repeatable": true,
+    "description": "ผู้ประกอบการท่องเที่ยวในภาคใต้ติดต่อมาให้สร้างระบบจองห้องพักและจัดการสต็อกหลังบ้าน",
+    "conditions": { "phase": "career" },
+    "choices": [
+      {
+        "id": "frl-safe",
+        "label": "ตกลงขอบเขตงานชัดเจนและส่งมอบตามสัญญาอย่างมืออาชีพ",
+        "style": "safe",
+        "summary": "ลูกค้าประทับใจและแนะนำต่อให้เครือข่ายธุรกิจใต้",
+        "delta": { "tech": 5, "social": 6, "cash": 45000, "sanity": -2 }
+      },
+      {
+        "id": "frl-grind",
+        "label": "รับเหมาครบวงจรทั้งเว็บ แอป และแดชบอร์ดวิเคราะห์ยอดขาย",
+        "style": "grind",
+        "summary": "รายได้ก้อนใหญ่ไหลเข้าบัญชีพร้อมประสบการณ์ระดับ Architect",
+        "delta": { "tech": 10, "hp": -8, "sanity": -7, "cash": 95000 }
+      },
+      {
+        "id": "frl-yolo",
+        "label": "พัฒนาเป็นแพลตฟอร์ม SaaS เก็บค่าบริการรายเดือนจากหลายสิบร้าน",
+        "style": "yolo",
+        "summary": "ต่อยอดเป็นรายได้ระยะยาวที่เติบโตทุกปี",
+        "delta": { "tech": 8, "social": 9, "savings": 140000, "sanity": -5 }
+      }
+    ]
+  },
+  {
+    "id": "career-office-syndrome",
+    "title": "ตรวจสุขภาพประจำปีและสัญญาณออฟฟิศซินโดรม",
+    "tag": "สุขภาพ",
+    "repeatable": true,
+    "description": "นั่งหน้าจอวันละสิบชั่วโมงมานาน หมอเตือนเรื่องหมอนรองกระดูกและน้ำตาลในเลือดจากการดื่มชาชักทุกบ่าย",
+    "conditions": { "phase": "career", "min_age": 28 },
+    "choices": [
+      {
+        "id": "hlt-safe",
+        "label": "จัดเก้าอี้ Ergonomic เข้าฟิตเนส และลดหวานทันที",
+        "style": "safe",
+        "summary": "ร่างกายแข็งแรงขึ้นมาก นอนหลับสนิทและทำงานได้มีประสิทธิภาพ",
+        "delta": { "hp": 16, "sanity": 10, "cash": -18000 }
+      },
+      {
+        "id": "hlt-grind",
+        "label": "ซื้อแค่โต๊ะยืนทำงานแต่ยังลุย OT ปั่นงานต่อ",
+        "style": "grind",
+        "summary": "รายได้เพิ่มแต่หลังยังปวดตุบ ๆ เป็นระยะ",
+        "delta": { "hp": 2, "tech": 5, "cash": 30000, "sanity": -5 }
+      },
+      {
+        "id": "hlt-yolo",
+        "label": "ลาพักร้อนสองสัปดาห์ไปดำน้ำทะเลอันดามันชาร์จพลังให้สุด",
+        "style": "yolo",
+        "summary": "ทั้งกายและใจฟื้นเต็มร้อย พร้อมไอเดียงานใหม่เพียบ",
+        "delta": { "hp": 18, "sanity": 16, "social": 6, "cash": -32000 },
+        "codex_unlock_id": "bai-jai"
+      }
+    ]
+  },
+  {
+    "id": "career-flood-relief-tech",
+    "title": "น้ำท่วมใหญ่ภาคใต้และระบบแจ้งเตือนภัยชุมชน",
+    "tag": "เพื่อสังคม",
+    "description": "มรสุมใหญ่พัดถล่มหลายจังหวัดภาคใต้รวมถึงจ.{{province}} ชุมชนต้องการระบบรวมจุดขอความช่วยเหลือและระดับน้ำแบบเรียลไทม์",
+    "conditions": { "phase": "career", "season": "monsoon" },
+    "choices": [
+      {
+        "id": "fr-safe",
+        "label": "บริจาคเงินและช่วยดูแลเซิร์ฟเวอร์ระบบแจ้งเตือนของอาสาสมัคร",
+        "style": "safe",
+        "summary": "ช่วยชีวิตและทรัพย์สินชาวบ้านได้จำนวนมาก",
+        "delta": { "sanity": 10, "social": 10, "cash": -15000 },
+        "add_flags": ["flood_hero"]
+      },
+      {
+        "id": "fr-grind",
+        "label": "ระดมเพื่อน CoE พัฒนาแพลตฟอร์มแผนที่น้ำท่วมและโดรนสำรวจ",
+        "style": "grind",
+        "summary": "ระบบช่วยประสานงานกู้ภัยได้แม่นยำจนหน่วยงานรัฐนำไปใช้ต่อ",
+        "delta": { "tech": 12, "social": 14, "hp": -8, "savings": 60000 },
+        "add_flags": ["flood_hero"]
+      },
+      {
+        "id": "fr-yolo",
+        "label": "ลงพื้นที่ลุยน้ำแจกถุงยังชีพพร้อมติดตั้งเซนเซอร์วัดน้ำด้วยตัวเอง",
+        "style": "yolo",
+        "summary": "ได้ใจชาวบ้านทั้งจังหวัดและพลังใจเต็มเปี่ยม",
+        "delta": { "social": 18, "sanity": 12, "hp": -10, "cash": -25000 },
+        "add_flags": ["flood_hero"]
+      }
+    ]
+  },
+  {
+    "id": "career-guest-speaker",
+    "title": "วิทยากรรับเชิญกลับบ้าน CoE ม.อ.",
+    "tag": "ส่งต่อรุ่นน้อง",
+    "repeatable": true,
+    "description": "ภาควิชาวิศวกรรมคอมพิวเตอร์เชิญคุณกลับมาเล่าประสบการณ์ทำงานจริงให้นักศึกษาปี 1 ฟังที่ห้องประชุมตึกวิศวะ",
+    "conditions": { "phase": "career", "min_age": 28 },
+    "choices": [
+      {
+        "id": "spk-safe",
+        "label": "เตรียมสไลด์สรุปบทเรียนอาชีพและการวางแผนการเงินอย่างเป็นระบบ",
+        "style": "safe",
+        "summary": "รุ่นน้องได้แนวทางชีวิตที่จับต้องได้จริงและอาจารย์ประทับใจ",
+        "delta": { "sanity": 10, "social": 9, "tech": 3, "cash": 8000 }
+      },
+      {
+        "id": "spk-grind",
+        "label": "จัด Live Coding System Architecture โชว์สดบนเวที",
+        "style": "grind",
+        "summary": "เสียงปรบมือดังสนั่น ได้รับเชิญเป็น Tech Advisor ให้หลายบริษัท",
+        "delta": { "tech": 9, "social": 8, "savings": 75000, "hp": -3 }
+      },
+      {
+        "id": "spk-yolo",
+        "label": "แหลงใต้เล่าตำนาน One Night Miracle จนทั้งหอประชุมฮาครืน",
+        "style": "yolo",
+        "summary": "คลิปไวรัลในกลุ่มศิษย์เก่า ได้เครือข่ายพันธมิตรธุรกิจเพียบ",
+        "delta": { "sanity": 14, "social": 15, "cash": 20000 },
+        "codex_unlock_id": "laeng-tai"
+      }
+    ]
+  },
+  {
+    "id": "career-tech-layoff-wave",
+    "title": "คลื่นเลย์ออฟและเศรษฐกิจสายเทคชะลอตัว",
+    "tag": "มรสุมอาชีพ",
+    "description": "เศรษฐกิจโลกผันผวน บริษัทเทคโนโลยีหลายแห่งประกาศลดขนาดองค์กร คุณต้องวางหมากรับมือความไม่แน่นอน",
+    "conditions": { "phase": "career", "min_age": 30 },
+    "choices": [
+      {
+        "id": "lay-safe",
+        "label": "รัดเข็มขัด ตรวจสอบเงินสำรองฉุกเฉิน และอัปเดตพอร์ตไว้ล่วงหน้า",
+        "style": "safe",
+        "summary": "ผ่านช่วงเศรษฐกิจฝืดเคืองได้อย่างมั่นคงไม่สะดุด",
+        "delta": { "sanity": 5, "savings": 45000 }
+      },
+      {
+        "id": "lay-grind",
+        "label": "รีบอัปสกิล AI Engineering & Security จนกลายเป็นคีย์แมนของทีม",
+        "style": "grind",
+        "summary": "ไม่เพียงไม่โดนลดคน แต่ยังได้ปรับเงินเดือนสวนกระแส",
+        "delta": { "tech": 12, "cash": 85000, "hp": -7, "sanity": -5 }
+      },
+      {
+        "id": "lay-yolo",
+        "label": "ถือโอกาสลาออกมาเปิดสตูดิโอซอฟต์แวร์ของตัวเองกับเพื่อน CoE",
+        "style": "yolo",
+        "summary": "เสี่ยงสูงแต่คว้าลูกค้าองค์กรได้ตั้งแต่ไตรมาสแรก!",
+        "delta": { "cash": -40000, "savings": 220000, "social": 10, "sanity": -6 }
+      }
+    ]
+  },
+  {
+    "id": "career-southern-innovation-award",
+    "title": "ชิงรางวัลนวัตกรรมเพื่อท้องถิ่นภาคใต้",
+    "tag": "เกียรติยศ",
+    "description": "ผลงานทางเทคโนโลยีที่คุณสร้างช่วยพัฒนาเศรษฐกิจและคุณภาพชีวิตในภาคใต้ ถูกเสนอชื่อเข้าชิงรางวัลระดับภูมิภาค",
+    "conditions": { "phase": "career", "min_age": 32 },
+    "choices": [
+      {
+        "id": "awd-safe",
+        "label": "นำเสนอผลลัพธ์จริงที่วัดผลได้และแบ่งเครดิตให้ทีมงานทุกคน",
+        "style": "safe",
+        "summary": "คว้ารางวัลพร้อมเงินสนับสนุนและชื่อเสียงอันน่านับถือ",
+        "delta": { "social": 10, "sanity": 10, "savings": 120000 }
+      },
+      {
+        "id": "awd-grind",
+        "label": "เผยแพร่สถาปัตยกรรมและงานวิจัยให้ชุมชนนักพัฒนาต่อยอด",
+        "style": "grind",
+        "summary": "ได้รับการยอมรับในระดับประเทศในฐานะผู้นำทางเทคนิค",
+        "delta": { "tech": 11, "social": 10, "savings": 150000 }
+      },
+      {
+        "id": "awd-yolo",
+        "label": "ใช้เวทีรับรางวัลประกาศโครงการบ่มเพาะเด็กสายเทค 14 จังหวัดใต้",
+        "style": "yolo",
+        "summary": "ภาคเอกชนแห่ร่วมสนับสนุน กลายเป็นผู้นำวงการเทคแดนใต้",
+        "delta": { "social": 16, "sanity": 12, "savings": 200000 }
+      }
+    ]
+  },
+  {
+    "id": "career-family-digital",
+    "title": "ดิจิทัลทรานส์ฟอร์มกิจการ{{occupation}} ที่บ้านเกิด",
+    "tag": "กตัญญู x เทค",
+    "description": "ที่บ้านจ.{{province}} อยากปรับตัวเข้าสู่ยุคออนไลน์ คุณมองเห็นโอกาสใช้ความรู้ CoE ช่วยขยายตลาด{{specialty}} และกิจการครอบครัว",
+    "conditions": { "phase": "career", "min_age": 25 },
+    "choices": [
+      {
+        "id": "fam-safe",
+        "label": "วางระบบบัญชีและช่องทางขายออนไลน์ง่าย ๆ ที่พ่อแม่ใช้คล่อง",
+        "style": "safe",
+        "summary": "ยอดขายบ้านเกิดโตขึ้นเท่าตัวและครอบครัวภูมิใจในตัวคุณมาก",
+        "delta": { "sanity": 12, "social": 8, "savings": 140000 }
+      },
+      {
+        "id": "fam-grind",
+        "label": "สร้างระบบจัดการซัพพลายเชนและส่งออกสินค้าภาคใต้เต็มรูปแบบ",
+        "style": "grind",
+        "summary": "กิจการครอบครัวเติบโตระดับภูมิภาคและสร้างความมั่งคั่งยั่งยืน",
+        "delta": { "tech": 9, "savings": 320000, "hp": -6 }
+      },
+      {
+        "id": "fam-yolo",
+        "label": "ปั้นแบรนด์{{specialty}} เล่าเรื่องราวผ่านวิดีโอภาษาใต้จนเป็นไวรัล",
+        "style": "yolo",
+        "summary": "ออเดอร์ถล่มทลายทั่วประเทศจนต้องขยายทีมผลิต!",
+        "delta": { "social": 14, "cash": 210000, "sanity": 8 },
+        "codex_unlock_id": "roi-raeng"
+      }
+    ]
+  },
+  {
+    "id": "elder-return-home",
+    "title": "วัยเกษียณกลับคืนสู่จ.{{province}}",
+    "tag": "วัยชรา",
+    "description": "หลังผ่านเส้นทางสายเทคมานานหลายทศวรรษ คุณได้กลับมาใช้ชีวิตสโลว์ไลฟ์ใกล้{{landmark}} ท่ามกลางอากาศ{{weather}}",
+    "conditions": { "phase": "elder", "min_age": 60 },
+    "choices": [
+      {
+        "id": "eld-hm-safe",
+        "label": "ปลูกผักสวนครัว เดินออกกำลังกายยามเช้า และกิน{{specialty}}",
+        "style": "safe",
+        "summary": "ร่างกายแข็งแรงเกินวัยและจิตใจสงบสุขอย่างแท้จริง",
+        "delta": { "hp": 12, "sanity": 14, "cash": -15000 },
+        "codex_unlock_id": "bai-jai"
+      },
+      {
+        "id": "eld-hm-grind",
+        "label": "ติดระบบ Smart Home และโซลาร์เซลล์รอบบ้านด้วยตัวเอง",
+        "style": "grind",
+        "summary": "แม้วัยเกษียณแต่หัวใจวิศวกร CoE ยังไม่เคยหยุดประดิษฐ์",
+        "delta": { "tech": 6, "sanity": 10, "savings": 40000 }
+      },
+      {
+        "id": "eld-hm-yolo",
+        "label": "เปิดสภากาแฟชาชักหน้าบ้าน ชวนเพื่อนบ้านแหลงใต้ทุกเช้า",
+        "style": "yolo",
+        "summary": "บ้านกลายเป็นศูนย์รวมรอยยิ้มและเรื่องเล่าของชุมชน",
+        "delta": { "social": 12, "sanity": 14, "cash": -20000 },
+        "codex_unlock_id": "laeng-tai"
+      }
+    ]
+  },
+  {
+    "id": "elder-teach-grandkids",
+    "title": "สอนลูกหลานเขียนโค้ดและรักรากเหง้าใต้",
+    "tag": "ส่งต่อรุ่นถัดไป",
+    "repeatable": true,
+    "description": "วันหยุดลูกหลานมาเยี่ยมที่บ้านและตื่นตากับบอร์ดอิเล็กทรอนิกส์เก่า ๆ สมัยคุณเรียน CoE ม.อ.",
+    "conditions": { "phase": "elder", "min_age": 62 },
+    "choices": [
+      {
+        "id": "eld-gk-safe",
+        "label": "เล่านิทานพื้นบ้านและสอนพื้นฐานการคิดเชิงตรรกะอย่างสนุกสนาน",
+        "style": "safe",
+        "summary": "หลาน ๆ หัวเราะชอบใจและอบอุ่นไปทั้งครอบครัว",
+        "delta": { "sanity": 12, "social": 8, "hp": 4 }
+      },
+      {
+        "id": "eld-gk-grind",
+        "label": "ชวนหลานต่อหุ่นยนต์เล็ก ๆ และเขียนโค้ดควบคุมไฟกะพริบ",
+        "style": "grind",
+        "summary": "จุดประกายว่าที่วิศวกร CoE รุ่นใหม่ในครอบครัว!",
+        "delta": { "tech": 5, "sanity": 10, "social": 6 }
+      },
+      {
+        "id": "eld-gk-yolo",
+        "label": "พาหลานไปเที่ยว{{landmark}} และเลี้ยงติ่มซำมื้อใหญ่",
+        "style": "yolo",
+        "summary": "ความสุขเรียบง่ายที่เติมเต็มหัวใจคนวัยเกษียณ",
+        "delta": { "hp": 6, "sanity": 14, "social": 10, "cash": -12000 }
+      }
+    ]
+  },
+  {
+    "id": "elder-wisdom-museum",
+    "title": "ศูนย์การเรียนรู้ภูมิปัญญาใต้และเทคโนโลยี",
+    "tag": "มรดกชุมชน",
+    "description": "ชุมชนในจ.{{province}} ชวนคุณเป็นที่ปรึกษาสร้างพื้นที่เรียนรู้เชื่อมโยงศิลปะท้องถิ่นกับเทคโนโลยีสมัยใหม่ให้เยาวชน",
+    "conditions": { "phase": "elder", "min_age": 64 },
+    "choices": [
+      {
+        "id": "eld-ms-safe",
+        "label": "ช่วยออกแบบหลักสูตรและดูแลโครงการอย่างค่อยเป็นค่อยไป",
+        "style": "safe",
+        "summary": "ศูนย์การเรียนรู้เปิดใช้งานได้อย่างยั่งยืนและเป็นที่พึ่งของเด็กท้องถิ่น",
+        "delta": { "sanity": 12, "social": 10, "hp": 3 }
+      },
+      {
+        "id": "eld-ms-grind",
+        "label": "บริจาคชุดคอมพิวเตอร์และวางระบบห้องแล็บ IoT ให้เยาวชน",
+        "style": "grind",
+        "summary": "สร้างนักพัฒนาซอฟต์แวร์รุ่นใหม่จากบ้านเกิดอย่างต่อเนื่อง",
+        "delta": { "tech": 5, "social": 12, "cash": -80000, "sanity": 12 }
+      },
+      {
+        "id": "eld-ms-yolo",
+        "label": "จัดงานมหกรรมภูมิปัญญาใต้ x AI ประจำจังหวัดอย่างยิ่งใหญ่",
+        "style": "yolo",
+        "summary": "ผู้คนหลั่งไหลร่วมงานทั่วภาคใต้ ชื่อเสียงคุณถูกจารึกในชุมชน",
+        "delta": { "social": 16, "sanity": 14, "cash": -120000 }
+      }
+    ]
+  },
+  {
+    "id": "elder-coe-reunion",
+    "title": "งานเลี้ยงรุ่น CoE ครบรอบ 40 ปีที่หาดใหญ่",
+    "tag": "มิตรภาพนิรันดร์",
+    "description": "เพื่อนร่วมรุ่น CoE ที่เคยผ่าน One Night Miracle และโต๊ะสนุ้กประตู 108 มาด้วยกันนัดรวมตัวใหญ่ริมอ่างเก็บน้ำ ม.อ.",
+    "conditions": { "phase": "elder", "min_age": 61 },
+    "choices": [
+      {
+        "id": "eld-rn-safe",
+        "label": "เดินเล่นอ่างเก็บน้ำ ม.อ. ถ่ายรูปหมู่และถามสารทุกข์สุกดิบ",
+        "style": "safe",
+        "summary": "ความทรงจำวัยหนุ่มสาวหวนคืนอย่างอบอุ่นใจ",
+        "delta": { "sanity": 15, "social": 12, "hp": 4 }
+      },
+      {
+        "id": "eld-rn-grind",
+        "label": "จัดทำเว็บไซต์หอจดหมายเหตุภาพความทรงจำรุ่น CoE ให้เพื่อนทุกคน",
+        "style": "grind",
+        "summary": "เพื่อนทั้งรุ่นซาบซึ้งจนน้ำตาซึม",
+        "delta": { "tech": 4, "social": 14, "sanity": 12 }
+      },
+      {
+        "id": "eld-rn-yolo",
+        "label": "เหมาโต๊ะเลี้ยงอาหารใต้และชาชักชุดใหญ่ฉลองมิตรภาพ 40 ปี",
+        "style": "yolo",
+        "summary": "เสียงหัวเราะดังก้องไม่ต่างจากวันที่อายุ 18 ปีเลยสักนิด",
+        "delta": { "social": 18, "sanity": 16, "cash": -50000 }
+      }
+    ]
+  },
+  {
+    "id": "elder-scholarship-fund",
+    "title": "จัดตั้งกองทุนการศึกษาเด็ก CoE ภาคใต้",
+    "tag": "เกียรติยศแห่งชีวิต",
+    "description": "เมื่อมองย้อนกลับไปถึงวันที่เคยลุ้นค่าเทอมและปั่นแล็บดึก คุณมีโอกาสจัดตั้งกองทุนมอบทุนการศึกษาให้นักศึกษา CoE รุ่นใหม่",
+    "conditions": { "phase": "elder", "min_age": 65, "forbid_flags": ["scholarship_founder"] },
+    "choices": [
+      {
+        "id": "eld-sc-safe",
+        "label": "ร่วมสมทบทุนเข้ากองทุนศิษย์เก่า CoE ตามกำลังที่เหมาะสม",
+        "style": "safe",
+        "summary": "ได้ช่วยเหลือรุ่นน้องโดยยังรักษาความมั่นคงของชีวิตวัยชรา",
+        "delta": { "sanity": 14, "social": 10, "savings": -100000 },
+        "add_flags": ["scholarship_founder"]
+      },
+      {
+        "id": "eld-sc-grind",
+        "label": "ตั้งทุนเฉพาะทางด้าน AgriTech และนวัตกรรมภาคใต้พร้อมเป็นเมนเทอร์",
+        "style": "grind",
+        "summary": "ปั้นวิศวกรรุ่นใหม่ที่พร้อมพัฒนาบ้านเกิดต่อไปอย่างไม่สิ้นสุด",
+        "delta": { "sanity": 16, "social": 14, "savings": -250000 },
+        "add_flags": ["scholarship_founder"]
+      },
+      {
+        "id": "eld-sc-yolo",
+        "label": "ทุ่มตั้งมูลนิธิทุนการศึกษาเต็มจำนวนเพื่อเด็ก CoE จาก 14 จังหวัดใต้",
+        "style": "yolo",
+        "summary": "ชื่อของคุณถูกจารึกเป็นปูชนียบุคคลแห่งภาควิชา CoE ตลอดกาล",
+        "delta": { "sanity": 20, "social": 20, "savings": -500000 },
+        "add_flags": ["scholarship_founder"]
+      }
+    ]
+  }
+]

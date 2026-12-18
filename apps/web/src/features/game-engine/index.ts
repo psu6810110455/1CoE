@@ -1,17 +1,17 @@
 export { ControlDeck } from './ControlDeck';
 export { EventStage } from './EventStage';
-export {
-  applyChoiceToRun,
-  createInitialRun,
-  getStageLabel,
-  pickChoiceByPlaystyle,
-  transferBetweenAccounts,
-} from './engine';
+export { getStageLabel, getWeatherText } from './engine';
+export { useGameStore } from './store';
 export type {
-  EventChoice,
+  CharacterTrait,
+  FamilyOccupation,
   FinanceRecord,
-  GameEvent,
   GameRunState,
   GameSpeed,
+  LifePhase,
+  SouthernProvince,
+  SouthernSeason,
+  Storylet,
+  StoryletChoice,
   TimelineRecord,
 } from './types';
