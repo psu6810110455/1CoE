@@ -1,4 +1,4 @@
-import type { ApiErrorResponse, ApiSuccessResponse } from '@1coe/shared';
+import type { ApiErrorResponse, ApiSuccessResponse } from '../types/api.types.js';
 
 export function ok<T>(data: T): ApiSuccessResponse<T> {
   return {

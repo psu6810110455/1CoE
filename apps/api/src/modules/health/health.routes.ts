@@ -4,11 +4,10 @@ import { ok } from '../../common/utils/response.js';
 export const healthRouter = Router();
 
 healthRouter.get('/', (_req, res) => {
-  res.json(
+  res.status(200).json(
     ok({
-      status: 'healthy',
-      service: '@1coe/api',
-      uptime: Math.floor(process.uptime()),
+      status: 'ok',
+      service: 'coe-life-api',
     }),
   );
 });

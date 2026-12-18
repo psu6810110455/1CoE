@@ -1,15 +1,26 @@
-import type { Request, Response } from 'express';
-import type { CreateMemorialInput } from '@1coe/shared';
+import type { NextFunction, Request, Response } from 'express';
 import { ok } from '../../common/utils/response.js';
-import { MemorialService } from './memorial.service.js';
+import type { CreateMemorialInput } from './memorial.schema.js';
+import type { MemorialService } from './memorial.service.js';
 
-const memorialService = new MemorialService();
+export function createMemorialControllers(service: MemorialService) {
+  return {
+    list: async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const entries = await service.list();
+        res.json(ok(entries));
+      } catch (err) {
+        next(err);
+      }
+    },
 
-export function listMemorialController(_req: Request, res: Response): void {
-  res.json(ok(memorialService.list()));
-}
-
-export function createMemorialController(req: Request, res: Response): void {
-  const created = memorialService.create(req.body as CreateMemorialInput);
-  res.status(201).json(ok(created));
+    create: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const created = await service.create(req.body as CreateMemorialInput);
+        res.status(201).json(ok(created));
+      } catch (err) {
+        next(err);
+      }
+    },
+  };
 }
