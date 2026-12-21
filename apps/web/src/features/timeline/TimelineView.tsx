@@ -22,23 +22,23 @@ type CategoryFilter = 'all' | TimelineCategory;
 const CATEGORY_META: Record<TimelineCategory, { label: string; badgeClass: string }> = {
   milestone: {
     label: 'จุดเปลี่ยน',
-    badgeClass: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
+    badgeClass: 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]',
   },
   coe: {
     label: 'CoE',
-    badgeClass: 'border-sky-500/40 bg-sky-500/10 text-sky-300',
+    badgeClass: 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]',
   },
   finance: {
     label: 'การเงิน',
-    badgeClass: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
+    badgeClass: 'border-[#99F6E4] bg-[#F0FDFA] text-[#0F766E]',
   },
   love: {
     label: 'ความรัก',
-    badgeClass: 'border-rose-500/40 bg-rose-500/10 text-rose-300',
+    badgeClass: 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]',
   },
   culture: {
     label: 'วัฒนธรรมใต้',
-    badgeClass: 'border-orange-500/40 bg-orange-500/10 text-orange-300',
+    badgeClass: 'border-[#BAE6FD] bg-[#F0F9FF] text-[#0284C7]',
   },
 };
 
@@ -66,13 +66,15 @@ function LifeGraphTooltip({
   if (!active || !snapshot) return null;
 
   return (
-    <div className="max-w-xs rounded-xl border border-zinc-700 bg-[#0b0d10] p-3 text-xs shadow-xl">
-      <p className="font-mono-num font-semibold text-amber-400">อายุ {snapshot.age} ปี</p>
-      <p className="mt-1 font-medium text-white">{snapshot.eventTitle}</p>
+    <div className="max-w-xs rounded-xl border border-[#BFDBFE] bg-white p-3 text-xs shadow-md">
+      <p className="font-mono-num font-bold text-[#1D4ED8]">อายุ {snapshot.age} ปี</p>
+      <p className="mt-1 font-semibold text-[#0F2942]">{snapshot.eventTitle}</p>
       <div className="font-mono-num mt-2 space-y-0.5 text-[11px]">
-        <p className="text-emerald-400">Net Worth: {snapshot.netWorth.toLocaleString()} ฿</p>
-        <p className="text-sky-400">HP: {snapshot.hp} / 100</p>
-        <p className="text-amber-300">Sanity: {snapshot.sanity} / 100</p>
+        <p className="font-semibold text-[#0F766E]">
+          Net Worth: {snapshot.netWorth.toLocaleString()} ฿
+        </p>
+        <p className="font-semibold text-[#1D4ED8]">HP: {snapshot.hp} / 100</p>
+        <p className="font-semibold text-[#B45309]">สติ (Sanity): {snapshot.sanity} / 100</p>
       </div>
     </div>
   );
@@ -86,24 +88,24 @@ export function TimelineView({ records, lifeHistory = [], compact = false }: Tim
     filter === 'all' ? records : records.filter((item) => item.category === filter);
 
   return (
-    <section className="rounded-2xl border border-zinc-800/90 bg-[#12151b] p-4 sm:p-5">
+    <section className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <History className="h-4 w-4 text-amber-400" />
-          <h2 className="text-base font-semibold text-white">
+          <History className="h-4 w-4 text-[#1D4ED8]" />
+          <h2 className="text-base font-bold text-[#0F2942]">
             {compact ? 'เหตุการณ์ล่าสุด' : 'ไทม์ไลน์ประวัติชีวิต'}
           </h2>
         </div>
 
         {!compact && (
-          <div className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-[#0b0d10] p-1">
+          <div className="flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1">
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
                 viewMode === 'list'
-                  ? 'bg-amber-500 text-zinc-950'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-[#1D4ED8] text-white'
+                  : 'text-[#64748B] hover:text-[#0F2942]'
               }`}
             >
               <List className="h-3.5 w-3.5" />
@@ -112,10 +114,10 @@ export function TimelineView({ records, lifeHistory = [], compact = false }: Tim
             <button
               type="button"
               onClick={() => setViewMode('graph')}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
                 viewMode === 'graph'
-                  ? 'bg-amber-500 text-zinc-950'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-[#1D4ED8] text-white'
+                  : 'text-[#64748B] hover:text-[#0F2942]'
               }`}
             >
               <Activity className="h-3.5 w-3.5" />
@@ -126,21 +128,21 @@ export function TimelineView({ records, lifeHistory = [], compact = false }: Tim
       </div>
 
       {!compact && viewMode === 'graph' ? (
-        <div className="mt-4">
-          <p className="mb-3 text-xs text-zinc-400">
-            แนวโน้ม Net Worth, HP และ Sanity ตั้งแต่วัยเด็กถึงปัจจุบัน (แตะหรือชี้บนกราฟเพื่อดูเหตุการณ์สำคัญ)
+        <div className="animate-fade-in-up mt-4">
+          <p className="mb-3 text-xs text-[#64748B]">
+            แนวโน้ม Net Worth, HP และสติ (Sanity) ตั้งแต่วัยเด็กถึงปัจจุบัน (แตะหรือชี้บนกราฟเพื่อดูเหตุการณ์สำคัญ)
           </p>
-          <div className="h-72 w-full rounded-xl border border-zinc-800 bg-[#0b0d10] p-3">
+          <div className="h-72 w-full rounded-xl border border-[#DBEAFE] bg-[#F8FAFC] p-3">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={lifeHistory}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
-                <XAxis dataKey="label" tick={{ fill: '#71717a', fontSize: 10 }} />
-                <YAxis yAxisId="stats" domain={[0, 100]} tick={{ fill: '#38bdf8', fontSize: 10 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                <XAxis dataKey="label" tick={{ fill: '#64748B', fontSize: 10 }} />
+                <YAxis yAxisId="stats" domain={[0, 100]} tick={{ fill: '#1D4ED8', fontSize: 10 }} />
                 <YAxis
                   yAxisId="money"
                   orientation="right"
                   tickFormatter={(v: number) => `${Math.round(v / 1000)}k`}
-                  tick={{ fill: '#34d399', fontSize: 10 }}
+                  tick={{ fill: '#0F766E', fontSize: 10 }}
                 />
                 <Tooltip content={<LifeGraphTooltip />} />
                 <Line
@@ -148,16 +150,16 @@ export function TimelineView({ records, lifeHistory = [], compact = false }: Tim
                   type="monotone"
                   dataKey="netWorth"
                   name="Net Worth"
-                  stroke="#34d399"
-                  strokeWidth={2.2}
-                  dot={{ r: 2 }}
+                  stroke="#0F766E"
+                  strokeWidth={2.5}
+                  dot={{ r: 2.5, fill: '#0F766E' }}
                 />
                 <Line
                   yAxisId="stats"
                   type="monotone"
                   dataKey="hp"
                   name="HP"
-                  stroke="#38bdf8"
+                  stroke="#1D4ED8"
                   strokeWidth={2}
                   dot={false}
                 />
@@ -166,7 +168,7 @@ export function TimelineView({ records, lifeHistory = [], compact = false }: Tim
                   type="monotone"
                   dataKey="sanity"
                   name="Sanity"
-                  stroke="#fbbf24"
+                  stroke="#B45309"
                   strokeWidth={2}
                   dot={false}
                 />
@@ -183,10 +185,10 @@ export function TimelineView({ records, lifeHistory = [], compact = false }: Tim
                   key={f.id}
                   type="button"
                   onClick={() => setFilter(f.id)}
-                  className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
                     filter === f.id
-                      ? 'border-amber-500 bg-amber-500 text-zinc-950'
-                      : 'border-zinc-800 bg-[#0b0d10] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
+                      : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:border-[#BFDBFE] hover:text-[#1D4ED8]'
                   }`}
                 >
                   {f.label}
@@ -195,40 +197,40 @@ export function TimelineView({ records, lifeHistory = [], compact = false }: Tim
             </div>
           )}
 
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 space-y-2.5">
             {visibleRecords.map((item) => {
               const cat = CATEGORY_META[item.category];
               return (
                 <article
                   key={item.id}
-                  className="rounded-xl border border-zinc-800/80 bg-[#0b0d10] p-3.5"
+                  className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono-num font-semibold text-amber-400">
+                      <span className="font-mono-num font-bold text-[#1D4ED8]">
                         อายุ {item.age} ปี • {item.stageLabel}
                       </span>
                       <span
-                        className={`rounded border px-1.5 py-0.5 text-[10px] ${cat.badgeClass}`}
+                        className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${cat.badgeClass}`}
                       >
                         {cat.label}
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[10px] text-zinc-300">
+                      <span className="inline-flex items-center gap-1 rounded border border-[#E2E8F0] bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#334155]">
                         {item.source === 'manual' ? (
-                          <UserCheck className="h-3 w-3 text-emerald-400" />
+                          <UserCheck className="h-3 w-3 text-[#0F766E]" />
                         ) : (
-                          <Bot className="h-3 w-3 text-zinc-400" />
+                          <Bot className="h-3 w-3 text-[#64748B]" />
                         )}
                         {item.source === 'manual' ? 'เลือกเอง' : 'Auto'}
                       </span>
                     </div>
-                    <span className="font-mono-num text-[10px] text-zinc-500">
+                    <span className="font-mono-num text-[10px] font-medium text-[#64748B]">
                       IMPACT {item.impactScore}
                     </span>
                   </div>
-                  <h3 className="mt-1.5 text-sm font-semibold text-white">{item.eventTitle}</h3>
-                  <p className="mt-0.5 text-xs text-zinc-300">{item.choiceLabel}</p>
-                  <p className="mt-1 text-xs text-zinc-500">{item.summary}</p>
+                  <h3 className="mt-1.5 text-sm font-bold text-[#0F2942]">{item.eventTitle}</h3>
+                  <p className="mt-0.5 text-xs font-medium text-[#334155]">{item.choiceLabel}</p>
+                  <p className="mt-1 text-xs text-[#64748B]">{item.summary}</p>
                 </article>
               );
             })}

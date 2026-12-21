@@ -30,21 +30,21 @@ export function SouthernCodexView({ unlockedIds }: SouthernCodexViewProps) {
       : SOUTHERN_CODEX_ITEMS.filter((item) => item.category === filter);
 
   return (
-    <section className="space-y-4">
-      <div className="rounded-2xl border border-zinc-800/90 bg-[#12151b] p-4 sm:p-5">
+    <section className="animate-fade-in-up space-y-4">
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <BookOpen className="h-4 w-4 text-amber-400" />
-            <h2 className="text-base font-semibold text-white">ภูมิปัญญาและศัพท์แหลงใต้</h2>
+            <BookOpen className="h-4 w-4 text-[#1D4ED8]" />
+            <h2 className="text-base font-bold text-[#0F2942]">ภูมิปัญญาและศัพท์แหลงใต้</h2>
           </div>
-          <span className="font-mono-num text-xs font-semibold text-amber-400">
+          <span className="font-mono-num rounded-md bg-[#EFF6FF] px-2.5 py-0.5 text-xs font-bold text-[#1D4ED8]">
             {unlockedCount}/{total} ({progressPct}%)
           </span>
         </div>
 
-        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
           <div
-            className="h-full rounded-full bg-amber-400 transition-all duration-300"
+            className="h-full rounded-full bg-[#1D4ED8] transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -55,10 +55,10 @@ export function SouthernCodexView({ unlockedIds }: SouthernCodexViewProps) {
               key={cat.id}
               type="button"
               onClick={() => setFilter(cat.id)}
-              className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+              className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
                 filter === cat.id
-                  ? 'border-amber-500 bg-amber-500 text-zinc-950'
-                  : 'border-zinc-800 bg-[#0b0d10] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                  ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
+                  : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:border-[#BFDBFE] hover:text-[#1D4ED8]'
               }`}
             >
               {cat.label}
@@ -73,32 +73,30 @@ export function SouthernCodexView({ unlockedIds }: SouthernCodexViewProps) {
           return (
             <article
               key={item.id}
-              className={`rounded-2xl border p-4 ${
-                unlocked
-                  ? 'border-zinc-700 bg-[#12151b]'
-                  : 'border-zinc-800/70 bg-[#0e1015] opacity-75'
+              className={`rounded-2xl border p-4 shadow-sm ${
+                unlocked ? 'border-[#DBEAFE] bg-white' : 'border-[#E2E8F0] bg-[#F8FAFC] opacity-80'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                   {item.category}
                 </span>
                 {unlocked ? (
-                  <Unlock className="h-4 w-4 text-emerald-400" />
+                  <Unlock className="h-4 w-4 text-[#0F766E]" />
                 ) : (
-                  <Lock className="h-4 w-4 text-zinc-600" />
+                  <Lock className="h-4 w-4 text-[#94A3B8]" />
                 )}
               </div>
-              <h3 className="mt-2 text-base font-semibold text-white">
+              <h3 className="mt-2 text-base font-bold text-[#0F2942]">
                 {unlocked ? item.term : 'ยังไม่ปลดล็อก'}
               </h3>
               {unlocked && (
-                <p className="font-mono-num text-[11px] text-zinc-500">({item.pronunciation})</p>
+                <p className="font-mono-num text-[11px] text-[#64748B]">({item.pronunciation})</p>
               )}
-              <p className="mt-1 text-xs text-amber-300/90">
+              <p className="mt-1 text-xs font-medium text-[#0284C7]">
                 {unlocked ? item.meaning : 'พบเจอเหตุการณ์ที่เกี่ยวข้องในเกมเพื่อปลดล็อก'}
               </p>
-              {unlocked && <p className="mt-2 text-xs text-zinc-400">{item.context}</p>}
+              {unlocked && <p className="mt-2 text-xs text-[#64748B]">{item.context}</p>}
             </article>
           );
         })}

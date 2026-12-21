@@ -10,17 +10,17 @@ interface MemorialViewProps {
 
 export function MemorialView({ entries, loading, error, onRefresh }: MemorialViewProps) {
   return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between rounded-2xl border border-zinc-800/90 bg-[#12151b] p-4">
+    <section className="animate-fade-in-up space-y-4">
+      <div className="flex items-center justify-between rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
         <div className="flex items-center gap-2">
-          <Trophy className="h-4 w-4 text-amber-400" />
-          <h2 className="text-base font-semibold text-white">กำแพงตำนาน CoE</h2>
+          <Trophy className="h-4 w-4 text-[#1D4ED8]" />
+          <h2 className="text-base font-bold text-[#0F2942]">กำแพงตำนาน CoE</h2>
         </div>
         <button
           type="button"
           onClick={onRefresh}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-amber-500/60"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] transition hover:bg-[#DBEAFE]"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span>รีเฟรช</span>
@@ -28,7 +28,7 @@ export function MemorialView({ entries, loading, error, onRefresh }: MemorialVie
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+        <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs font-medium text-[#DC2626]">
           {error}
         </div>
       )}
@@ -37,28 +37,28 @@ export function MemorialView({ entries, loading, error, onRefresh }: MemorialVie
         {entries.map((entry) => (
           <article
             key={entry.id}
-            className="rounded-2xl border border-zinc-800/90 bg-[#12151b] p-4"
+            className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm"
           >
             <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="text-base font-semibold text-white">{entry.name}</h3>
-                <p className="mt-0.5 text-xs text-amber-300">{entry.endingTitle}</p>
+              <div className="min-w-0">
+                <h3 className="truncate text-base font-bold text-[#0F2942]">{entry.name}</h3>
+                <p className="mt-0.5 text-xs font-medium text-[#0284C7]">{entry.endingTitle}</p>
               </div>
-              <span className="font-mono-num rounded-md border border-zinc-700 bg-[#0b0d10] px-2 py-0.5 text-xs font-semibold text-zinc-200">
+              <span className="font-mono-num shrink-0 rounded-md border border-[#DBEAFE] bg-[#EFF6FF] px-2 py-0.5 text-xs font-bold text-[#1D4ED8]">
                 {entry.age} ปี
               </span>
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 pt-3 text-xs">
-              <span className="inline-flex items-center gap-1 text-zinc-400">
-                <MapPin className="h-3.5 w-3.5 text-zinc-500" />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3 text-xs">
+              <span className="inline-flex items-center gap-1 text-[#64748B]">
+                <MapPin className="h-3.5 w-3.5 text-[#0284C7]" />
                 <span>จ.{entry.province}</span>
               </span>
-              <span className="font-mono-num font-semibold text-emerald-400">
+              <span className="font-mono-num font-bold text-[#0F766E]">
                 {entry.netWorth.toLocaleString()} ฿
               </span>
             </div>
-            <p className="font-mono-num mt-2 text-[11px] text-zinc-500">SEED: {entry.seed}</p>
+            <p className="font-mono-num mt-2 text-[11px] text-[#64748B]">SEED: {entry.seed}</p>
           </article>
         ))}
       </div>

@@ -26,12 +26,21 @@ import type {
   StoryletChoice,
 } from './types';
 
+export type AppStage = 'welcome' | 'origin-reveal' | 'playing' | 'ended';
+
 interface GameStoreState {
+  appStage: AppStage;
+  playerName: string;
   run: GameRunState;
   speed: GameSpeed;
   autoPlay: boolean;
   playstyle: Playstyle;
   smartAutoPause: boolean;
+  setPlayerName: (name: string) => void;
+  rollNewOrigin: (seed?: string, playerName?: string) => void;
+  beginPlaying: () => void;
+  resumeSavedRun: () => void;
+  goToWelcome: () => void;
   setSpeed: (speed: GameSpeed) => void;
   toggleAutoPlay: () => void;
   setPlaystyle: (style: Playstyle) => void;
@@ -54,21 +63,59 @@ interface GameStoreState {
 export const useGameStore = create<GameStoreState>()(
   persist(
     (set) => ({
+      appStage: 'welcome',
+      playerName: '',
       run: createInitialRun(),
       speed: 0,
       autoPlay: false,
       playstyle: 'trait-driven',
       smartAutoPause: true,
 
-      setSpeed: (speed) =>
+      setPlayerName: (playerName) => set({ playerName }),
+
+      rollNewOrigin: (seed, playerName) =>
         set((state) => ({
-          speed,
-          autoPlay: speed > 0 ? true : state.autoPlay,
-          run: speed > 0 ? { ...state.run, lastPauseReason: null } : state.run,
+          run: createInitialRun(seed),
+          playerName: playerName !== undefined ? playerName.trim() : state.playerName,
+          appStage: 'origin-reveal',
+          speed: 0,
+          autoPlay: false,
         })),
+
+      beginPlaying: () =>
+        set({
+          appStage: 'playing',
+          speed: 0,
+          autoPlay: false,
+        }),
+
+      resumeSavedRun: () =>
+        set((state) => ({
+          appStage: state.run.isEnded ? 'ended' : 'playing',
+          speed: 0,
+          autoPlay: false,
+        })),
+
+      goToWelcome: () =>
+        set({
+          appStage: 'welcome',
+          speed: 0,
+          autoPlay: false,
+        }),
+
+      setSpeed: (speed) =>
+        set((state) => {
+          if (state.appStage !== 'playing') return state;
+          return {
+            speed,
+            autoPlay: speed > 0 ? true : state.autoPlay,
+            run: speed > 0 ? { ...state.run, lastPauseReason: null } : state.run,
+          };
+        }),
 
       toggleAutoPlay: () =>
         set((state) => {
+          if (state.appStage !== 'playing') return state;
           const nextAuto = !state.autoPlay;
           return {
             autoPlay: nextAuto,
@@ -84,30 +131,45 @@ export const useGameStore = create<GameStoreState>()(
       startNewRun: (seed) =>
         set({
           run: createInitialRun(seed),
+          appStage: 'origin-reveal',
           speed: 0,
           autoPlay: false,
         }),
 
       chooseOption: (choice) =>
-        set((state) => ({
-          run: applyChoiceToRun(state.run, choice, 'manual'),
-        })),
+        set((state) => {
+          if (state.appStage !== 'playing') return state;
+          const nextRun = applyChoiceToRun(state.run, choice, 'manual');
+          return {
+            run: nextRun,
+            appStage: nextRun.isEnded ? 'ended' : 'playing',
+            speed: nextRun.isEnded ? 0 : state.speed,
+          };
+        }),
 
       skipToNextEvent: () =>
         set((state) => {
-          if (state.run.isEnded || !state.run.currentEvent) return state;
+          if (state.appStage !== 'playing' || state.run.isEnded || !state.run.currentEvent) {
+            return state;
+          }
           const choice = pickChoiceByPolicy(state.run, state.run.currentEvent, state.playstyle);
           const nextRun = applyChoiceToRun(state.run, choice, 'auto');
           const pauseReason = state.smartAutoPause ? detectPauseReason(nextRun) : null;
           return {
             run: pauseReason ? { ...nextRun, lastPauseReason: pauseReason } : nextRun,
+            appStage: nextRun.isEnded ? 'ended' : 'playing',
             speed: pauseReason || nextRun.isEnded ? 0 : state.speed,
           };
         }),
 
       runAutoBatch: (steps) =>
         set((state) => {
-          if (state.run.isEnded || !state.autoPlay || state.speed === 0) {
+          if (
+            state.appStage !== 'playing' ||
+            state.run.isEnded ||
+            !state.autoPlay ||
+            state.speed === 0
+          ) {
             return state;
           }
 
@@ -132,6 +194,7 @@ export const useGameStore = create<GameStoreState>()(
           if (pausedReason || current.isEnded) {
             return {
               run: pausedReason ? { ...current, lastPauseReason: pausedReason } : current,
+              appStage: current.isEnded ? 'ended' : 'playing',
               speed: 0,
             };
           }
@@ -177,6 +240,7 @@ export const useGameStore = create<GameStoreState>()(
       name: '1coe-life-sim-v03',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
+        playerName: state.playerName,
         run: state.run,
         playstyle: state.playstyle,
         smartAutoPause: state.smartAutoPause,

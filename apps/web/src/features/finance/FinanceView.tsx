@@ -84,71 +84,77 @@ export function FinanceView({
   const monthlyInterest = getMonthlyDebtInterest(finance);
 
   return (
-    <section className="space-y-4">
+    <section className="animate-fade-in-up space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
-          icon={<Landmark className="h-4 w-4 text-amber-400" />}
+          icon={<Landmark className="h-4 w-4 text-[#1D4ED8]" />}
           label="Net Worth สุทธิ"
           value={`${netWorth.toLocaleString()} ฿`}
-          valueClass={netWorth >= 0 ? 'text-emerald-400' : 'text-rose-400'}
+          valueClass={netWorth >= 0 ? 'text-[#0F766E]' : 'text-[#DC2626]'}
         />
         <MetricCard
-          icon={<TrendingUp className="h-4 w-4 text-sky-400" />}
+          icon={<TrendingUp className="h-4 w-4 text-[#0284C7]" />}
           label="Cashflow / เดือน"
           value={`${monthlyCashflow >= 0 ? '+' : ''}${monthlyCashflow.toLocaleString()} ฿`}
           sub={`รับ ${finance.monthlyIncome.toLocaleString()} • จ่าย ${finance.monthlyExpense.toLocaleString()}`}
-          valueClass={monthlyCashflow >= 0 ? 'text-emerald-400' : 'text-rose-400'}
+          valueClass={monthlyCashflow >= 0 ? 'text-[#0F766E]' : 'text-[#DC2626]'}
         />
         <MetricCard
-          icon={<Briefcase className="h-4 w-4 text-amber-300" />}
+          icon={<Briefcase className="h-4 w-4 text-[#1D4ED8]" />}
           label="พอร์ต + ทรัพย์สิน"
           value={`${(portfolioValue + assetsValue).toLocaleString()} ฿`}
           sub={`Passive +${finance.monthlyPassiveIncome.toLocaleString()} ฿/ด.`}
         />
         <MetricCard
-          icon={<CreditCard className="h-4 w-4 text-rose-400" />}
+          icon={<CreditCard className="h-4 w-4 text-[#DC2626]" />}
           label="หนี้สินรวม"
           value={`${totalDebt.toLocaleString()} ฿`}
           sub={`ดอกเบี้ย ${monthlyInterest.toLocaleString()} • ดูแล ${monthlyUpkeep.toLocaleString()} ฿/ด.`}
-          valueClass={totalDebt > 0 ? 'text-rose-400' : 'text-zinc-200'}
+          valueClass={totalDebt > 0 ? 'text-[#DC2626]' : 'text-[#0F2942]'}
         />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-12">
-        <div className="space-y-3 rounded-2xl border border-zinc-800/90 bg-[#12151b] p-4 lg:col-span-5">
+        <div className="space-y-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm lg:col-span-5">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-white">
-              <PiggyBank className="h-4 w-4 text-amber-400" />
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0F2942]">
+              <PiggyBank className="h-4 w-4 text-[#1D4ED8]" />
               <span>เงินสด & ออมทรัพย์</span>
             </span>
-            <span className="font-mono-num text-[11px] text-emerald-400">ดอกเบี้ย 3.5%/ปี</span>
+            <span className="font-mono-num rounded-md bg-[#F0FDFA] px-2 py-0.5 text-[11px] font-semibold text-[#0F766E]">
+              ดอกเบี้ย 3.5%/ปี
+            </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-xl border border-zinc-800 bg-[#0b0d10] p-3">
-              <div className="flex items-center gap-1 text-[11px] text-zinc-400">
-                <Wallet className="h-3.5 w-3.5 text-emerald-400" />
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+              <div className="flex items-center gap-1 text-[11px] font-medium text-[#64748B]">
+                <Wallet className="h-3.5 w-3.5 text-[#0F766E]" />
                 <span>เงินสด</span>
               </div>
-              <p className="font-mono-num mt-1 text-base font-bold text-white">
+              <p
+                className={`font-mono-num mt-1 text-base font-bold ${
+                  run.cash < 0 ? 'text-[#DC2626]' : 'text-[#0F2942]'
+                }`}
+              >
                 {run.cash.toLocaleString()} ฿
               </p>
             </div>
-            <div className="rounded-xl border border-zinc-800 bg-[#0b0d10] p-3">
-              <div className="flex items-center gap-1 text-[11px] text-zinc-400">
-                <PiggyBank className="h-3.5 w-3.5 text-amber-400" />
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+              <div className="flex items-center gap-1 text-[11px] font-medium text-[#64748B]">
+                <PiggyBank className="h-3.5 w-3.5 text-[#1D4ED8]" />
                 <span>ออมทรัพย์</span>
               </div>
-              <p className="font-mono-num mt-1 text-base font-bold text-white">
+              <p className="font-mono-num mt-1 text-base font-bold text-[#0F2942]">
                 {run.savings.toLocaleString()} ฿
               </p>
             </div>
           </div>
 
-          <div className="rounded-xl border border-zinc-800 bg-[#0b0d10] p-3">
+          <div className="rounded-xl border border-[#DBEAFE] bg-[#EFF6FF]/60 p-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-zinc-300">Auto-Save อัตโนมัติ</span>
-              <span className="font-mono-num font-semibold text-amber-400">
+              <span className="font-medium text-[#334155]">Auto-Save อัตโนมัติ</span>
+              <span className="font-mono-num font-bold text-[#1D4ED8]">
                 {finance.autoSaveRate}%
               </span>
             </div>
@@ -159,7 +165,7 @@ export function FinanceView({
               step={5}
               value={finance.autoSaveRate}
               onChange={(e) => onAutoSaveRateChange(Number(e.target.value))}
-              className="mt-2 w-full accent-amber-400"
+              className="mt-2 w-full accent-[#1D4ED8]"
             />
           </div>
 
@@ -168,7 +174,7 @@ export function FinanceView({
               type="button"
               disabled={run.isEnded || run.cash < 5000}
               onClick={() => onTransfer('deposit', 5000)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20 disabled:opacity-40"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#99F6E4] bg-[#F0FDFA] py-2 text-xs font-semibold text-[#0F766E] transition hover:bg-[#CCFBF1] disabled:opacity-40"
             >
               <ArrowDownToLine className="h-3.5 w-3.5" />
               <span>ฝาก 5,000฿</span>
@@ -177,7 +183,7 @@ export function FinanceView({
               type="button"
               disabled={run.isEnded || run.savings < 5000}
               onClick={() => onTransfer('withdraw', 5000)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20 disabled:opacity-40"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] py-2 text-xs font-semibold text-[#1D4ED8] transition hover:bg-[#DBEAFE] disabled:opacity-40"
             >
               <ArrowUpFromLine className="h-3.5 w-3.5" />
               <span>ถอน 5,000฿</span>
@@ -185,17 +191,17 @@ export function FinanceView({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-zinc-800/90 bg-[#12151b] p-4 lg:col-span-7">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-white">
-              <BarChart3 className="h-4 w-4 text-amber-400" />
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0F2942]">
+              <BarChart3 className="h-4 w-4 text-[#1D4ED8]" />
               <span>เศรษฐกิจภาคใต้: ราคายางพารา & ปาล์มน้ำมัน</span>
             </span>
-            <span className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-[#0b0d10] px-2 py-0.5 text-[11px] text-zinc-300">
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#DBEAFE] bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F2942]">
               {run.season === 'monsoon' ? (
-                <CloudRain className="h-3 w-3 text-sky-400" />
+                <CloudRain className="h-3 w-3 text-[#0284C7]" />
               ) : (
-                <Sun className="h-3 w-3 text-amber-400" />
+                <Sun className="h-3 w-3 text-[#B45309]" />
               )}
               <span>
                 ยาง {finance.rubberPrice}฿/กก. • ปาล์ม {finance.palmPrice}฿/กก.
@@ -206,21 +212,22 @@ export function FinanceView({
           <div className="mt-3 h-44 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={finance.economyHistory}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
-                <XAxis dataKey="label" tick={{ fill: '#71717a', fontSize: 10 }} />
-                <YAxis yAxisId="left" domain={[35, 105]} tick={{ fill: '#34d399', fontSize: 10 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                <XAxis dataKey="label" tick={{ fill: '#64748B', fontSize: 10 }} />
+                <YAxis yAxisId="left" domain={[35, 105]} tick={{ fill: '#0F766E', fontSize: 10 }} />
                 <YAxis
                   yAxisId="right"
                   orientation="right"
                   domain={[3, 11]}
-                  tick={{ fill: '#fbbf24', fontSize: 10 }}
+                  tick={{ fill: '#1D4ED8', fontSize: 10 }}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0b0d10',
-                    border: '1px solid #27272a',
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #BFDBFE',
                     borderRadius: '0.75rem',
                     fontSize: '12px',
+                    color: '#0F2942',
                   }}
                 />
                 <Line
@@ -228,8 +235,8 @@ export function FinanceView({
                   type="monotone"
                   dataKey="rubberPrice"
                   name="ยางพารา (฿/กก.)"
-                  stroke="#34d399"
-                  strokeWidth={2}
+                  stroke="#0F766E"
+                  strokeWidth={2.2}
                   dot={false}
                 />
                 <Line
@@ -237,8 +244,8 @@ export function FinanceView({
                   type="monotone"
                   dataKey="palmPrice"
                   name="ปาล์ม (฿/กก.)"
-                  stroke="#fbbf24"
-                  strokeWidth={2}
+                  stroke="#1D4ED8"
+                  strokeWidth={2.2}
                   dot={false}
                 />
               </LineChart>
@@ -247,7 +254,7 @@ export function FinanceView({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 rounded-xl border border-zinc-800 bg-[#12151b] p-1.5">
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#E2E8F0] bg-white p-1.5 shadow-sm">
         <SubTabButton
           active={subTab === 'invest'}
           onClick={() => setSubTab('invest')}
@@ -280,22 +287,25 @@ export function FinanceView({
             const units = finance.investments[prod.id] ?? 0;
             const estMonthly = Math.round(units * prod.unitPrice * prod.monthlyYieldRate);
             return (
-              <div key={prod.id} className="rounded-2xl border border-zinc-800/90 bg-[#12151b] p-4">
+              <div
+                key={prod.id}
+                className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm"
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-semibold text-white">{prod.name}</h3>
-                    <p className="mt-0.5 text-xs text-zinc-400">{prod.description}</p>
+                    <h3 className="text-sm font-bold text-[#0F2942]">{prod.name}</h3>
+                    <p className="mt-0.5 text-xs text-[#64748B]">{prod.description}</p>
                   </div>
-                  <span className="rounded-md border border-zinc-700 bg-[#0b0d10] px-2 py-0.5 text-[11px] text-amber-300">
+                  <span className="shrink-0 rounded-md border border-[#DBEAFE] bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
                     เสี่ยง{prod.risk}
                   </span>
                 </div>
                 <div className="mt-3 flex items-center justify-between text-xs">
-                  <span className="font-mono-num text-zinc-300">
-                    ถืออยู่ <strong className="text-white">{units}</strong> หน่วย (
+                  <span className="font-mono-num text-[#334155]">
+                    ถืออยู่ <strong className="text-[#0F2942]">{units}</strong> หน่วย (
                     {prod.unitPrice.toLocaleString()}฿/หน่วย)
                   </span>
-                  <span className="font-mono-num text-emerald-400">
+                  <span className="font-mono-num font-semibold text-[#0F766E]">
                     ~+{estMonthly.toLocaleString()}฿/ด.
                   </span>
                 </div>
@@ -304,7 +314,7 @@ export function FinanceView({
                     type="button"
                     disabled={run.isEnded || run.cash < prod.unitPrice}
                     onClick={() => onBuyInvestment(prod.id)}
-                    className="rounded-lg bg-amber-500 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400 disabled:opacity-40"
+                    className="rounded-lg bg-[#1D4ED8] py-1.5 text-xs font-semibold text-white transition hover:bg-[#1E40AF] disabled:opacity-40"
                   >
                     ลงทุนเพิ่ม
                   </button>
@@ -312,7 +322,7 @@ export function FinanceView({
                     type="button"
                     disabled={run.isEnded || units <= 0}
                     onClick={() => onSellInvestment(prod.id)}
-                    className="rounded-lg border border-zinc-700 bg-zinc-900 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-500 disabled:opacity-40"
+                    className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] py-1.5 text-xs font-semibold text-[#334155] transition hover:border-[#BFDBFE] hover:text-[#1D4ED8] disabled:opacity-40"
                   >
                     ขายคืน 1 หน่วย
                   </button>
@@ -328,13 +338,20 @@ export function FinanceView({
           {DEBT_CATALOG.map((debt) => {
             const principal = finance.debts[debt.id] ?? 0;
             return (
-              <div key={debt.id} className="rounded-2xl border border-zinc-800/90 bg-[#12151b] p-4">
-                <h3 className="text-sm font-semibold text-white">{debt.name}</h3>
-                <p className="mt-1 text-xs text-zinc-400">{debt.description}</p>
-                <p className="font-mono-num mt-3 text-lg font-bold text-rose-400">
+              <div
+                key={debt.id}
+                className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm"
+              >
+                <h3 className="text-sm font-bold text-[#0F2942]">{debt.name}</h3>
+                <p className="mt-1 text-xs text-[#64748B]">{debt.description}</p>
+                <p
+                  className={`font-mono-num mt-3 text-lg font-bold ${
+                    principal > 0 ? 'text-[#DC2626]' : 'text-[#0F2942]'
+                  }`}
+                >
                   {principal.toLocaleString()} ฿
                 </p>
-                <p className="font-mono-num text-[11px] text-zinc-500">
+                <p className="font-mono-num text-[11px] text-[#64748B]">
                   วงเงินสูงสุด {debt.maxPrincipal.toLocaleString()} ฿
                 </p>
                 <div className="mt-3 grid grid-cols-2 gap-2">
@@ -342,7 +359,7 @@ export function FinanceView({
                     type="button"
                     disabled={run.isEnded || principal >= debt.maxPrincipal}
                     onClick={() => onBorrowDebt(debt.id, 10000)}
-                    className="rounded-lg border border-rose-500/40 bg-rose-500/10 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-40"
+                    className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] py-1.5 text-xs font-semibold text-[#DC2626] transition hover:bg-[#FEE2E2] disabled:opacity-40"
                   >
                     กู้ 10,000฿
                   </button>
@@ -350,7 +367,7 @@ export function FinanceView({
                     type="button"
                     disabled={run.isEnded || principal <= 0 || run.cash <= 0}
                     onClick={() => onRepayDebt(debt.id, 10000)}
-                    className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20 disabled:opacity-40"
+                    className="rounded-lg border border-[#99F6E4] bg-[#F0FDFA] py-1.5 text-xs font-semibold text-[#0F766E] transition hover:bg-[#CCFBF1] disabled:opacity-40"
                   >
                     จ่ายคืน 10,000฿
                   </button>
@@ -363,9 +380,9 @@ export function FinanceView({
 
       {subTab === 'assets' && (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-zinc-800/90 bg-[#12151b] p-4">
-            <h3 className="inline-flex items-center gap-1.5 text-sm font-semibold text-white">
-              <Home className="h-4 w-4 text-amber-400" />
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
+            <h3 className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0F2942]">
+              <Home className="h-4 w-4 text-[#1D4ED8]" />
               <span>ทรัพย์สินถาวร (มีค่าดูแลรายเดือน + โบนัสถาวร)</span>
             </h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -374,20 +391,20 @@ export function FinanceView({
                 return (
                   <div
                     key={asset.id}
-                    className="rounded-xl border border-zinc-800 bg-[#0b0d10] p-3.5"
+                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-semibold text-white">{asset.name}</p>
-                        <p className="mt-0.5 text-xs text-zinc-400">{asset.description}</p>
+                        <p className="text-sm font-bold text-[#0F2942]">{asset.name}</p>
+                        <p className="mt-0.5 text-xs text-[#64748B]">{asset.description}</p>
                       </div>
-                      {owned && <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />}
+                      {owned && <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0F766E]" />}
                     </div>
                     <div className="mt-2.5 flex items-center justify-between text-xs">
-                      <span className="font-mono-num text-amber-300">
+                      <span className="font-mono-num font-bold text-[#1D4ED8]">
                         {asset.price.toLocaleString()} ฿
                       </span>
-                      <span className="font-mono-num text-zinc-500">
+                      <span className="font-mono-num text-[#64748B]">
                         ค่าดูแล {asset.monthlyUpkeep.toLocaleString()}฿/ด.
                       </span>
                     </div>
@@ -395,7 +412,7 @@ export function FinanceView({
                       type="button"
                       disabled={run.isEnded || owned || run.cash < asset.price}
                       onClick={() => onBuyAsset(asset.id)}
-                      className="mt-3 w-full rounded-lg bg-zinc-800 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-500 hover:text-zinc-950 disabled:opacity-40"
+                      className="mt-3 w-full rounded-lg bg-[#1D4ED8] py-1.5 text-xs font-semibold text-white transition hover:bg-[#1E40AF] disabled:bg-[#E2E8F0] disabled:text-[#64748B]"
                     >
                       {owned ? 'เป็นเจ้าของแล้ว' : 'ซื้อทรัพย์สิน'}
                     </button>
@@ -405,9 +422,9 @@ export function FinanceView({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-zinc-800/90 bg-[#12151b] p-4">
-            <h3 className="inline-flex items-center gap-1.5 text-sm font-semibold text-white">
-              <Package className="h-4 w-4 text-amber-400" />
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
+            <h3 className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0F2942]">
+              <Package className="h-4 w-4 text-[#0284C7]" />
               <span>คลังไอเทมของดีภาคใต้ (ส่งผลกับทางเลือกในเกม)</span>
             </h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -416,20 +433,20 @@ export function FinanceView({
                 return (
                   <div
                     key={item.id}
-                    className="rounded-xl border border-zinc-800 bg-[#0b0d10] p-3.5"
+                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-semibold text-white">{item.name}</p>
-                        <p className="mt-0.5 text-xs text-amber-300/90">{item.effectLabel}</p>
+                        <p className="text-sm font-bold text-[#0F2942]">{item.name}</p>
+                        <p className="mt-0.5 text-xs text-[#0284C7]">{item.effectLabel}</p>
                       </div>
-                      {owned && <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />}
+                      {owned && <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0F766E]" />}
                     </div>
                     <button
                       type="button"
                       disabled={run.isEnded || owned || run.cash < item.price}
                       onClick={() => onBuyItem(item.id)}
-                      className="mt-3 w-full rounded-lg bg-zinc-800 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-500 hover:text-zinc-950 disabled:opacity-40"
+                      className="mt-3 w-full rounded-lg bg-[#1D4ED8] py-1.5 text-xs font-semibold text-white transition hover:bg-[#1E40AF] disabled:bg-[#E2E8F0] disabled:text-[#64748B]"
                     >
                       {owned ? 'พกติดตัวแล้ว' : `ซื้อ (${item.price.toLocaleString()} ฿)`}
                     </button>
@@ -442,20 +459,20 @@ export function FinanceView({
       )}
 
       {subTab === 'ledger' && (
-        <div className="rounded-2xl border border-zinc-800/90 bg-[#12151b] p-4">
-          <h3 className="text-sm font-semibold text-white">รายการเคลื่อนไหวล่าสุด</h3>
-          <div className="mt-3 divide-y divide-zinc-800/80">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
+          <h3 className="text-sm font-bold text-[#0F2942]">รายการเคลื่อนไหวล่าสุด</h3>
+          <div className="mt-3 divide-y divide-[#E2E8F0]">
             {run.financeLog.map((item) => (
               <div key={item.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
                 <div>
-                  <p className="font-medium text-zinc-200">{item.label}</p>
-                  <p className="text-[11px] text-zinc-500">
+                  <p className="font-semibold text-[#0F2942]">{item.label}</p>
+                  <p className="text-[11px] text-[#64748B]">
                     อายุ {item.age} ปี • บัญชี {item.account}
                   </p>
                 </div>
                 <span
-                  className={`font-mono-num shrink-0 font-semibold ${
-                    item.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                  className={`font-mono-num shrink-0 font-bold ${
+                    item.amount >= 0 ? 'text-[#0F766E]' : 'text-[#DC2626]'
                   }`}
                 >
                   {item.amount >= 0 ? '+' : ''}
@@ -475,7 +492,7 @@ function MetricCard({
   label,
   value,
   sub,
-  valueClass = 'text-white',
+  valueClass = 'text-[#0F2942]',
 }: {
   icon: React.ReactNode;
   label: string;
@@ -484,13 +501,13 @@ function MetricCard({
   valueClass?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-zinc-800/90 bg-[#12151b] p-4">
-      <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+    <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
+      <div className="flex items-center gap-1.5 text-xs font-medium text-[#64748B]">
         {icon}
         <span>{label}</span>
       </div>
       <p className={`font-mono-num mt-2 text-xl font-bold ${valueClass}`}>{value}</p>
-      {sub && <p className="font-mono-num mt-1 text-[11px] text-zinc-500">{sub}</p>}
+      {sub && <p className="font-mono-num mt-1 text-[11px] text-[#64748B]">{sub}</p>}
     </div>
   );
 }
@@ -510,10 +527,10 @@ function SubTabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
         active
-          ? 'bg-amber-500 text-zinc-950'
-          : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+          ? 'bg-[#1D4ED8] text-white'
+          : 'text-[#64748B] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]'
       }`}
     >
       {icon}
