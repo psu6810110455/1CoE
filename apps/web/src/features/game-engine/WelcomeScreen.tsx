@@ -1,7 +1,8 @@
-import type { MemorialEntry } from '@1coe/shared';
+import type { MemorialEntry, PlayerProfile } from '@1coe/shared';
 import {
   ChevronDown,
   ChevronUp,
+  Cloud,
   Cpu,
   Dices,
   FastForward,
@@ -15,16 +16,22 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
+import { AuthView } from '../auth';
 import { MemorialView } from '../memorial';
+import type { GameRunState } from './types';
 
 interface WelcomeScreenProps {
   initialPlayerName: string;
+  currentUser: PlayerProfile | null;
+  currentRun: GameRunState;
   hasActiveSave: boolean;
   savedSummary: string;
   memorials: MemorialEntry[];
   memorialsLoading: boolean;
   memorialsError: string | null;
   onRefreshMemorials: () => void;
+  onAuthChange: (user: PlayerProfile | null) => void;
+  onLoadCloudRun: (run: GameRunState, playerName?: string) => void;
   onStartRoll: (seed?: string, playerName?: string) => void;
   onResumeSave: () => void;
 }
@@ -54,12 +61,16 @@ const HIGHLIGHTS = [
 
 export function WelcomeScreen({
   initialPlayerName,
+  currentUser,
+  currentRun,
   hasActiveSave,
   savedSummary,
   memorials,
   memorialsLoading,
   memorialsError,
   onRefreshMemorials,
+  onAuthChange,
+  onLoadCloudRun,
   onStartRoll,
   onResumeSave,
 }: WelcomeScreenProps) {
@@ -67,6 +78,7 @@ export function WelcomeScreen({
   const [seedDraft, setSeedDraft] = useState('');
   const [showSeed, setShowSeed] = useState(false);
   const [showMemorials, setShowMemorials] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -194,9 +206,51 @@ export function WelcomeScreen({
               <Trophy className="h-3.5 w-3.5 text-[#0284C7]" />
               <span>กำแพงตำนาน CoE</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setShowAccount(true)}
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-2.5 text-xs font-semibold text-[#1D4ED8] transition hover:bg-[#DBEAFE]"
+            >
+              <Cloud className="h-3.5 w-3.5" />
+              <span className="truncate">
+                {currentUser ? `${currentUser.displayName} (คลาวด์)` : 'เข้าสู่ระบบ / เซฟคลาวด์'}
+              </span>
+            </button>
           </div>
         </div>
       </div>
+
+      {showAccount && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2942]/40 p-4 backdrop-blur-xs">
+          <div className="animate-fade-in-up max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#DBEAFE] bg-[#F8FAFC] p-4 shadow-xl sm:p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Cloud className="h-5 w-5 text-[#1D4ED8]" />
+                <h2 className="text-base font-bold text-[#0F2942]">บัญชี Multiuser & Hybrid Cloud</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAccount(false)}
+                className="rounded-lg border border-[#E2E8F0] bg-white p-1.5 text-[#64748B] hover:text-[#0F2942]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <AuthView
+              currentUser={currentUser}
+              currentRun={currentRun}
+              onAuthChange={(user) => {
+                onAuthChange(user);
+                if (user) setNameDraft(user.displayName);
+              }}
+              onLoadCloudRun={(cloudRun, name) => {
+                setShowAccount(false);
+                onLoadCloudRun(cloudRun, name);
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {showMemorials && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2942]/40 p-4 backdrop-blur-xs">

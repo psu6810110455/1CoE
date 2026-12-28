@@ -58,6 +58,7 @@ interface GameStoreState {
   buyAsset: (id: AssetId) => void;
   buySouthernItem: (id: SouthernItemId) => void;
   clearPauseReason: () => void;
+  loadRunFromCloud: (run: GameRunState, playerName?: string) => void;
 }
 
 export const useGameStore = create<GameStoreState>()(
@@ -234,6 +235,15 @@ export const useGameStore = create<GameStoreState>()(
       clearPauseReason: () =>
         set((state) => ({
           run: { ...state.run, lastPauseReason: null },
+        })),
+
+      loadRunFromCloud: (run, playerName) =>
+        set((state) => ({
+          run,
+          playerName: playerName ?? state.playerName,
+          appStage: run.isEnded ? 'ended' : 'playing',
+          speed: 0,
+          autoPlay: false,
         })),
     }),
     {

@@ -1,8 +1,9 @@
-import type { MemorialEntry, Playstyle } from '@1coe/shared';
+import type { MemorialEntry, PlayerProfile, Playstyle } from '@1coe/shared';
 import {
   BellRing,
   BookOpen,
   Brain,
+  Cloud,
   Cpu,
   FastForward,
   Flame,
@@ -20,6 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { AuthView } from './features/auth';
 import { FinanceView } from './features/finance';
 import { getTotalNetWorth } from './features/finance/finance-engine';
 import {
@@ -28,14 +30,15 @@ import {
   OriginRevealScreen,
   useGameStore,
   WelcomeScreen,
+  type GameRunState,
   type GameSpeed,
 } from './features/game-engine';
 import { MemorialView } from './features/memorial';
 import { SouthernCodexView } from './features/southern-codex';
 import { TimelineView } from './features/timeline';
-import { apiRequest } from './lib/api-client';
+import { apiRequest, clearAuthToken, getAuthToken } from './lib/api-client';
 
-type TabId = 'play' | 'finance' | 'timeline' | 'codex' | 'memorial';
+type TabId = 'play' | 'finance' | 'timeline' | 'codex' | 'memorial' | 'account';
 
 const TABS: { id: TabId; label: string; icon: typeof Gamepad2 }[] = [
   { id: 'play', label: 'เล่นเกม', icon: Gamepad2 },
@@ -43,6 +46,7 @@ const TABS: { id: TabId; label: string; icon: typeof Gamepad2 }[] = [
   { id: 'timeline', label: 'ประวัติ', icon: History },
   { id: 'codex', label: 'ศัพท์ใต้', icon: BookOpen },
   { id: 'memorial', label: 'ตำนาน CoE', icon: Trophy },
+  { id: 'account', label: 'คลาวด์', icon: Cloud },
 ];
 
 const SPEEDS: { value: GameSpeed; label: string }[] = [
@@ -97,11 +101,27 @@ export function App() {
   const buyAsset = useGameStore((s) => s.buyAsset);
   const buySouthernItem = useGameStore((s) => s.buySouthernItem);
   const clearPauseReason = useGameStore((s) => s.clearPauseReason);
+  const loadRunFromCloud = useGameStore((s) => s.loadRunFromCloud);
+  const setPlayerName = useGameStore((s) => s.setPlayerName);
 
   const [activeTab, setActiveTab] = useState<TabId>('play');
+  const [currentUser, setCurrentUser] = useState<PlayerProfile | null>(null);
   const [memorials, setMemorials] = useState<MemorialEntry[]>([]);
   const [memorialsLoading, setMemorialsLoading] = useState(false);
   const [memorialsError, setMemorialsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!getAuthToken()) return;
+    apiRequest<PlayerProfile>('/auth/me')
+      .then((user) => {
+        setCurrentUser(user);
+        setPlayerName(user.displayName);
+      })
+      .catch(() => {
+        clearAuthToken();
+        setCurrentUser(null);
+      });
+  }, [setPlayerName]);
 
   const loadMemorials = useCallback(async () => {
     setMemorialsLoading(true);
@@ -142,19 +162,35 @@ export function App() {
     setActiveTab('play');
   }
 
+  function handleAuthChange(user: PlayerProfile | null) {
+    setCurrentUser(user);
+    if (user) {
+      setPlayerName(user.displayName);
+    }
+  }
+
+  function handleLoadCloudRun(cloudRun: GameRunState, name?: string) {
+    loadRunFromCloud(cloudRun, name);
+    setActiveTab('play');
+  }
+
   const hasActiveSave = run.turn > 1 && !run.isEnded;
   const savedSummary = `จ.${run.province.name} • อายุ ${run.age} ปี`;
 
   if (appStage === 'welcome') {
     return (
       <WelcomeScreen
-        initialPlayerName={playerName}
+        initialPlayerName={currentUser?.displayName || playerName}
+        currentUser={currentUser}
+        currentRun={run}
         hasActiveSave={hasActiveSave}
         savedSummary={savedSummary}
         memorials={memorials}
         memorialsLoading={memorialsLoading}
         memorialsError={memorialsError}
         onRefreshMemorials={() => void loadMemorials()}
+        onAuthChange={handleAuthChange}
+        onLoadCloudRun={handleLoadCloudRun}
         onStartRoll={(seed, name) => {
           rollNewOrigin(seed, name);
           setActiveTab('play');
@@ -405,10 +441,19 @@ export function App() {
               onRefresh={() => void loadMemorials()}
             />
           )}
+
+          {activeTab === 'account' && (
+            <AuthView
+              currentUser={currentUser}
+              currentRun={run}
+              onAuthChange={handleAuthChange}
+              onLoadCloudRun={handleLoadCloudRun}
+            />
+          )}
         </div>
       </main>
 
-      <nav className="fixed right-0 bottom-0 left-0 z-20 grid grid-cols-5 border-t border-[#E2E8F0] bg-white/95 px-1 py-1.5 shadow-sm backdrop-blur lg:hidden">
+      <nav className="fixed right-0 bottom-0 left-0 z-20 grid grid-cols-6 border-t border-[#E2E8F0] bg-white/95 px-1 py-1.5 shadow-sm backdrop-blur lg:hidden">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;

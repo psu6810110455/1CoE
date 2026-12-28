@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: coe-life-api
+    runtime: docker
+    rootDir: apps/api
+    dockerfilePath: ./Dockerfile
+    region: singapore
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: '8080'
+      - key: CLOUD_PROVIDER
+        value: render
+      - key: STORAGE_MODE
+        value: postgres
+      - key: DATABASE_URL
+        sync: false
+      - key: ALLOWED_ORIGIN
+        sync: false
+      - key: AUTH_SECRET
+        generateValue: true

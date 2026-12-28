@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Firestore } from '@google-cloud/firestore';
+import type { Pool } from 'pg';
 import type { CreateMemorialInput, MemorialEntry } from './memorial.schema.js';
 
 export interface MemorialRepository {
@@ -103,12 +104,76 @@ export class FirestoreMemorialRepository implements MemorialRepository {
   }
 }
 
+export class PostgresMemorialRepository implements MemorialRepository {
+  constructor(private readonly db: Pool) {}
+
+  async list(limit = DEFAULT_LIMIT): Promise<MemorialEntry[]> {
+    const result = await this.db.query<{
+      id: string;
+      name: string;
+      age: number;
+      province: string;
+      net_worth: number;
+      seed: string;
+      ending_title: string;
+      playstyle: MemorialEntry['playstyle'];
+      created_at: Date;
+    }>(
+      `SELECT id, name, age, province, net_worth, seed, ending_title, playstyle, created_at
+       FROM memorials
+       ORDER BY created_at DESC
+       LIMIT $1`,
+      [limit],
+    );
+
+    return result.rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      age: row.age,
+      province: row.province,
+      netWorth: Number(row.net_worth),
+      seed: row.seed,
+      endingTitle: row.ending_title,
+      playstyle: row.playstyle,
+      createdAt: row.created_at.toISOString(),
+    }));
+  }
+
+  async create(input: CreateMemorialInput): Promise<MemorialEntry> {
+    const id = randomUUID();
+    const result = await this.db.query<{ created_at: Date }>(
+      `INSERT INTO memorials (id, name, age, province, net_worth, seed, ending_title, playstyle)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING created_at`,
+      [
+        id,
+        input.name,
+        input.age,
+        input.province,
+        input.netWorth,
+        input.seed,
+        input.endingTitle,
+        input.playstyle,
+      ],
+    );
+
+    return {
+      ...input,
+      id,
+      createdAt: result.rows[0]?.created_at.toISOString() ?? new Date().toISOString(),
+    };
+  }
+}
+
 export function createMemorialRepository(
-  storageMode: 'memory' | 'firestore',
-  gcpProjectId?: string,
+  storageMode: 'memory' | 'firestore' | 'postgres',
+  options: { gcpProjectId?: string; pgPool?: Pool } = {},
 ): MemorialRepository {
+  if (storageMode === 'postgres' && options.pgPool) {
+    return new PostgresMemorialRepository(options.pgPool);
+  }
   if (storageMode === 'firestore') {
-    return new FirestoreMemorialRepository(gcpProjectId);
+    return new FirestoreMemorialRepository(options.gcpProjectId);
   }
   return new MemoryMemorialRepository();
 }
