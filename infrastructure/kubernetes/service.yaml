@@ -1,0 +1,14 @@
+# Applying this file on GKE can provision a billable public load balancer.
+apiVersion: v1
+kind: Service
+metadata:
+  name: coe-web
+spec:
+  type: LoadBalancer
+  selector:
+    app: coe-web
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: http
