@@ -30,6 +30,8 @@ export const JoinRoom = z.object({ schemaVersion: z.literal(1), profile: Identit
 export const RoomParams = z.object({ roomCode: RoomCode }).strict();
 export const State = z.union([Lobby, Snapshot]);
 export const Session = z.object({ roomSessionToken: z.string().min(1), state: State }).strict();
+export const SocketAuth = Session.pick({ roomSessionToken: true });
+export type SocketAuth = z.infer<typeof SocketAuth>;
 export const Resume = z
   .object({ schemaVersion: z.literal(1), roomId: id, lastSequence: count })
   .strict();
@@ -59,6 +61,7 @@ export const Failure = z
       'DUPLICATE_ACTION',
       'INVALID_ACTION',
       'ROOM_FULL',
+      'ROOM_ALREADY_STARTED',
       'ROOM_NOT_FOUND',
       'UNAUTHORIZED',
       'VERSION_MISMATCH',

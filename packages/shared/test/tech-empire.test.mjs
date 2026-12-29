@@ -68,3 +68,31 @@ test('playing and finished rooms require full snapshots', () => {
     assert.equal(v.State.safeParse({ ...lobby, room: { ...lobby.room, status } }).success, false);
   }
 });
+test('M2 catalog covers all types and matches level one fixture', () => {
+  assert.deepEqual(Object.keys(v.buildingCatalog).sort(), [...v.BuildingType.options].sort());
+  assert.deepEqual(fixture('building-catalog'), v.buildingCatalog);
+  for (const entry of Object.values(v.buildingCatalog)) v.CatalogEntry.parse(entry);
+  const office = state.city.buildings[0];
+  for (const key of ['footprint', 'outputPerTurn', 'upkeepPerTurn'])
+    assert.deepEqual(office[key], v.buildingCatalog.office[key]);
+  assert.equal(
+    v.Action.safeParse({ ...action, payload: { ...action.payload, cost: 0 } }).success,
+    false,
+  );
+});
+test('room handshake and late joins', () => {
+  v.SocketAuth.parse({ roomSessionToken: 'example' });
+  assert.equal(v.SocketAuth.safeParse({ authToken: 'example' }).success, false);
+  assert.equal(v.Failure.parse(fixture('room-started')).code, 'ROOM_ALREADY_STARTED');
+});
+test('M2 orders require whole positive quantities and server-side matching', () => {
+  const order = { resource: 'data', side: 'buy', quantity: 2, unitPrice: 10 };
+  v.Action.parse({ ...action, type: 'PLACE_ORDER', payload: order });
+  for (const invalid of [
+    { quantity: 0 },
+    { unitPrice: -1 },
+    { quantity: 1.5 },
+    { orderId: 'client' },
+  ])
+    assert.equal(v.Trade.safeParse({ ...order, ...invalid }).success, false);
+});

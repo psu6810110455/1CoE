@@ -1,6 +1,6 @@
 # Tech Empire V1 · C-002
 
-ร่างสำหรับตรวจร่วมกันใน #2 อิง A-000 และสรุป 5 ข้อจาก 571 ชื่อ route, event และโครงสร้างฐานข้อมูลเป็นข้อเสนอของ CODEX รอเทียบ B-000 ส่วนที่ 2 ยังไม่มี API หรือ migration ใน PR นี้
+ปรับตาม A-000 และ B-000 ส่วนที่ 2 ใน #2 และรีวิว #3 ยังไม่มี API หรือ migration ใน PR นี้
 
 ## เริ่มทดสอบด้วยข้อมูลตัวอย่าง
 
@@ -12,7 +12,7 @@ const state = v.State.parse(raw);
 if ('city' in state) console.log(state.city.company);
 ```
 
-จาก root รัน `npm run build -w @1coe/shared` แล้ว `node --test packages/shared/test/tech-empire.test.mjs` เพื่อตรวจ fixture ทั้ง 10 ไฟล์และตัวอย่างข้อมูลผิด
+จาก root รัน `npm run build -w @1coe/shared` แล้ว `node --test packages/shared/test/tech-empire.test.mjs` เพื่อตรวจ fixture ทั้ง 12 ไฟล์และตัวอย่างข้อมูลผิด
 
 ## ข้อมูลที่ Web ใช้
 
@@ -47,3 +47,12 @@ Session คืน roomSessionToken และ state ตรวจ token กับ�
 เก็บ rooms, room_players (user_id ว่างได้สำหรับ Guest และเก็บ hash ของ token), cities และ snapshots พร้อม lastSequence บันทึก actions ด้วย unique key (room_id, player_id, action_id) เมื่อ retry คำสั่งเดิมให้คืนผลเดิม ห้ามหักเงินซ้ำ ถ้าใช้ ID เดิมกับข้อมูลต่างกันให้ตอบ DUPLICATE_ACTION ตรวจสิทธิ์ เทิร์น และยอดคงเหลือก่อนเปลี่ยนสถานะ ทำรายการซื้อขายใน transaction เดียว
 
 ต้องทดสอบกับเซิร์ฟเวอร์จริงภายหลัง ทั้ง non-host เริ่มเกมไม่ได้ การส่งซ้ำ การกลับเข้าห้อง และตลาดตรงกันระหว่างสองผู้เล่นโดยไม่เผยเมืองส่วนตัว Socket.IO ใช้กับผู้เล่น ส่วน Pub/Sub สงวนไว้สำหรับงานหลังบ้าน ยังไม่เปลี่ยน topic เดิม
+
+## ข้อตกลง M2 หลังรีวิว #3
+
+- สร้างและเข้าห้องส่ง Authorization Bearer authToken ของ /api/auth ได้ หากไม่มีให้เข้าแบบ Guest หากส่ง token ผิดให้ปฏิเสธ การอ่าน state ต้องใช้ Bearer roomSessionToken แทนค่า 1coe_auth_token ของ Web ส่วน Socket.IO ใช้ auth: { roomSessionToken } ตาม SocketAuth ตรวจชนิดและอายุ token ที่ server
+- ผู้เล่นใหม่เข้าห้องที่เริ่มหรือจบแล้วให้คืน [ROOM_ALREADY_STARTED](fixtures/room-started.json) สมาชิกเดิมกลับผ่าน room:resume ลำดับแยกตาม (room_id, player_id)
+- ใช้ 6 actions ตามรายการด้านบน เมื่อ BUILD สำเร็จ server จัดพนักงานว่างให้อัตโนมัติตามจำนวนที่รับได้ หากไม่มีให้รอคนว่าง เก็บ ASSIGN_WORKER และ REPAIR_BUILDING ไว้พิจารณาใน M3
+- Web และ API อ่าน TechEmpireV1.buildingCatalog จาก [catalog.ts](../../packages/shared/src/tech-empire/catalog.ts) ดู [ข้อมูลตัวอย่าง](fixtures/building-catalog.json) ตัวเลขเป็นค่าเริ่มต้นเพื่อทดสอบ M2 ปรับสมดุลภายหลังได้ cost.money หักครั้งเดียว footprint ใช้หน่วยช่องจากมุมซ้ายบน ตรวจทุกช่องก่อนหักเงิน outputPerTurn และ upkeepPerTurn เป็นค่าฐานระดับ 1 ต่อเทิร์นก่อนตัวคูณ โดย energyCapacity เป็นกำลังที่มีขณะอาคารทำงาน ไม่สะสมทบทุกเทิร์น
+- PLACE_ORDER ใช้ resource, side, unitPrice และ quantity จำนวนเต็มบวก จับคู่ในห้องเดียวกันกับฝั่งตรงข้ามที่สินค้าและราคาต่อหน่วยตรงกันตามลำดับเข้าก่อน ห้ามจับคู่ตัวเอง ตรวจยอดและตัดบัญชีทั้งสองฝ่ายใน transaction เดียว ใช้ actionId ป้องกันการทำซ้ำ ไม่รับ quoteId หรือ orderId จาก client ใน M2
+- งานถัดไปแยก PR สำหรับ build shared จาก root ก่อน API, Docker/Render และ Vite ws proxy พร้อม socket.io-client
