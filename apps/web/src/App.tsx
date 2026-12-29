@@ -35,6 +35,7 @@ import {
 } from './features/game-engine';
 import { MemorialView } from './features/memorial';
 import { SouthernCodexView } from './features/southern-codex';
+import { TechEmpireView } from './features/tech-empire';
 import { TimelineView } from './features/timeline';
 import { apiRequest, clearAuthToken, getAuthToken } from './lib/api-client';
 
@@ -104,6 +105,7 @@ export function App() {
   const loadRunFromCloud = useGameStore((s) => s.loadRunFromCloud);
   const setPlayerName = useGameStore((s) => s.setPlayerName);
 
+  const [appMode, setAppMode] = useState<'tech-empire' | 'life-sim'>('tech-empire');
   const [activeTab, setActiveTab] = useState<TabId>('play');
   const [currentUser, setCurrentUser] = useState<PlayerProfile | null>(null);
   const [memorials, setMemorials] = useState<MemorialEntry[]>([]);
@@ -177,29 +179,45 @@ export function App() {
   const hasActiveSave = run.turn > 1 && !run.isEnded;
   const savedSummary = `จ.${run.province.name} • อายุ ${run.age} ปี`;
 
+  if (appMode === 'tech-empire') {
+    return <TechEmpireView onOpenLegacyGame={() => setAppMode('life-sim')} />;
+  }
+
   if (appStage === 'welcome') {
     return (
-      <WelcomeScreen
-        initialPlayerName={currentUser?.displayName || playerName}
-        currentUser={currentUser}
-        currentRun={run}
-        hasActiveSave={hasActiveSave}
-        savedSummary={savedSummary}
-        memorials={memorials}
-        memorialsLoading={memorialsLoading}
-        memorialsError={memorialsError}
-        onRefreshMemorials={() => void loadMemorials()}
-        onAuthChange={handleAuthChange}
-        onLoadCloudRun={handleLoadCloudRun}
-        onStartRoll={(seed, name) => {
-          rollNewOrigin(seed, name);
-          setActiveTab('play');
-        }}
-        onResumeSave={() => {
-          resumeSavedRun();
-          setActiveTab('play');
-        }}
-      />
+      <div>
+        <div className="border-b border-[#DBEAFE] bg-[#EFF6FF] px-4 py-2 text-center">
+          <button
+            type="button"
+            onClick={() => setAppMode('tech-empire')}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 py-1 text-xs font-bold text-white shadow-xs transition hover:bg-[#1E40AF]"
+          >
+            <Cpu className="h-3.5 w-3.5" />
+            <span>เปิดหน้า 1CoE: Tech Empire (A-001 Fixture Preview)</span>
+          </button>
+        </div>
+        <WelcomeScreen
+          initialPlayerName={currentUser?.displayName || playerName}
+          currentUser={currentUser}
+          currentRun={run}
+          hasActiveSave={hasActiveSave}
+          savedSummary={savedSummary}
+          memorials={memorials}
+          memorialsLoading={memorialsLoading}
+          memorialsError={memorialsError}
+          onRefreshMemorials={() => void loadMemorials()}
+          onAuthChange={handleAuthChange}
+          onLoadCloudRun={handleLoadCloudRun}
+          onStartRoll={(seed, name) => {
+            rollNewOrigin(seed, name);
+            setActiveTab('play');
+          }}
+          onResumeSave={() => {
+            resumeSavedRun();
+            setActiveTab('play');
+          }}
+        />
+      </div>
     );
   }
 

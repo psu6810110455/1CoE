@@ -57,3 +57,43 @@
 .animate-fade-in-up {
   animation: fadeInUp 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+@keyframes spriteStrip4 {
+  from {
+    background-position: 0px 0px;
+  }
+  to {
+    background-position: calc(var(--sprite-w, 32px) * -4) 0px;
+  }
+}
+
+.animate-sprite-4 {
+  animation: spriteStrip4 0.72s steps(4) infinite;
+}
+
+@keyframes stripSlide4 {
+  from {
+    transform: translateX(0%);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+.animate-strip-4 {
+  animation-name: stripSlide4;
+  animation-timing-function: steps(4, end);
+  animation-iteration-count: infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-strip-4,
+  .animate-sprite-4 {
+    animation: none !important;
+  }
+}
