@@ -529,6 +529,108 @@ test('PLACE_ORDER matches FIFO across players atomically, prevents self-matching
   assert.equal(hostAfter.market.openOrders[0]?.side, 'buy');
 });
 
+test('multi-room isolation: orderIds and eventIds stay globally unique across rooms and orders never cross-match', async () => {
+  const clock = createClock('2026-12-30T11:00:00.000Z');
+  const repo = new MemoryTechEmpireRepository();
+  const service = new TechEmpireService(repo, { now: clock.now });
+
+  // Create two separate concurrent rooms sharing the same repository (same DB tables).
+  const roomAHost = await service.createRoom({
+    schemaVersion: 1,
+    mode: 'classroom',
+    maxPlayers: 4,
+    turnDurationSec: 30,
+    maxTurns: 4,
+    profile: { displayName: 'A1', companyName: 'RoomA Host' },
+  });
+  const roomAGuest = await service.joinRoom(roomAHost.state.room.roomCode, {
+    schemaVersion: 1,
+    profile: { displayName: 'A2', companyName: 'RoomA Guest' },
+  });
+
+  const roomBHost = await service.createRoom({
+    schemaVersion: 1,
+    mode: 'classroom',
+    maxPlayers: 4,
+    turnDurationSec: 30,
+    maxTurns: 4,
+    profile: { displayName: 'B1', companyName: 'RoomB Host' },
+  });
+  const roomBGuest = await service.joinRoom(roomBHost.state.room.roomCode, {
+    schemaVersion: 1,
+    profile: { displayName: 'B2', companyName: 'RoomB Guest' },
+  });
+
+  const roomAId = roomAHost.state.room.roomId;
+  const roomBId = roomBHost.state.room.roomId;
+  assert.notEqual(roomAId, roomBId);
+
+  const startA = await service.executeAction(roomAHost.roomSessionToken, {
+    schemaVersion: 1,
+    actionId: randomUUID(),
+    roomId: roomAId,
+    turnId: 'lobby',
+    type: 'START_GAME',
+    payload: {},
+  });
+  const startB = await service.executeAction(roomBHost.roomSessionToken, {
+    schemaVersion: 1,
+    actionId: randomUUID(),
+    roomId: roomBId,
+    turnId: 'lobby',
+    type: 'START_GAME',
+    payload: {},
+  });
+  assert.equal(startA.ack.success, true);
+  assert.equal(startB.ack.success, true);
+
+  // Room A places SELL 4 rawMaterials @ 5; Room B places BUY 4 rawMaterials @ 5.
+  // They MUST NOT match across rooms and their orderIds & eventIds MUST NOT collide!
+  const orderA = await service.executeAction(roomAHost.roomSessionToken, {
+    schemaVersion: 1,
+    actionId: randomUUID(),
+    roomId: roomAId,
+    turnId: 't1',
+    type: 'PLACE_ORDER',
+    payload: { resource: 'rawMaterials', side: 'sell', quantity: 4, unitPrice: 5 },
+  });
+  const orderB = await service.executeAction(roomBHost.roomSessionToken, {
+    schemaVersion: 1,
+    actionId: randomUUID(),
+    roomId: roomBId,
+    turnId: 't1',
+    type: 'PLACE_ORDER',
+    payload: { resource: 'rawMaterials', side: 'buy', quantity: 4, unitPrice: 5 },
+  });
+  assert.equal(orderA.ack.success, true);
+  assert.equal(orderB.ack.success, true);
+
+  const stateA = await service.getRoomStateByToken(roomAId, roomAGuest.session.roomSessionToken);
+  const stateB = await service.getRoomStateByToken(roomBId, roomBGuest.session.roomSessionToken);
+  assert.ok('city' in stateA && 'city' in stateB);
+
+  // Neither order matched cross-room; each room sees only its own 1 open order.
+  assert.equal(stateA.market.openOrders.length, 1);
+  assert.equal(stateB.market.openOrders.length, 1);
+
+  const orderIdA = stateA.market.openOrders[0]!.orderId;
+  const orderIdB = stateB.market.openOrders[0]!.orderId;
+  assert.notEqual(orderIdA, orderIdB);
+  assert.ok(orderIdA.startsWith(`${roomAId}_ord_`));
+  assert.ok(orderIdB.startsWith(`${roomBId}_ord_`));
+
+  // Event IDs across rooms are also globally unique.
+  const eventIdsA = [...orderA.eventsByPlayer.values()].map((e) => e.eventId);
+  const eventIdsB = [...orderB.eventsByPlayer.values()].map((e) => e.eventId);
+  for (const idA of eventIdsA) {
+    assert.ok(idA.startsWith(`${roomAId}_evt_`));
+    assert.equal(eventIdsB.includes(idA), false);
+  }
+  for (const idB of eventIdsB) {
+    assert.ok(idB.startsWith(`${roomBId}_evt_`));
+  }
+});
+
 test('deterministic replay, per-(room, player) sequence integrity, resume, TURN_EXPIRED, and MATCH_FINISHED', async () => {
   async function runSingleplayerMatch(seed: string) {
     const clock = createClock('2026-12-30T10:00:00.000Z');

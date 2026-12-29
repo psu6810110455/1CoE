@@ -905,7 +905,7 @@ function applyPlaceOrderToRoom(
 
   // 3) Any unmatched remainder enters the room open order book (with funds/goods already escrowed).
   if (remaining > 0) {
-    const orderId = `ord_${aggregate.nextOrderSeq}`;
+    const orderId = `${aggregate.room.roomId}_ord_${aggregate.nextOrderSeq}`;
     aggregate.nextOrderSeq += 1;
     aggregate.market.openOrders.push({
       orderId,

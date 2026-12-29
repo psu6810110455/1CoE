@@ -235,7 +235,7 @@ export class TechEmpireService {
         snapshotsByPlayerId.set(member.playerId, memberState);
 
         if (memberState.room.status === 'waiting') {
-          const eventId = `evt_${tx.aggregate.nextEventSeq}`;
+          const eventId = `${tx.aggregate.room.roomId}_evt_${tx.aggregate.nextEventSeq}`;
           tx.aggregate.nextEventSeq += 1;
           const event = TechEmpireV1.Event.parse({
             schemaVersion: 1,
@@ -352,7 +352,7 @@ export class TechEmpireService {
           const state = buildStateForPlayer(tx.aggregate, recipientId, nowIso);
           snapshotsByPlayerId.set(recipientId, state);
 
-          const eventId = `evt_${tx.aggregate.nextEventSeq}`;
+          const eventId = `${tx.aggregate.room.roomId}_evt_${tx.aggregate.nextEventSeq}`;
           tx.aggregate.nextEventSeq += 1;
           const eventTurnId =
             effect.eventType === 'LOBBY_UPDATED' ? 'lobby' : tx.aggregate.currentTurnId;
@@ -429,7 +429,7 @@ export class TechEmpireService {
         const state = buildStateForPlayer(tx.aggregate, member.playerId, nowIso);
         snapshotsByPlayerId.set(member.playerId, state);
 
-        const eventId = `evt_${tx.aggregate.nextEventSeq}`;
+        const eventId = `${tx.aggregate.room.roomId}_evt_${tx.aggregate.nextEventSeq}`;
         tx.aggregate.nextEventSeq += 1;
         const event = TechEmpireV1.Event.parse({
           schemaVersion: 1,
