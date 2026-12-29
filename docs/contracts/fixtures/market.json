@@ -1,0 +1,19 @@
+{
+  "prices": [
+    {
+      "resource": "rawMaterials",
+      "price": 3,
+      "delta": -1
+    }
+  ],
+  "openOrders": [],
+  "npcQuotes": [
+    {
+      "quoteId": "q1",
+      "resource": "rawMaterials",
+      "quantity": 10,
+      "side": "sell",
+      "unitPrice": 3
+    }
+  ]
+}

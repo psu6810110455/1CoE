@@ -1,0 +1,11 @@
+{
+  "roomId": "r1",
+  "roomCode": "COE123",
+  "mode": "classroom",
+  "status": "waiting",
+  "hostPlayerId": "p1",
+  "maxPlayers": 40,
+  "turnDurationSec": 25,
+  "maxTurns": 12,
+  "createdAt": "2026-12-29T10:00:00Z"
+}

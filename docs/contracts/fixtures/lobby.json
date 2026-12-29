@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "lastSequence": 2,
+  "room": {
+    "roomId": "r1",
+    "roomCode": "COE123",
+    "mode": "classroom",
+    "status": "waiting",
+    "hostPlayerId": "p1",
+    "maxPlayers": 40,
+    "turnDurationSec": 25,
+    "maxTurns": 12,
+    "createdAt": "2026-12-29T10:00:00Z"
+  },
+  "players": [
+    {
+      "displayName": "May",
+      "companyName": "May Tech",
+      "playerId": "p1",
+      "isHost": true,
+      "isReady": true,
+      "connectionStatus": "online",
+      "specialization": "hardware"
+    },
+    {
+      "displayName": "Kai",
+      "companyName": "Kai Tech",
+      "playerId": "p2",
+      "isHost": false,
+      "isReady": true,
+      "connectionStatus": "online",
+      "specialization": "cloud"
+    }
+  ],
+  "self": {
+    "playerId": "p1"
+  }
+}

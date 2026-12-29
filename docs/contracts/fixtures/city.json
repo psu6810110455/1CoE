@@ -1,0 +1,107 @@
+{
+  "company": {
+    "companyId": "c1",
+    "name": "May Tech",
+    "ownerPlayerId": "p1",
+    "stage": "startup",
+    "resources": {
+      "money": 1000,
+      "rawMaterials": 10,
+      "energyCapacity": 10,
+      "energyUsed": 1,
+      "workforceTotal": 1,
+      "workforceIdle": 0,
+      "researchPoints": 5,
+      "components": 0,
+      "data": 0,
+      "computeCapacity": 2,
+      "computeUsed": 0,
+      "influence": 0
+    },
+    "netIncomeLastTurn": 0
+  },
+  "map": {
+    "width": 3,
+    "height": 2,
+    "tiles": [
+      {
+        "x": 0,
+        "y": 0,
+        "terrain": "land"
+      },
+      {
+        "x": 1,
+        "y": 0,
+        "terrain": "land"
+      },
+      {
+        "x": 2,
+        "y": 0,
+        "terrain": "land"
+      },
+      {
+        "x": 0,
+        "y": 1,
+        "terrain": "road"
+      },
+      {
+        "x": 1,
+        "y": 1,
+        "terrain": "land"
+      },
+      {
+        "x": 2,
+        "y": 1,
+        "terrain": "land"
+      }
+    ]
+  },
+  "buildings": [
+    {
+      "buildingId": "b1",
+      "type": "office",
+      "x": 0,
+      "y": 0,
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "level": 1,
+      "status": "active",
+      "assignedWorkers": 1,
+      "maxWorkers": 3,
+      "outputPerTurn": {
+        "money": 10
+      },
+      "upkeepPerTurn": 2
+    }
+  ],
+  "employees": [
+    {
+      "employeeId": "e1",
+      "name": "Pat",
+      "role": "engineer",
+      "state": "working",
+      "assignedBuildingId": "b1",
+      "skill": 50,
+      "energy": 85,
+      "happiness": 80,
+      "stress": 20,
+      "salary": 5
+    }
+  ],
+  "research": {
+    "unlockedTechIds": [],
+    "catalog": [
+      {
+        "techId": "chip1",
+        "name": "Logic gates",
+        "branch": "hardware",
+        "tier": 1,
+        "prerequisites": [],
+        "cost": 4,
+        "effects": ["unlock_factory"]
+      }
+    ]
+  }
+}
