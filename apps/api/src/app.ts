@@ -14,6 +14,9 @@ import { createMemorialRepository } from './modules/memorial/memorial.repository
 import { createMemorialRouter } from './modules/memorial/memorial.routes.js';
 import { createSaveRepository } from './modules/saves/saves.repository.js';
 import { createSavesRouter } from './modules/saves/saves.routes.js';
+import { createTechEmpireRepository } from './modules/tech-empire/tech-empire.repository.js';
+import { createTechEmpireRouter } from './modules/tech-empire/tech-empire.routes.js';
+import { TechEmpireService } from './modules/tech-empire/tech-empire.service.js';
 
 const allowedOrigins = env.ALLOWED_ORIGIN.split(',')
   .map((item) => item.trim())
@@ -26,6 +29,16 @@ const apiLimiter = rateLimit({
   legacyHeaders: false,
   handler: (_req, res) => {
     res.status(429).json(fail('RATE_LIMITED', 'Too many requests, please try again shortly'));
+  },
+});
+
+const roomsLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 300,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json(fail('RATE_LIMITED', 'Too many room requests, please try again shortly'));
   },
 });
 
@@ -69,12 +82,19 @@ export function createApp(existingPool?: Pool) {
         callback(new Error('CORS_NOT_ALLOWED'));
       },
       credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization'],
     }),
   );
   app.use(express.json({ limit: '256kb' }));
-  app.use('/api', apiLimiter);
+  app.use('/api/rooms', roomsLimiter);
+  app.use('/api', (req, res, next) => {
+    if (req.path.startsWith('/rooms')) {
+      next();
+      return;
+    }
+    apiLimiter(req, res, next);
+  });
 
   const pgPool =
     existingPool ??
@@ -88,10 +108,13 @@ export function createApp(existingPool?: Pool) {
   });
   const userRepository = createUserRepository(env.STORAGE_MODE, pgPool);
   const saveRepository = createSaveRepository(env.STORAGE_MODE, pgPool);
+  const techEmpireRepository = createTechEmpireRepository(env.STORAGE_MODE, pgPool);
+  const techEmpireService = new TechEmpireService(techEmpireRepository);
 
   app.use('/api/health', createHealthRouter(pgPool));
   app.use('/api/auth', authLimiter, createAuthRouter(userRepository));
   app.use('/api/saves', createSavesRouter(saveRepository));
+  app.use('/api/rooms', createTechEmpireRouter(techEmpireService));
   app.post('/api/memorials', memorialWriteLimiter);
   app.use('/api/memorials', createMemorialRouter(memorialRepository));
 

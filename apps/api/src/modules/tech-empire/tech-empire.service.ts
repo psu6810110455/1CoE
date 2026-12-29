@@ -1,0 +1,455 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { TechEmpireV1 } from '@1coe/shared';
+import { verifyAuthToken } from '../../common/middleware/auth.js';
+import {
+  addPlayerToRoom,
+  applyAction,
+  buildStateForPlayer,
+  createInitialRoomAggregate,
+  generateRoomCode,
+  resolveTurnTick,
+} from './tech-empire.engine.js';
+import { TechEmpireError } from './tech-empire.errors.js';
+import type { TechEmpireRepository } from './tech-empire.repository.js';
+import type { StoredActionRecord } from './tech-empire.types.js';
+
+const ROOM_SESSION_PREFIX = 'te1_';
+const ROOM_SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
+
+export function hashRoomSessionToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function createRoomSessionToken(): string {
+  return `${ROOM_SESSION_PREFIX}${randomBytes(32).toString('base64url')}`;
+}
+
+function canonicalStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalStringify(item)).join(',')}]`;
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalStringify(v)}`).join(',')}}`;
+}
+
+export function computeActionPayloadHash(action: TechEmpireV1.Action): string {
+  const canonical = canonicalStringify({
+    turnId: action.turnId,
+    type: action.type,
+    payload: action.payload,
+  });
+  return createHash('sha256').update(canonical).digest('hex');
+}
+
+function assertSchemaVersion(raw: unknown, actionId?: string): void {
+  if (
+    typeof raw === 'object' &&
+    raw !== null &&
+    'schemaVersion' in raw &&
+    (raw as { schemaVersion?: unknown }).schemaVersion !== 1
+  ) {
+    throw new TechEmpireError(
+      'VERSION_MISMATCH',
+      'Unsupported schemaVersion; expected 1',
+      actionId,
+    );
+  }
+}
+
+function extractBearerToken(authorizationHeader?: string): string | null {
+  if (!authorizationHeader) return null;
+  if (!authorizationHeader.startsWith('Bearer ')) {
+    throw new TechEmpireError('UNAUTHORIZED', 'Invalid Authorization header format');
+  }
+  const token = authorizationHeader.slice('Bearer '.length).trim();
+  if (!token) {
+    throw new TechEmpireError('UNAUTHORIZED', 'Empty bearer token');
+  }
+  return token;
+}
+
+export interface JoinRoomResult {
+  session: TechEmpireV1.Session;
+  eventsByPlayer: Map<string, TechEmpireV1.Event>;
+}
+
+export interface ExecuteActionResult {
+  ack: TechEmpireV1.Ack;
+  eventsByPlayer: Map<string, TechEmpireV1.Event>;
+}
+
+export interface TechEmpireServiceOptions {
+  now?: () => Date;
+}
+
+export class TechEmpireService {
+  private readonly now: () => Date;
+
+  constructor(
+    private readonly repo: TechEmpireRepository,
+    options?: TechEmpireServiceOptions,
+  ) {
+    this.now = options?.now ?? (() => new Date());
+  }
+
+  private resolveOptionalUserId(authorizationHeader?: string): string | null {
+    const bearer = extractBearerToken(authorizationHeader);
+    if (!bearer) return null;
+    if (bearer.startsWith(ROOM_SESSION_PREFIX)) {
+      throw new TechEmpireError(
+        'UNAUTHORIZED',
+        'Room session token cannot be used as account auth token',
+      );
+    }
+    const payload = verifyAuthToken(bearer);
+    if (!payload) {
+      throw new TechEmpireError('UNAUTHORIZED', 'Invalid or expired account auth token');
+    }
+    return payload.sub;
+  }
+
+  async verifyRoomSessionToken(
+    roomSessionToken: string,
+    expectedRoomId?: string,
+  ): Promise<{ roomId: string; playerId: string }> {
+    if (!roomSessionToken || !roomSessionToken.startsWith(ROOM_SESSION_PREFIX)) {
+      throw new TechEmpireError('UNAUTHORIZED', 'Invalid room session token');
+    }
+    const tokenHash = hashRoomSessionToken(roomSessionToken);
+    const session = await this.repo.findPlayerSessionByTokenHash(tokenHash);
+    if (!session) {
+      throw new TechEmpireError('UNAUTHORIZED', 'Unknown room session token');
+    }
+    if (Date.parse(session.sessionExpiresAt) <= this.now().getTime()) {
+      throw new TechEmpireError('UNAUTHORIZED', 'Room session token has expired');
+    }
+    if (expectedRoomId && session.roomId !== expectedRoomId) {
+      throw new TechEmpireError('UNAUTHORIZED', 'Room session token does not match room');
+    }
+    return { roomId: session.roomId, playerId: session.playerId };
+  }
+
+  private async generateUniqueRoomCode(): Promise<string> {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const code = generateRoomCode();
+      const existing = await this.repo.findRoomByCode(code);
+      if (!existing) return code;
+    }
+    throw new TechEmpireError('INVALID_ACTION', 'Unable to allocate unique room code');
+  }
+
+  async createRoom(
+    rawInput: unknown,
+    optionalAuthHeader?: string,
+    overrideSeed?: string,
+  ): Promise<TechEmpireV1.Session> {
+    assertSchemaVersion(rawInput);
+    const parsed = TechEmpireV1.CreateRoom.safeParse(rawInput);
+    if (!parsed.success) {
+      throw new TechEmpireError('INVALID_ACTION', 'Invalid CreateRoom payload');
+    }
+
+    const userId = this.resolveOptionalUserId(optionalAuthHeader);
+    const nowDate = this.now();
+    const nowIso = nowDate.toISOString();
+    const roomId = `r_${randomUUID().slice(0, 12)}`;
+    const roomCode = await this.generateUniqueRoomCode();
+    const hostPlayerId = `p_${randomUUID().slice(0, 12)}`;
+    const roomSessionToken = createRoomSessionToken();
+    const sessionTokenHash = hashRoomSessionToken(roomSessionToken);
+    const sessionExpiresAt = new Date(nowDate.getTime() + ROOM_SESSION_TTL_MS).toISOString();
+
+    const aggregate = createInitialRoomAggregate({
+      roomId,
+      roomCode,
+      hostPlayerId,
+      userId,
+      sessionTokenHash,
+      sessionExpiresAt,
+      input: parsed.data,
+      nowIso,
+      seed: overrideSeed,
+    });
+
+    const initialState = buildStateForPlayer(aggregate, hostPlayerId, nowIso);
+    await this.repo.createRoom(aggregate, initialState);
+
+    return TechEmpireV1.Session.parse({
+      roomSessionToken,
+      state: initialState,
+    });
+  }
+
+  async joinRoom(
+    rawRoomCode: string,
+    rawInput: unknown,
+    optionalAuthHeader?: string,
+  ): Promise<JoinRoomResult> {
+    const normalizedCode = rawRoomCode.trim().toUpperCase();
+    const parsedParams = TechEmpireV1.RoomParams.safeParse({ roomCode: normalizedCode });
+    if (!parsedParams.success) {
+      throw new TechEmpireError('ROOM_NOT_FOUND', 'Invalid room code format');
+    }
+
+    assertSchemaVersion(rawInput);
+    const parsed = TechEmpireV1.JoinRoom.safeParse(rawInput);
+    if (!parsed.success) {
+      throw new TechEmpireError('INVALID_ACTION', 'Invalid JoinRoom payload');
+    }
+
+    const userId = this.resolveOptionalUserId(optionalAuthHeader);
+    const roomLookup = await this.repo.findRoomByCode(parsedParams.data.roomCode);
+    if (!roomLookup) {
+      throw new TechEmpireError('ROOM_NOT_FOUND', 'Room not found');
+    }
+
+    const nowDate = this.now();
+    const nowIso = nowDate.toISOString();
+    const playerId = `p_${randomUUID().slice(0, 12)}`;
+    const roomSessionToken = createRoomSessionToken();
+    const sessionTokenHash = hashRoomSessionToken(roomSessionToken);
+    const sessionExpiresAt = new Date(nowDate.getTime() + ROOM_SESSION_TTL_MS).toISOString();
+
+    return this.repo.withRoomTransaction(roomLookup.room.roomId, async (tx) => {
+      addPlayerToRoom({
+        aggregate: tx.aggregate,
+        playerId,
+        userId,
+        sessionTokenHash,
+        sessionExpiresAt,
+        input: parsed.data,
+        nowIso,
+      });
+
+      const snapshotsByPlayerId = new Map<string, TechEmpireV1.State>();
+      const eventsByPlayer = new Map<string, TechEmpireV1.Event>();
+
+      for (const member of tx.aggregate.players) {
+        member.lastSequence += 1;
+        const memberState = buildStateForPlayer(tx.aggregate, member.playerId, nowIso);
+        snapshotsByPlayerId.set(member.playerId, memberState);
+
+        if (memberState.room.status === 'waiting') {
+          const eventId = `evt_${tx.aggregate.nextEventSeq}`;
+          tx.aggregate.nextEventSeq += 1;
+          const event = TechEmpireV1.Event.parse({
+            schemaVersion: 1,
+            eventId,
+            roomId: tx.aggregate.room.roomId,
+            turnId: 'lobby',
+            sequence: member.lastSequence,
+            timestamp: nowIso,
+            type: 'LOBBY_UPDATED',
+            payload: memberState,
+          });
+          eventsByPlayer.set(member.playerId, event);
+        }
+      }
+
+      await tx.save({
+        aggregate: tx.aggregate,
+        snapshotsByPlayerId,
+      });
+
+      const joinedState = snapshotsByPlayerId.get(playerId)!;
+      return {
+        session: TechEmpireV1.Session.parse({
+          roomSessionToken,
+          state: joinedState,
+        }),
+        eventsByPlayer,
+      };
+    });
+  }
+
+  async getRoomState(roomId: string, authorizationHeader?: string): Promise<TechEmpireV1.State> {
+    const token = extractBearerToken(authorizationHeader);
+    if (!token) {
+      throw new TechEmpireError('UNAUTHORIZED', 'Missing roomSessionToken');
+    }
+    return this.getRoomStateByToken(roomId, token);
+  }
+
+  async getRoomStateByToken(roomId: string, roomSessionToken: string): Promise<TechEmpireV1.State> {
+    const { playerId } = await this.verifyRoomSessionToken(roomSessionToken, roomId);
+    const aggregate = await this.repo.findRoomById(roomId);
+    if (!aggregate) {
+      throw new TechEmpireError('ROOM_NOT_FOUND', 'Room not found');
+    }
+    return buildStateForPlayer(aggregate, playerId, this.now().toISOString());
+  }
+
+  async resumeRoom(roomSessionToken: string, rawResume: unknown): Promise<TechEmpireV1.State> {
+    assertSchemaVersion(rawResume);
+    const parsed = TechEmpireV1.Resume.safeParse(rawResume);
+    if (!parsed.success) {
+      throw new TechEmpireError('INVALID_ACTION', 'Invalid resume request');
+    }
+    return this.getRoomStateByToken(parsed.data.roomId, roomSessionToken);
+  }
+
+  async executeAction(roomSessionToken: string, rawAction: unknown): Promise<ExecuteActionResult> {
+    const rawActionId =
+      typeof rawAction === 'object' &&
+      rawAction !== null &&
+      'actionId' in rawAction &&
+      typeof (rawAction as { actionId?: unknown }).actionId === 'string'
+        ? (rawAction as { actionId: string }).actionId
+        : undefined;
+    const validUuidActionId =
+      rawActionId &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawActionId)
+        ? rawActionId
+        : undefined;
+
+    try {
+      assertSchemaVersion(rawAction, validUuidActionId);
+      const parsed = TechEmpireV1.Action.safeParse(rawAction);
+      if (!parsed.success) {
+        throw new TechEmpireError('INVALID_ACTION', 'Invalid action payload', validUuidActionId);
+      }
+      const action = parsed.data;
+      const { roomId, playerId } = await this.verifyRoomSessionToken(
+        roomSessionToken,
+        action.roomId,
+      );
+      const payloadHash = computeActionPayloadHash(action);
+      const nowIso = this.now().toISOString();
+
+      return await this.repo.withRoomTransaction(roomId, async (tx) => {
+        const existingAction = await tx.findAction(playerId, action.actionId);
+        if (existingAction) {
+          if (existingAction.payloadHash === payloadHash) {
+            return {
+              ack: TechEmpireV1.Ack.parse({
+                success: true,
+                actionId: action.actionId,
+                sequence: existingAction.resultSequence,
+              }),
+              eventsByPlayer: new Map<string, TechEmpireV1.Event>(),
+            };
+          }
+          throw new TechEmpireError(
+            'DUPLICATE_ACTION',
+            'Action ID was already used with a different payload',
+            action.actionId,
+          );
+        }
+
+        const effect = applyAction(tx.aggregate, playerId, action, nowIso);
+        const snapshotsByPlayerId = new Map<string, TechEmpireV1.State>();
+        const eventsByPlayer = new Map<string, TechEmpireV1.Event>();
+
+        for (const recipientId of effect.recipientPlayerIds) {
+          const recipient = tx.aggregate.players.find((p) => p.playerId === recipientId);
+          if (!recipient) continue;
+          recipient.lastSequence += 1;
+          const state = buildStateForPlayer(tx.aggregate, recipientId, nowIso);
+          snapshotsByPlayerId.set(recipientId, state);
+
+          const eventId = `evt_${tx.aggregate.nextEventSeq}`;
+          tx.aggregate.nextEventSeq += 1;
+          const eventTurnId =
+            effect.eventType === 'LOBBY_UPDATED' ? 'lobby' : tx.aggregate.currentTurnId;
+
+          const event = TechEmpireV1.Event.parse({
+            schemaVersion: 1,
+            eventId,
+            roomId: tx.aggregate.room.roomId,
+            turnId: eventTurnId,
+            sequence: recipient.lastSequence,
+            timestamp: nowIso,
+            type: effect.eventType,
+            payload: state,
+          });
+          eventsByPlayer.set(recipientId, event);
+        }
+
+        const actor = tx.aggregate.players.find((p) => p.playerId === playerId)!;
+        const actionRecord: StoredActionRecord = {
+          id: randomUUID(),
+          roomId,
+          playerId,
+          actionId: action.actionId,
+          turnId: action.turnId,
+          actionType: action.type,
+          payloadHash,
+          payloadJson: action.payload as Record<string, unknown>,
+          resultSequence: actor.lastSequence,
+          createdAt: nowIso,
+        };
+
+        await tx.save({
+          aggregate: tx.aggregate,
+          snapshotsByPlayerId,
+          actionRecord,
+          trades: effect.trades,
+        });
+
+        return {
+          ack: TechEmpireV1.Ack.parse({
+            success: true,
+            actionId: action.actionId,
+            sequence: actor.lastSequence,
+          }),
+          eventsByPlayer,
+        };
+      });
+    } catch (err) {
+      if (err instanceof TechEmpireError) {
+        return {
+          ack: TechEmpireV1.Ack.parse({
+            success: false,
+            error: err.toFailure(),
+          }),
+          eventsByPlayer: new Map<string, TechEmpireV1.Event>(),
+        };
+      }
+      throw err;
+    }
+  }
+
+  async forceResolveTurn(roomId: string): Promise<Map<string, TechEmpireV1.Event>> {
+    const nowIso = this.now().toISOString();
+    return this.repo.withRoomTransaction(roomId, async (tx) => {
+      resolveTurnTick(tx.aggregate, nowIso);
+
+      const snapshotsByPlayerId = new Map<string, TechEmpireV1.State>();
+      const eventsByPlayer = new Map<string, TechEmpireV1.Event>();
+      const eventType: TechEmpireV1.Event['type'] =
+        tx.aggregate.room.status === 'finished' ? 'MATCH_FINISHED' : 'STATE_UPDATED';
+
+      for (const member of tx.aggregate.players) {
+        member.lastSequence += 1;
+        const state = buildStateForPlayer(tx.aggregate, member.playerId, nowIso);
+        snapshotsByPlayerId.set(member.playerId, state);
+
+        const eventId = `evt_${tx.aggregate.nextEventSeq}`;
+        tx.aggregate.nextEventSeq += 1;
+        const event = TechEmpireV1.Event.parse({
+          schemaVersion: 1,
+          eventId,
+          roomId: tx.aggregate.room.roomId,
+          turnId: tx.aggregate.currentTurnId,
+          sequence: member.lastSequence,
+          timestamp: nowIso,
+          type: eventType,
+          payload: state,
+        });
+        eventsByPlayer.set(member.playerId, event);
+      }
+
+      await tx.save({
+        aggregate: tx.aggregate,
+        snapshotsByPlayerId,
+      });
+
+      return eventsByPlayer;
+    });
+  }
+}
