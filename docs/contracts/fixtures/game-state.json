@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "lastSequence": 3,
+  "room": {
+    "roomId": "r1",
+    "roomCode": "COE123",
+    "mode": "classroom",
+    "status": "playing",
+    "hostPlayerId": "p1",
+    "maxPlayers": 40,
+    "turnDurationSec": 25,
+    "maxTurns": 12,
+    "createdAt": "2026-12-29T10:00:00Z"
+  },
+  "players": [
+    {
+      "displayName": "May",
+      "companyName": "May Tech",
+      "playerId": "p1",
+      "isHost": true,
+      "isReady": true,
+      "connectionStatus": "online",
+      "specialization": "hardware"
+    },
+    {
+      "displayName": "Kai",
+      "companyName": "Kai Tech",
+      "playerId": "p2",
+      "isHost": false,
+      "isReady": true,
+      "connectionStatus": "online",
+      "specialization": "cloud"
+    }
+  ],
+  "self": {
+    "playerId": "p1"
+  },
+  "turn": {
+    "turnId": "t1",
+    "turnNumber": 1,
+    "maxTurns": 12,
+    "phase": "planning",
+    "endsAt": "2026-12-29T10:01:25Z",
+    "serverTime": "2026-12-29T10:01:00Z",
+    "actionPointsRemaining": 3,
+    "actionPointsMax": 3
+  },
+  "city": {
+    "company": {
+      "companyId": "c1",
+      "name": "May Tech",
+      "ownerPlayerId": "p1",
+      "stage": "startup",
+      "resources": {
+        "money": 1000,
+        "rawMaterials": 10,
+        "energyCapacity": 10,
+        "energyUsed": 1,
+        "workforceTotal": 1,
+        "workforceIdle": 0,
+        "researchPoints": 5,
+        "components": 0,
+        "data": 0,
+        "computeCapacity": 2,
+        "computeUsed": 0,
+        "influence": 0
+      },
+      "netIncomeLastTurn": 0
+    },
+    "map": {
+      "width": 3,
+      "height": 2,
+      "tiles": [
+        {
+          "x": 0,
+          "y": 0,
+          "terrain": "land"
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "terrain": "land"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "terrain": "land"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "terrain": "road"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "terrain": "land"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "terrain": "land"
+        }
+      ]
+    },
+    "buildings": [
+      {
+        "buildingId": "b1",
+        "type": "office",
+        "x": 0,
+        "y": 0,
+        "footprint": {
+          "w": 1,
+          "h": 1
+        },
+        "level": 1,
+        "status": "active",
+        "assignedWorkers": 1,
+        "maxWorkers": 3,
+        "outputPerTurn": {
+          "money": 10
+        },
+        "upkeepPerTurn": 2
+      }
+    ],
+    "employees": [
+      {
+        "employeeId": "e1",
+        "name": "Pat",
+        "role": "engineer",
+        "state": "working",
+        "assignedBuildingId": "b1",
+        "skill": 50,
+        "energy": 85,
+        "happiness": 80,
+        "stress": 20,
+        "salary": 5
+      }
+    ],
+    "research": {
+      "unlockedTechIds": [],
+      "catalog": [
+        {
+          "techId": "chip1",
+          "name": "Logic gates",
+          "branch": "hardware",
+          "tier": 1,
+          "prerequisites": [],
+          "cost": 4,
+          "effects": ["unlock_factory"]
+        }
+      ]
+    }
+  },
+  "market": {
+    "prices": [
+      {
+        "resource": "rawMaterials",
+        "price": 3,
+        "delta": -1
+      }
+    ],
+    "openOrders": [],
+    "npcQuotes": [
+      {
+        "quoteId": "q1",
+        "resource": "rawMaterials",
+        "quantity": 10,
+        "side": "sell",
+        "unitPrice": 3
+      }
+    ]
+  },
+  "activeEvents": [],
+  "leaderboard": [
+    {
+      "rank": 1,
+      "displayName": "May",
+      "companyName": "May Tech",
+      "playerId": "p1",
+      "totalScore": 0,
+      "breakdown": {
+        "technology": 0,
+        "economy": 0,
+        "industry": 0,
+        "innovation": 0,
+        "resilience": 0
+      },
+      "valuation": 1000,
+      "cash": 1000,
+      "techCount": 0,
+      "rankDelta": 0
+    },
+    {
+      "rank": 2,
+      "displayName": "Kai",
+      "companyName": "Kai Tech",
+      "playerId": "p2",
+      "totalScore": 0,
+      "breakdown": {
+        "technology": 0,
+        "economy": 0,
+        "industry": 0,
+        "innovation": 0,
+        "resilience": 0
+      },
+      "valuation": 1000,
+      "cash": 1000,
+      "techCount": 0,
+      "rankDelta": 0
+    }
+  ],
+  "awards": [],
+  "history": []
+}

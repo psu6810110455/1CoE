@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "actionId": "aad0b320-db30-4c70-ab49-2c5510a10001",
+  "roomId": "r1",
+  "turnId": "t1",
+  "type": "BUILD",
+  "payload": {
+    "buildingType": "mine",
+    "x": 1,
+    "y": 0
+  }
+}
