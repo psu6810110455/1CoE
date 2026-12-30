@@ -52,7 +52,6 @@ def check_asset(
             f"{path.name}: found {len(invalid_colors)} out-of-palette colors (sample: {next(iter(invalid_colors))})"
         )
 
-    # Per-frame checks
     frame_imgs = [img.crop((i * frame_w, 0, (i + 1) * frame_w, frame_h)) for i in range(frames)]
     if frames > 1:
         unique_bytes = {f.tobytes() for f in frame_imgs}
@@ -62,7 +61,6 @@ def check_asset(
             )
 
     if is_building:
-        # Check 2px top/left/right margin per frame
         for idx, fimg in enumerate(frame_imgs):
             fpx = fimg.load()
             margin_failed = False
@@ -77,7 +75,6 @@ def check_asset(
                 if margin_failed:
                     break
 
-        # Base foundation stability check across all frames (row y=54 must remain identical)
         if frames > 1:
             base_rows = [
                 tuple(fimg.load()[x, 54] for x in range(frame_w))
@@ -100,59 +97,32 @@ def run_qa(assets_root: Path) -> bool:
     checked = 0
     animated_count = 0
 
-    for rel, meta in manifest["buildings"].items():
-        all_errors.extend(
-            check_asset(
-                assets_root / rel,
-                frames=meta["frames"],
-                frame_w=meta["frameWidth"],
-                frame_h=meta["frameHeight"],
-                is_building=True,
-            )
-        )
-        checked += 1
-        if meta["frames"] > 1:
-            animated_count += 1
+    section_rules = [
+        ("buildings", True, False),
+        ("amenities", True, False),
+        ("terrain", False, True),
+        ("npcs", False, False),
+        ("disasters", False, False),
+        ("vehicles", False, False),
+        ("props", False, False),
+        ("emotes", False, False),
+    ]
 
-    for rel, meta in manifest["terrain"].items():
-        all_errors.extend(
-            check_asset(
-                assets_root / rel,
-                frames=meta["frames"],
-                frame_w=meta["frameWidth"],
-                frame_h=meta["frameHeight"],
-                require_opaque=True,
+    for section, is_building, require_opaque in section_rules:
+        for rel, meta in manifest.get(section, {}).items():
+            all_errors.extend(
+                check_asset(
+                    assets_root / rel,
+                    frames=meta["frames"],
+                    frame_w=meta["frameWidth"],
+                    frame_h=meta["frameHeight"],
+                    is_building=is_building,
+                    require_opaque=require_opaque,
+                )
             )
-        )
-        checked += 1
-        if meta["frames"] > 1:
-            animated_count += 1
-
-    for rel, meta in manifest["npcs"].items():
-        all_errors.extend(
-            check_asset(
-                assets_root / rel,
-                frames=meta["frames"],
-                frame_w=meta["frameWidth"],
-                frame_h=meta["frameHeight"],
-            )
-        )
-        checked += 1
-        if meta["frames"] > 1:
-            animated_count += 1
-
-    for rel, meta in manifest["disasters"].items():
-        all_errors.extend(
-            check_asset(
-                assets_root / rel,
-                frames=meta["frames"],
-                frame_w=meta["frameWidth"],
-                frame_h=meta["frameHeight"],
-            )
-        )
-        checked += 1
-        if meta["frames"] > 1:
-            animated_count += 1
+            checked += 1
+            if meta["frames"] > 1:
+                animated_count += 1
 
     if all_errors:
         print(f"[QA FAIL] {len(all_errors)} issues across {checked} assets:")
@@ -161,7 +131,7 @@ def run_qa(assets_root: Path) -> bool:
         return False
 
     print(
-        f"[QA PASS] All {checked} assets ({animated_count} animated 4-frame strips) passed "
+        f"[QA PASS] All {checked} assets ({animated_count} animated sprite strips) passed "
         "dimensions, binary-alpha, 32-color palette, margin, unique-frame, and base-stability checks."
     )
     return True

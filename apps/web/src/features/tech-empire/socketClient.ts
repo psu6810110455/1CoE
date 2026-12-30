@@ -15,6 +15,7 @@ export interface SocketHandlers {
   onState: (state: TechEmpireV1.State) => void;
   onError: (failure: TechEmpireV1.Failure) => void;
   onReconnectNeeded: () => void;
+  onInitialConnect?: () => void;
 }
 
 const FAILURE_MESSAGES: Record<TechEmpireV1.Failure['code'], string> = {
@@ -82,6 +83,8 @@ export function connectRoomSocket(
     handlers.onStatusChange('connected');
     if (hasConnectedOnce) {
       handlers.onReconnectNeeded();
+    } else {
+      handlers.onInitialConnect?.();
     }
     hasConnectedOnce = true;
   });
@@ -92,9 +95,13 @@ export function connectRoomSocket(
 
   socket.on('connect_error', (err) => {
     handlers.onStatusChange('reconnecting');
+    const msg = err.message || '';
+    const isAuthErr = /unauth|token|session|forbidden|401|403/i.test(msg);
     handlers.onError({
-      code: 'UNAUTHORIZED',
-      message: err.message || 'ไม่สามารถเชื่อมต่อ Socket.IO ได้',
+      code: isAuthErr ? 'UNAUTHORIZED' : 'INVALID_ACTION',
+      message: isAuthErr
+        ? msg || 'เซสชันห้องไม่ถูกต้องหรือหมดอายุ'
+        : `การเชื่อมต่อขัดข้องชั่วคราว กำลังพยายามต่อใหม่ (${msg || 'network error'})`,
     });
   });
 

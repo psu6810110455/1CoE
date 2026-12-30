@@ -4,9 +4,30 @@ const BASE_PATH = '/assets/tech-empire';
 
 export interface SpriteDescriptor {
   src: string;
-  frames: 1 | 4;
+  frames: 1 | 2 | 4;
   durationMs: number;
+  frameWidth?: number;
+  frameHeight?: number;
 }
+
+export type AmenityType = 'cafe' | 'restaurant' | 'tech_mart' | 'lounge_park';
+
+export type VehicleType = 'tech_car' | 'campus_shuttle' | 'scooter';
+
+export type VehicleDirection = 'up' | 'down' | 'left' | 'right';
+
+export type PropType =
+  | 'streetlight_day'
+  | 'streetlight_night'
+  | 'tree_campus_0'
+  | 'tree_campus_1'
+  | 'bench'
+  | 'vending_machine'
+  | 'bus_stop'
+  | 'coastal_boat'
+  | 'cloud_shadow';
+
+export type EmoteType = 'coffee' | 'food' | 'code' | 'home' | 'sleep' | 'happy';
 
 export type NpcSpriteRole =
   | 'software_engineer'
@@ -120,4 +141,57 @@ export function getDisasterSpriteUrl(
   type: TechEmpireV1.Snapshot['activeEvents'][number]['type'],
 ): string {
   return `${BASE_PATH}/disasters/${type}.png`;
+}
+
+const AMENITY_DURATION_MS: Record<AmenityType, number> = {
+  cafe: 1300,
+  restaurant: 1300,
+  tech_mart: 1100,
+  lounge_park: 1000,
+};
+
+export function getAmenitySprite(type: AmenityType): SpriteDescriptor {
+  return {
+    src: `${BASE_PATH}/amenities/${type}.png`,
+    frames: 4,
+    durationMs: AMENITY_DURATION_MS[type],
+    frameWidth: 64,
+    frameHeight: 64,
+  };
+}
+
+export function getVehicleSprite(
+  type: VehicleType,
+  direction: VehicleDirection,
+): SpriteDescriptor {
+  return {
+    src: `${BASE_PATH}/vehicles/${type}_${direction}.png`,
+    frames: 2,
+    durationMs: 320,
+    frameWidth: 32,
+    frameHeight: 32,
+  };
+}
+
+const PROP_SPECS: Record<PropType, Omit<SpriteDescriptor, 'src'>> = {
+  streetlight_day: { frames: 1, durationMs: 0, frameWidth: 32, frameHeight: 64 },
+  streetlight_night: { frames: 1, durationMs: 0, frameWidth: 32, frameHeight: 64 },
+  tree_campus_0: { frames: 1, durationMs: 0, frameWidth: 32, frameHeight: 48 },
+  tree_campus_1: { frames: 1, durationMs: 0, frameWidth: 32, frameHeight: 48 },
+  bench: { frames: 1, durationMs: 0, frameWidth: 32, frameHeight: 32 },
+  vending_machine: { frames: 1, durationMs: 0, frameWidth: 32, frameHeight: 32 },
+  bus_stop: { frames: 1, durationMs: 0, frameWidth: 64, frameHeight: 48 },
+  coastal_boat: { frames: 2, durationMs: 1200, frameWidth: 64, frameHeight: 32 },
+  cloud_shadow: { frames: 1, durationMs: 0, frameWidth: 128, frameHeight: 64 },
+};
+
+export function getPropSprite(type: PropType): SpriteDescriptor {
+  return {
+    src: `${BASE_PATH}/props/${type}.png`,
+    ...PROP_SPECS[type],
+  };
+}
+
+export function getEmoteSpriteUrl(type: EmoteType): string {
+  return `${BASE_PATH}/emotes/emote_${type}.png`;
 }

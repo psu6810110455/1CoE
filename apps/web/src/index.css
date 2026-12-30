@@ -91,9 +91,69 @@
   animation-iteration-count: infinite;
 }
 
+.animate-strip-2 {
+  animation-name: stripSlide4;
+  animation-timing-function: steps(2, end);
+  animation-iteration-count: infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-strip-4,
+  .animate-strip-2,
   .animate-sprite-4 {
     animation: none !important;
   }
+}
+
+.game-bg-campus {
+  background-color: #eff6ff;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.16), transparent 36%),
+    radial-gradient(circle at 88% 12%, rgba(99, 102, 241, 0.14), transparent 38%),
+    radial-gradient(#cbd5e1 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    22px 22px;
+}
+
+.game-panel {
+  border-width: 2px;
+  border-color: #bfdbfe;
+  box-shadow: 0 4px 0 rgba(15, 41, 66, 0.08);
+}
+
+.game-btn-primary {
+  box-shadow: 0 3px 0 #1e3a8a;
+  transition:
+    transform 100ms ease,
+    box-shadow 100ms ease,
+    background-color 150ms ease;
+}
+
+.game-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 #1e3a8a;
+}
+
+.game-btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #1e3a8a;
+}
+
+.game-btn-gold {
+  box-shadow: 0 3px 0 #b45309;
+  transition:
+    transform 100ms ease,
+    box-shadow 100ms ease;
+}
+
+.game-btn-gold:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 #b45309;
+}
+
+.game-btn-gold:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #b45309;
 }

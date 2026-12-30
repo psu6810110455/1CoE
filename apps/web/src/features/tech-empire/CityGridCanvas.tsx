@@ -3,25 +3,57 @@ import {
   AlertTriangle,
   ArrowDownToLine,
   ArrowRightToLine,
+  Car,
   CheckCircle2,
+  FastForward,
+  Gauge,
   Grid3X3,
   Hammer,
+  HelpCircle,
+  Maximize2,
+  MessageSquare,
+  Moon,
   PauseCircle,
+  SkipForward,
+  SlidersHorizontal,
+  Sun,
+  Sunset,
+  Volume2,
+  VolumeX,
   Wrench,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { type MouseEvent as ReactMouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AMENITY_META,
+  checkAmenityPlacement,
+  computeDeterministicProps,
+  useCampusLivingStore,
+} from './campusLivingStore';
+import { playPixelSfx } from './pixelAudio';
+import {
+  AmenityPixelSprite,
   BuildingPixelSprite,
   DisasterOverlaySprite,
+  EmotePixelSprite,
   NpcPixelSprite,
+  PropPixelSprite,
   TerrainPixelSprite,
+  VehiclePixelSprite,
 } from './PixelSprites';
-import { getBuildingSprite, getTerrainSprite, getTileAnimDelayMs } from './spriteManifest';
+import {
+  type EmoteType,
+  getBuildingSprite,
+  getPropSprite,
+  getTerrainSprite,
+  getTileAnimDelayMs,
+} from './spriteManifest';
 import {
   BUILDING_META,
   checkBuildingPlacement,
+  type FloatingFeedback,
   getMapExpansionCost,
   MAP_MAX_HEIGHT,
   MAP_MAX_WIDTH,
@@ -37,40 +69,53 @@ const STATUS_BADGE: Record<
   { label: string; icon: typeof CheckCircle2; cls: string }
 > = {
   active: {
-    label: 'Active',
+    label: 'ACTIVE',
     icon: CheckCircle2,
-    cls: 'bg-[#DCFCE7]/95 text-[#166534] border-[#86EFAC]',
+    cls: 'bg-[#ECFDF5] text-[#047857] border-[#10B981]',
   },
   construction: {
-    label: 'Build',
+    label: 'BUILD',
     icon: Hammer,
-    cls: 'bg-[#FEF3C7]/95 text-[#92400E] border-[#FCD34D]',
+    cls: 'bg-[#FFFBEB] text-[#B45309] border-[#F59E0B]',
   },
   paused: {
-    label: 'Paused',
+    label: 'PAUSED',
     icon: PauseCircle,
-    cls: 'bg-[#F1F5F9]/95 text-[#475569] border-[#CBD5E1]',
+    cls: 'bg-[#F1F5F9] text-[#475569] border-[#94A3B8]',
   },
   damaged: {
-    label: 'Damaged',
+    label: 'DAMAGED',
     icon: AlertTriangle,
-    cls: 'bg-[#FEE2E2]/95 text-[#B91C1C] border-[#FCA5A5]',
+    cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#EF4444]',
   },
   repair: {
-    label: 'Repair',
+    label: 'REPAIR',
     icon: Wrench,
-    cls: 'bg-[#E0F2FE]/95 text-[#0369A1] border-[#7DD3FC]',
+    cls: 'bg-[#ECFEFF] text-[#0E7490] border-[#06B6D4]',
   },
 };
 
-const EMPLOYEE_STATE_LABEL: Record<TechEmpireV1.Employee['state'], string> = {
-  working: 'กำลังทำงาน',
-  commuting: 'กำลังเดินทาง',
-  resting: 'กำลังพักผ่อน',
-  evacuating: 'กำลังอพยพ',
+const FLOAT_TONE_CLS: Record<FloatingFeedback['tone'], string> = {
+  amber: 'bg-[#F59E0B] text-[#0F2942] border-[#0F2942]',
+  cyan: 'bg-[#06B6D4] text-white border-[#0F2942]',
+  emerald: 'bg-[#10B981] text-white border-[#0F2942]',
+  indigo: 'bg-[#1D4ED8] text-white border-[#0F2942]',
+  rose: 'bg-[#EF4444] text-white border-[#0F2942]',
 };
 
 const BASE_TILE_PX = 96;
+
+function formatShortPlacementError(reason?: string): string {
+  if (!reason) return 'วางไม่ได้';
+  if (reason.includes('AP')) return 'AP ไม่พอ';
+  if (reason.includes('เงินทุน') || reason.includes('INSUFFICIENT_RESOURCES')) return 'เงินไม่พอ';
+  if (reason.includes('TILE_OCCUPIED') || reason.includes('อาคารตั้งอยู่') || reason.includes('ร้านค้า')) {
+    return 'ทับอาคารอื่น';
+  }
+  if (reason.includes('พื้นที่') || reason.includes('land')) return 'ต้องวางบนพื้นดิน';
+  if (reason.includes('ขอบเขต')) return 'เกินขอบแผนที่';
+  return reason;
+}
 
 export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
   const sessionMode = useTechEmpireStore((s) => s.sessionMode);
@@ -80,24 +125,179 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
   const buildTool = useTechEmpireStore((s) => s.buildTool);
   const zoom = useTechEmpireStore((s) => s.zoom);
   const showCoords = useTechEmpireStore((s) => s.showCoords);
+  const showEmotes = useTechEmpireStore((s) => s.showEmotes);
+  const timeOfDay = useTechEmpireStore((s) => s.timeOfDay);
+  const sfxEnabled = useTechEmpireStore((s) => s.sfxEnabled);
+  const focusedTarget = useTechEmpireStore((s) => s.focusedTarget);
+  const floatingTexts = useTechEmpireStore((s) => s.floatingTexts);
+
   const selectTile = useTechEmpireStore((s) => s.selectTile);
   const selectBuilding = useTechEmpireStore((s) => s.selectBuilding);
   const selectEmployee = useTechEmpireStore((s) => s.selectEmployee);
+  const setBuildTool = useTechEmpireStore((s) => s.setBuildTool);
   const placeBuilding = useTechEmpireStore((s) => s.placeBuilding);
   const expandMapLocal = useTechEmpireStore((s) => s.expandMapLocal);
   const setZoom = useTechEmpireStore((s) => s.setZoom);
   const toggleCoords = useTechEmpireStore((s) => s.toggleCoords);
+  const toggleEmotes = useTechEmpireStore((s) => s.toggleEmotes);
+  const cycleTimeOfDay = useTechEmpireStore((s) => s.cycleTimeOfDay);
+  const toggleSfx = useTechEmpireStore((s) => s.toggleSfx);
+
+  // Living Campus simulation state
+  const amenities = useCampusLivingStore((s) => s.amenities);
+  const amenityBuildTool = useCampusLivingStore((s) => s.amenityBuildTool);
+  const selectedAmenityId = useCampusLivingStore((s) => s.selectedAmenityId);
+  const selectedVehicleId = useCampusLivingStore((s) => s.selectedVehicleId);
+  const dayPhase = useCampusLivingStore((s) => s.dayPhase);
+  const transitionTurnNumber = useCampusLivingStore((s) => s.transitionTurnNumber);
+  const transitionSpeed = useCampusLivingStore((s) => s.transitionSpeed);
+  const vehicles = useCampusLivingStore((s) => s.vehicles);
+  const npcRoutines = useCampusLivingStore((s) => s.npcRoutines);
+  const moraleBoostUntil = useCampusLivingStore((s) => s.moraleBoostUntil);
+
+  const syncSnapshot = useCampusLivingStore((s) => s.syncSnapshot);
+  const setAmenityBuildTool = useCampusLivingStore((s) => s.setAmenityBuildTool);
+  const selectAmenity = useCampusLivingStore((s) => s.selectAmenity);
+  const selectVehicle = useCampusLivingStore((s) => s.selectVehicle);
+  const placeAmenity = useCampusLivingStore((s) => s.placeAmenity);
+  const triggerDayNightTransition = useCampusLivingStore((s) => s.triggerDayNightTransition);
+  const skipNightTransition = useCampusLivingStore((s) => s.skipNightTransition);
+  const toggleTransitionSpeed = useCampusLivingStore((s) => s.toggleTransitionSpeed);
+  const stepSimulation = useCampusLivingStore((s) => s.stepSimulation);
 
   const [hoveredTile, setHoveredTile] = useState<{ x: number; y: number } | null>(null);
-  const [animTick, setAnimTick] = useState(0);
+  const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [spacePressed, setSpacePressed] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
-  // Client-side visual movement clock for NPCs (no server tilePos needed in M2)
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    startX: number;
+    startY: number;
+    scrollLeft: number;
+    scrollTop: number;
+  }>({ active: false, moved: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 });
+  const suppressNextClickRef = useRef(false);
+
+  const prevTurnRef = useRef<number>(snapshot.turn.turnNumber);
+  const prevRoomRef = useRef<string>(snapshot.room.roomCode);
+
+  useEffect(() => {
+    syncSnapshot(snapshot);
+  }, [snapshot, syncSnapshot]);
+
+  useEffect(() => {
+    if (prevRoomRef.current !== snapshot.room.roomCode) {
+      prevRoomRef.current = snapshot.room.roomCode;
+      prevTurnRef.current = snapshot.turn.turnNumber;
+      return;
+    }
+    if (snapshot.turn.turnNumber > prevTurnRef.current) {
+      const completedTurn = prevTurnRef.current;
+      prevTurnRef.current = snapshot.turn.turnNumber;
+      triggerDayNightTransition(completedTurn, snapshot);
+    } else if (snapshot.turn.turnNumber < prevTurnRef.current) {
+      prevTurnRef.current = snapshot.turn.turnNumber;
+    }
+  }, [snapshot, triggerDayNightTransition]);
+
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setAnimTick((prev) => (prev + 1) % 120);
-    }, 850);
+      stepSimulation(snapshot);
+    }, 1100);
     return () => window.clearInterval(timer);
+  }, [snapshot, stepSimulation]);
+
+  // Track Spacebar for Space+Drag map panning (ignore when typing in inputs)
+  useEffect(() => {
+    const isTyping = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      return Boolean(
+        el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable),
+      );
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !isTyping(e.target)) {
+        setSpacePressed(true);
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        setSpacePressed(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
   }, []);
+
+  const handleFitCenter = useCallback(() => {
+    playPixelSfx('click', sfxEnabled);
+    setZoom(1);
+    window.requestAnimationFrame(() => {
+      const el = viewportRef.current;
+      if (!el) return;
+      el.scrollTo({
+        left: Math.max(0, (el.scrollWidth - el.clientWidth) / 2),
+        top: Math.max(0, (el.scrollHeight - el.clientHeight) / 2),
+        behavior: 'smooth',
+      });
+    });
+  }, [setZoom, sfxEnabled]);
+
+  const handleViewportMouseDown = (e: ReactMouseEvent<HTMLDivElement>) => {
+    const isMiddleClick = e.button === 1;
+    const isLeftPan = e.button === 0 && (spacePressed || (!buildTool && !amenityBuildTool));
+    if (!isMiddleClick && !isLeftPan) return;
+
+    const el = viewportRef.current;
+    if (!el) return;
+    if (isMiddleClick || spacePressed) {
+      e.preventDefault();
+    }
+    dragStateRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      scrollLeft: el.scrollLeft,
+      scrollTop: el.scrollTop,
+    };
+  };
+
+  const handleViewportMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
+    const st = dragStateRef.current;
+    if (!st.active) return;
+    const dx = e.clientX - st.startX;
+    const dy = e.clientY - st.startY;
+    if (!st.moved && Math.hypot(dx, dy) > 5) {
+      st.moved = true;
+      setIsDragging(true);
+    }
+    if (st.moved && viewportRef.current) {
+      viewportRef.current.scrollLeft = st.scrollLeft - dx;
+      viewportRef.current.scrollTop = st.scrollTop - dy;
+    }
+  };
+
+  const handleViewportMouseUp = () => {
+    const st = dragStateRef.current;
+    if (st.active && st.moved) {
+      suppressNextClickRef.current = true;
+      window.setTimeout(() => {
+        suppressNextClickRef.current = false;
+      }, 60);
+    }
+    st.active = false;
+    st.moved = false;
+    setIsDragging(false);
+  };
 
   const { map, buildings, employees } = snapshot.city;
   const tileSize = Math.round(BASE_TILE_PX * zoom);
@@ -110,16 +310,6 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
     return lookup;
   }, [map.tiles]);
 
-  const roadTiles = useMemo(
-    () => map.tiles.filter((t) => t.terrain === 'road'),
-    [map.tiles],
-  );
-
-  const buildingMap = useMemo(
-    () => new Map(buildings.map((b) => [b.buildingId, b])),
-    [buildings],
-  );
-
   const disasterByTile = useMemo(() => {
     const lookup = new Map<string, TechEmpireV1.Snapshot['activeEvents'][number]['type']>();
     for (const ev of snapshot.activeEvents) {
@@ -130,167 +320,440 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
     return lookup;
   }, [snapshot.activeEvents]);
 
+  const effectiveIsNight = dayPhase === 'night' || (dayPhase === 'day' && timeOfDay === 'night');
+  const effectiveIsDay = dayPhase === 'day' && timeOfDay === 'day';
+
+  const mapProps = useMemo(
+    () => computeDeterministicProps(snapshot, amenities, effectiveIsNight),
+    [snapshot, amenities, effectiveIsNight],
+  );
+
   const hoverPlacement = useMemo(() => {
-    if (!buildTool || !hoveredTile) return null;
-    const entry = TechEmpireV1.buildingCatalog[buildTool];
-    const check = checkBuildingPlacement(snapshot, buildTool, hoveredTile.x, hoveredTile.y);
-    return {
-      x: hoveredTile.x,
-      y: hoveredTile.y,
-      w: entry.footprint.w,
-      h: entry.footprint.h,
-      ...check,
-    };
-  }, [buildTool, hoveredTile, snapshot]);
-
-  // Compute client-side visual coordinates for each NPC from state + assignedBuildingId/targetBuildingId
-  const npcPositions = useMemo(() => {
-    return employees.map((emp, idx) => {
-      const targetBuilding =
-        (emp.targetBuildingId ? buildingMap.get(emp.targetBuildingId) : undefined) ??
-        (emp.assignedBuildingId ? buildingMap.get(emp.assignedBuildingId) : undefined) ??
-        buildings[0];
-
-      const anchorX = targetBuilding
-        ? targetBuilding.x + targetBuilding.footprint.w * 0.5
-        : 0.5;
-      const anchorY = targetBuilding
-        ? targetBuilding.y + targetBuilding.footprint.h * 0.5
-        : 0.5;
-
-      let pxX = anchorX;
-      let pxY = anchorY;
-
-      if (emp.state === 'commuting' || emp.state === 'evacuating') {
-        if (roadTiles.length > 0) {
-          const roadNode = roadTiles[(animTick + idx * 2) % roadTiles.length];
-          const phase = (animTick + idx) % 3;
-          if (phase === 0) {
-            pxX = roadNode.x + 0.5;
-            pxY = roadNode.y + 0.5;
-          } else if (phase === 1) {
-            pxX = (roadNode.x + 0.5 + anchorX) / 2;
-            pxY = (roadNode.y + 0.5 + anchorY) / 2;
-          } else {
-            pxX = anchorX + (emp.state === 'evacuating' ? -0.22 : 0.18);
-            pxY = anchorY + 0.28;
-          }
-        } else {
-          pxX = anchorX + Math.sin((animTick + idx) * 0.9) * 0.3;
-          pxY = anchorY + 0.28;
-        }
-      } else if (emp.state === 'working') {
-        const offsetAngle = (idx * 1.7 + (animTick % 2) * 0.4) % (Math.PI * 2);
-        pxX = anchorX + Math.cos(offsetAngle) * 0.22;
-        pxY = anchorY + 0.26 + Math.sin(offsetAngle) * 0.08;
-      } else {
-        pxX = anchorX - 0.26 + (idx % 2) * 0.15;
-        pxY = anchorY + 0.3;
-      }
-
+    if (!hoveredTile) return null;
+    if (buildTool) {
+      const entry = TechEmpireV1.buildingCatalog[buildTool];
+      const check = checkBuildingPlacement(snapshot, buildTool, hoveredTile.x, hoveredTile.y);
       return {
-        employee: emp,
-        leftPx: Math.max(18, Math.min(map.width * tileSize - 18, pxX * tileSize)),
-        topPx: Math.max(18, Math.min(map.height * tileSize - 18, pxY * tileSize)),
+        kind: 'building' as const,
+        type: buildTool,
+        x: hoveredTile.x,
+        y: hoveredTile.y,
+        w: entry.footprint.w,
+        h: entry.footprint.h,
+        ...check,
       };
-    });
-  }, [employees, buildingMap, buildings, roadTiles, animTick, map.width, map.height, tileSize]);
+    }
+    if (amenityBuildTool) {
+      const check = checkAmenityPlacement(snapshot, amenities, hoveredTile.x, hoveredTile.y);
+      return {
+        kind: 'amenity' as const,
+        type: amenityBuildTool,
+        x: hoveredTile.x,
+        y: hoveredTile.y,
+        w: 1,
+        h: 1,
+        ...check,
+      };
+    }
+    return null;
+  }, [buildTool, amenityBuildTool, hoveredTile, snapshot, amenities]);
+
+  const visitorsByAmenity = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const routine of Object.values(npcRoutines)) {
+      if (routine.venueId && routine.mode === 'break_at_venue') {
+        counts.set(routine.venueId, (counts.get(routine.venueId) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [npcRoutines]);
 
   const npcSizePx = Math.max(28, Math.round(tileSize * 0.42));
+  const vehicleSizePx = Math.max(30, Math.round(tileSize * 0.46));
   const expandCost = getMapExpansionCost(map);
   const canAffordExpand =
     snapshot.room.status !== 'finished' &&
     snapshot.turn.actionPointsRemaining >= 1 &&
     snapshot.city.company.resources.money >= expandCost;
 
-  return (
-    <div className="rounded-2xl border border-[#DBEAFE] bg-white shadow-sm">
-      {/* Map Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-[#0F2942]">
-            2D Tech Campus ({map.width}×{map.height}) · 64×64 Pixel Art
-          </span>
-          <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
-            {buildings.length} อาคาร · {employees.length} NPC
-          </span>
-          {buildTool && (
-            <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#B45309]">
-              วาง {BUILDING_META[buildTool].labelTh}
-            </span>
-          )}
-        </div>
+  const TimeIcon =
+    effectiveIsNight
+      ? Moon
+      : dayPhase === 'dusk_commute' || timeOfDay === 'evening'
+        ? Sunset
+        : Sun;
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {sessionMode === 'sandbox' && (
-            <>
-              <button
-                type="button"
-                disabled={!canAffordExpand || map.width >= MAP_MAX_WIDTH}
-                onClick={() => expandMapLocal('right')}
-                title={`ซื้อที่ดินขยายด้านขวา +1 คอลัมน์ (${expandCost}G · 1 AP)`}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-2 py-1 text-[11px] font-bold text-[#166534] transition hover:bg-[#DCFCE7] disabled:opacity-45"
-              >
-                <ArrowRightToLine className="h-3.5 w-3.5" />
-                <span>ขยายขวา ({expandCost}G)</span>
-              </button>
-              <button
-                type="button"
-                disabled={!canAffordExpand || map.height >= MAP_MAX_HEIGHT}
-                onClick={() => expandMapLocal('down')}
-                title={`ซื้อที่ดินขยายด้านล่าง +1 แถว (${expandCost}G · 1 AP)`}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-2 py-1 text-[11px] font-bold text-[#166534] transition hover:bg-[#DCFCE7] disabled:opacity-45"
-              >
-                <ArrowDownToLine className="h-3.5 w-3.5" />
-                <span>ขยายล่าง ({expandCost}G)</span>
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={toggleCoords}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
-              showCoords
-                ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]'
-                : 'border-[#E2E8F0] bg-white text-[#64748B]'
-            }`}
-          >
-            <Grid3X3 className="h-3.5 w-3.5" />
-            <span>พิกัด</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setZoom(zoom - 0.15)}
-            aria-label="Zoom out"
-            className="rounded-lg border border-[#E2E8F0] bg-white p-1 text-[#475569] transition hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
-          >
-            <ZoomOut className="h-3.5 w-3.5" />
-          </button>
-          <span className="font-mono-num w-10 text-center text-[11px] font-semibold text-[#334155]">
-            {Math.round(zoom * 100)}%
+  const timeOverlayCls =
+    dayPhase === 'dusk_commute'
+      ? 'pt-time-evening'
+      : dayPhase === 'night'
+        ? 'pt-time-night'
+        : dayPhase === 'dawn_arrive'
+          ? 'pt-time-dawn'
+          : timeOfDay === 'evening'
+            ? 'pt-time-evening'
+            : timeOfDay === 'night'
+              ? 'pt-time-night'
+              : 'pt-time-day';
+
+  const moraleActive = moraleBoostUntil > Date.now();
+  const isPlacing = buildTool !== null || amenityBuildTool !== null;
+  const activePlacementLabel = buildTool
+    ? `${BUILDING_META[buildTool].labelTh} (${TechEmpireV1.buildingCatalog[buildTool].footprint.w}×${TechEmpireV1.buildingCatalog[buildTool].footprint.h})`
+    : amenityBuildTool
+      ? `${AMENITY_META[amenityBuildTool].labelTh} (1×1)`
+      : null;
+
+  return (
+    <div
+      className="pt-panel relative flex flex-1 flex-col overflow-hidden bg-[#E2E8F0]/55"
+      onContextMenu={(e) => {
+        if (isPlacing) {
+          e.preventDefault();
+          playPixelSfx('click', sfxEnabled);
+          setBuildTool(null);
+          setAmenityBuildTool(null);
+        }
+      }}
+    >
+      {/* Day/Night Transition Control Strip (only during transition) */}
+      {dayPhase !== 'day' && (
+        <div className="z-30 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#0F2942] bg-[#0F2942] px-3.5 py-1.5 text-white">
+          <div className="flex items-center gap-2 text-xs font-black">
+            {dayPhase === 'dusk_commute' && (
+              <>
+                <Sunset className="h-4 w-4 text-[#F59E0B]" />
+                <span>
+                  เย็นวันที่ {transitionTurnNumber ?? snapshot.turn.turnNumber} — รถรับส่ง CoE
+                  กำลังรับพนักงานกลับบ้าน...
+                </span>
+              </>
+            )}
+            {dayPhase === 'night' && (
+              <>
+                <Moon className="h-4 w-4 text-[#67E8F9]" />
+                <span>
+                  จบวันที่ {transitionTurnNumber ?? snapshot.turn.turnNumber} —
+                  พนักงานพักผ่อนแล้ว (Zzz)
+                </span>
+              </>
+            )}
+            {dayPhase === 'dawn_arrive' && (
+              <>
+                <Sun className="h-4 w-4 text-[#FACC15]" />
+                <span>
+                  เช้าวันที่ {snapshot.turn.turnNumber} — รถรับส่งกำลังพาพนักงานเข้าแคมปัส!
+                </span>
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleTransitionSpeed}
+              className="pt-btn-sm inline-flex items-center gap-1 border-[#334155] bg-[#1E293B] px-2 py-0.5 font-mono-num text-[10px] font-black text-[#FACC15]"
+            >
+              <FastForward className="h-3 w-3" />
+              <span>{transitionSpeed === 'fast' ? 'FAST' : '1x'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playPixelSfx('click', sfxEnabled);
+                skipNightTransition(snapshot);
+              }}
+              className="pt-btn-sm inline-flex items-center gap-1 border-[#06B6D4] bg-[#06B6D4] px-2.5 py-0.5 text-[10px] font-black text-[#0F2942]"
+            >
+              <SkipForward className="h-3 w-3" />
+              <span>ข้าม (Skip)</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Placement Mode Floating Pill (Top-Center) */}
+      {activePlacementLabel && (
+        <div className="pointer-events-auto absolute top-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 border-2 border-[#0F2942] bg-[#0F2942] px-3 py-1.5 text-[11px] font-bold text-white shadow-[2px_2px_0_#06B6D4]">
+          <Hammer className="h-3.5 w-3.5 shrink-0 text-[#67E8F9]" />
+          <span className="whitespace-nowrap">
+            กำลังวาง: <strong className="text-[#67E8F9]">{activePlacementLabel}</strong> ·
+            คลิกเพื่อวาง · คลิกขวาหรือ ESC เพื่อยกเลิก
           </span>
           <button
             type="button"
-            onClick={() => setZoom(zoom + 0.15)}
-            aria-label="Zoom in"
-            className="rounded-lg border border-[#E2E8F0] bg-white p-1 text-[#475569] transition hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
+            onClick={() => {
+              playPixelSfx('click', sfxEnabled);
+              setBuildTool(null);
+              setAmenityBuildTool(null);
+            }}
+            aria-label="ยกเลิกโหมดวาง"
+            className="ml-1 text-[#94A3B8] hover:text-white"
           >
-            <ZoomIn className="h-3.5 w-3.5" />
+            <X className="h-3.5 w-3.5" />
           </button>
         </div>
+      )}
+
+      {/* Floating Control Group 1 (Top-Right): Single View Options Popover */}
+      <div className="absolute top-3 right-3 z-40">
+        <button
+          type="button"
+          onClick={() => {
+            playPixelSfx('click', sfxEnabled);
+            setViewOptionsOpen((v) => !v);
+            setShortcutsOpen(false);
+          }}
+          title="ตัวเลือกมุมมองแผนที่ & คีย์ลัด"
+          className={`pt-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-black ${
+            viewOptionsOpen ? 'bg-[#0F2942] text-[#67E8F9]' : 'bg-white text-[#0F2942]'
+          }`}
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">มุมมอง</span>
+        </button>
+
+        {viewOptionsOpen && (
+          <div className="pt-panel absolute top-full right-0 mt-1.5 w-60 bg-white p-3 text-xs">
+            <div className="mb-2 flex items-center justify-between border-b border-[#E2E8F0] pb-1.5">
+              <span className="font-mono-num text-[10px] font-black text-[#475569]">
+                VIEW OPTIONS · {map.width}×{map.height}
+              </span>
+              <button
+                type="button"
+                onClick={() => setViewOptionsOpen(false)}
+                aria-label="ปิดตัวเลือกมุมมอง"
+                className="text-[#94A3B8] hover:text-[#0F2942]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={toggleEmotes}
+                className="flex w-full items-center justify-between border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 font-bold text-[#0F2942] hover:bg-white"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <MessageSquare className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                  <span>Emote Bubbles</span>
+                </span>
+                <span
+                  className={`font-mono-num text-[10px] font-black ${
+                    showEmotes ? 'text-[#10B981]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  {showEmotes ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playPixelSfx('click', sfxEnabled);
+                  toggleTransitionSpeed();
+                }}
+                className="flex w-full items-center justify-between border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 font-bold text-[#0F2942] hover:bg-white"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Gauge className="h-3.5 w-3.5 text-[#F59E0B]" />
+                  <span>ความเร็วเปลี่ยนวัน</span>
+                </span>
+                <span className="font-mono-num text-[10px] font-black text-[#1D4ED8]">
+                  {transitionSpeed === 'fast' ? 'FAST' : '1x'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playPixelSfx('click', sfxEnabled);
+                  cycleTimeOfDay();
+                }}
+                className="flex w-full items-center justify-between border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 font-bold text-[#0F2942] hover:bg-white"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <TimeIcon className="h-3.5 w-3.5 text-[#F59E0B]" />
+                  <span>Preview แสงเวลา</span>
+                </span>
+                <span className="font-mono-num text-[10px] font-black uppercase text-[#0F2942]">
+                  {timeOfDay}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleSfx}
+                className="flex w-full items-center justify-between border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 font-bold text-[#0F2942] hover:bg-white"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  {sfxEnabled ? (
+                    <Volume2 className="h-3.5 w-3.5 text-[#10B981]" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5 text-[#94A3B8]" />
+                  )}
+                  <span>เสียง 8-Bit SFX</span>
+                </span>
+                <span
+                  className={`font-mono-num text-[10px] font-black ${
+                    sfxEnabled ? 'text-[#10B981]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  {sfxEnabled ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleCoords}
+                className="flex w-full items-center justify-between border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 font-bold text-[#0F2942] hover:bg-white"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Grid3X3 className="h-3.5 w-3.5 text-[#475569]" />
+                  <span>แสดงพิกัดช่อง (x,y)</span>
+                </span>
+                <span
+                  className={`font-mono-num text-[10px] font-black ${
+                    showCoords ? 'text-[#10B981]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  {showCoords ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              {sessionMode === 'sandbox' && (
+                <div className="grid grid-cols-2 gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    disabled={!canAffordExpand || map.width >= MAP_MAX_WIDTH}
+                    onClick={() => expandMapLocal('right')}
+                    className="pt-btn-sm inline-flex items-center justify-center gap-1 bg-[#ECFDF5] px-2 py-1 text-[10px] font-extrabold text-[#047857] disabled:opacity-45"
+                  >
+                    <ArrowRightToLine className="h-3 w-3" />
+                    <span>+ขวา ({expandCost}G)</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canAffordExpand || map.height >= MAP_MAX_HEIGHT}
+                    onClick={() => expandMapLocal('down')}
+                    className="pt-btn-sm inline-flex items-center justify-center gap-1 bg-[#ECFDF5] px-2 py-1 text-[10px] font-extrabold text-[#047857] disabled:opacity-45"
+                  >
+                    <ArrowDownToLine className="h-3 w-3" />
+                    <span>+ล่าง ({expandCost}G)</span>
+                  </button>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPixelSfx('click', sfxEnabled);
+                    setShortcutsOpen((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#1D4ED8] hover:underline"
+                >
+                  <HelpCircle className="h-3.5 w-3.5" />
+                  <span>คีย์ลัด (?)</span>
+                </button>
+                <a
+                  href="/assets/tech-empire/preview.html"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono-num text-[10px] font-bold text-[#475569] hover:text-[#0F2942] hover:underline"
+                >
+                  Workbench →
+                </a>
+              </div>
+
+              {shortcutsOpen && (
+                <div className="border border-[#E2E8F0] bg-[#F8FAFC] p-2 font-mono-num text-[10px] text-[#475569]">
+                  <div className="flex justify-between">
+                    <span>ESC / คลิกขวา</span>
+                    <strong className="text-[#0F2942]">ยกเลิก / ปิดแผง</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>B</span>
+                    <strong className="text-[#0F2942]">เปิด/พับคลังก่อสร้าง</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>+ / - / 0</span>
+                    <strong className="text-[#0F2942]">ซูม / รีเซ็ต 100%</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>ลากเมาส์ / Space</span>
+                    <strong className="text-[#0F2942]">เลื่อนแผนที่</strong>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Scrollable 2D Grid Viewport */}
-      <div className="overflow-auto bg-[#F8FAFC] p-4 sm:p-6">
+      {/* Floating Control Group 2 (Bottom-Right): Compact Zoom + Fit Cluster */}
+      <div className="pt-panel absolute right-3 bottom-3 z-40 flex items-center bg-white">
+        <button
+          type="button"
+          onClick={() => {
+            playPixelSfx('click', sfxEnabled);
+            setZoom(zoom - 0.15);
+          }}
+          aria-label="Zoom out"
+          title="ซูมออก (-)"
+          className="px-2 py-1.5 text-[#0F2942] hover:bg-[#F8FAFC]"
+        >
+          <ZoomOut className="h-3.5 w-3.5" />
+        </button>
+        <span className="font-mono-num w-10 border-x border-[#E2E8F0] text-center text-[10px] font-black text-[#0F2942]">
+          {Math.round(zoom * 100)}%
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            playPixelSfx('click', sfxEnabled);
+            setZoom(zoom + 0.15);
+          }}
+          aria-label="Zoom in"
+          title="ซูมเข้า (+)"
+          className="px-2 py-1.5 text-[#0F2942] hover:bg-[#F8FAFC]"
+        >
+          <ZoomIn className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={handleFitCenter}
+          aria-label="Fit map"
+          title="จัดกึ่งกลางและรีเซ็ต 100% (0)"
+          className="inline-flex items-center gap-1 border-l border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 font-mono-num text-[10px] font-black text-[#1D4ED8] hover:bg-[#EFF6FF]"
+        >
+          <Maximize2 className="h-3 w-3" />
+          <span>Fit</span>
+        </button>
+      </div>
+
+      {/* Scrollable & Pannable 2D Map Viewport */}
+      <div
+        ref={viewportRef}
+        onMouseDown={handleViewportMouseDown}
+        onMouseMove={handleViewportMouseMove}
+        onMouseUp={handleViewportMouseUp}
+        onMouseLeave={() => {
+          handleViewportMouseUp();
+          setHoveredTile(null);
+        }}
+        className={`pt-panel-grid flex-1 overflow-auto p-4 sm:p-6 ${
+          isDragging ? 'cursor-grabbing select-none' : spacePressed ? 'cursor-grab' : ''
+        }`}
+      >
         <div
-          className="relative mx-auto overflow-hidden rounded-xl border-2 border-[#0F2942]/25 bg-[#BBF7D0] shadow-md"
+          className="relative mx-auto overflow-hidden border-2 border-[#0F2942] bg-[#BBF7D0] shadow-[3px_3px_0_#0F2942]"
           style={{
             width: map.width * tileSize,
             height: map.height * tileSize,
           }}
-          onMouseLeave={() => setHoveredTile(null)}
         >
-          {/* Layer 1: 64x64 Seamless Terrain Tile Layer (with 16-bitmask Road Auto-Tiling) */}
+          {/* Layer 1: 64x64 Seamless Terrain Tile Layer */}
           {Array.from({ length: map.height }).map((_, y) =>
             Array.from({ length: map.width }).map((__, x) => {
               const tile = tileLookup.get(`${x},${y}`) ?? { x, y, terrain: 'land' as const };
@@ -305,9 +768,15 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   type="button"
                   onMouseEnter={() => setHoveredTile({ x, y })}
                   onClick={() => {
+                    if (suppressNextClickRef.current) return;
                     if (buildTool) {
                       void placeBuilding(x, y);
+                    } else if (amenityBuildTool) {
+                      placeAmenity(snapshot, x, y);
                     } else {
+                      playPixelSfx('click', sfxEnabled);
+                      selectAmenity(null);
+                      selectVehicle(null);
                       selectTile(x, y);
                     }
                   }}
@@ -319,8 +788,8 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   }}
                   className={`absolute overflow-hidden p-0 transition-shadow ${
                     isSelected
-                      ? 'z-5 ring-2 ring-[#1D4ED8] ring-inset'
-                      : 'hover:ring-1 hover:ring-[#1D4ED8]/60 hover:ring-inset'
+                      ? 'z-5 ring-2 ring-[#06B6D4] ring-inset'
+                      : 'hover:ring-1 hover:ring-[#0F2942]/45 hover:ring-inset'
                   }`}
                 >
                   <TerrainPixelSprite
@@ -330,7 +799,6 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                     animDelayMs={terrainDelay}
                   />
 
-                  {/* Layer 4 (per-tile): Animated Disaster Overlay Strip */}
                   {disasterType && (
                     <div className="pointer-events-none absolute inset-0 z-15">
                       <DisasterOverlaySprite type={disasterType} sizePx={tileSize} />
@@ -338,7 +806,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   )}
 
                   {showCoords && (
-                    <span className="font-mono-num pointer-events-none absolute top-0.5 left-1 rounded bg-white/75 px-1 text-[9px] font-bold text-[#0F2942]">
+                    <span className="font-mono-num pointer-events-none absolute top-0.5 left-0.5 border border-[#0F2942]/40 bg-white/85 px-1 text-[9px] font-black text-[#0F2942]">
                       {x},{y}
                     </span>
                   )}
@@ -347,12 +815,43 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             }),
           )}
 
-          {/* Layer 2: 64x64 (1x1) & 128x64 (2x1) Pixel Art Buildings */}
+          {/* Layer 1.5: Deterministic Ambient Props */}
+          {mapProps.map((prop) => {
+            const spec = getPropSprite(prop.type);
+            const ratio = (spec.frameWidth ?? 32) / 64;
+            const aspect = (spec.frameHeight ?? 32) / (spec.frameWidth ?? 32);
+            const wPx = Math.round(tileSize * ratio * prop.scale * 1.45);
+            const hPx = Math.round(wPx * aspect);
+            const isNightLamp = prop.type === 'streetlight_night';
+
+            return (
+              <div
+                key={prop.id}
+                style={{
+                  left: (prop.x + prop.offsetXRatio) * tileSize,
+                  top: (prop.y + prop.offsetYRatio) * tileSize,
+                  zIndex: prop.zBoost ?? 14,
+                }}
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+              >
+                <PropPixelSprite
+                  type={prop.type}
+                  widthPx={wPx}
+                  heightPx={hPx}
+                  className={isNightLamp ? 'pt-night-lamp-glow' : ''}
+                />
+              </div>
+            );
+          })}
+
+          {/* Layer 2: 64x64 (1x1) & 128x64 (2x1) Core Pixel Art Buildings */}
           {buildings.map((building) => {
             const meta = BUILDING_META[building.type];
             const statusCfg = STATUS_BADGE[building.status];
             const StatusIcon = statusCfg.icon;
             const isSelected = selectedBuildingId === building.buildingId;
+            const isFocused =
+              focusedTarget?.kind === 'building' && focusedTarget.id === building.buildingId;
             const buildingSprite = getBuildingSprite(building.type, building.status);
             const buildingDelay = getTileAnimDelayMs(
               building.x,
@@ -362,13 +861,19 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
 
             return (
               <button
-                key={building.buildingId}
+                key={`${building.buildingId}-${isFocused ? focusedTarget.nonce : '0'}`}
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (suppressNextClickRef.current) return;
                   if (buildTool) {
                     void placeBuilding(building.x, building.y);
+                  } else if (amenityBuildTool) {
+                    placeAmenity(snapshot, building.x, building.y);
                   } else {
+                    playPixelSfx('click', sfxEnabled);
+                    selectAmenity(null);
+                    selectVehicle(null);
                     selectBuilding(building.buildingId);
                   }
                 }}
@@ -378,8 +883,10 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   width: building.footprint.w * tileSize,
                   height: building.footprint.h * tileSize,
                 }}
-                className={`group absolute z-10 flex flex-col items-center justify-center p-0.5 transition-transform hover:scale-[1.03] ${
-                  isSelected ? 'rounded-xl ring-2 ring-[#1D4ED8] ring-offset-1' : ''
+                className={`pt-map-entity group absolute z-10 flex flex-col items-center justify-center p-0.5 ${
+                  isSelected ? 'ring-2 ring-[#06B6D4] ring-offset-1' : ''
+                } ${isFocused ? 'pt-focus-ping z-25' : ''} ${
+                  effectiveIsNight && building.status === 'active' ? 'pt-night-building-glow' : ''
                 }`}
               >
                 <BuildingPixelSprite
@@ -390,29 +897,80 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   animDelayMs={buildingDelay}
                 />
 
-                {/* Top Corner Level + Status Badges */}
                 <div className="pointer-events-none absolute top-1 right-1 left-1 flex items-center justify-between gap-1">
-                  <span className="font-mono-num rounded bg-[#0F2942]/85 px-1 py-0.2 text-[9px] font-bold text-white shadow-2xs">
-                    Lv.{building.level}
+                  <span className="font-mono-num bg-[#0F2942]/90 px-1 text-[8px] font-black text-[#67E8F9]">
+                    L{building.level}
                   </span>
-                  <span
-                    className={`inline-flex items-center gap-0.5 rounded border px-1 py-0.2 text-[9px] font-bold shadow-2xs ${statusCfg.cls}`}
-                  >
-                    <StatusIcon className="h-2.5 w-2.5" />
-                    <span>{statusCfg.label}</span>
-                  </span>
+                  {building.status !== 'active' && (
+                    <span
+                      className={`inline-flex items-center gap-0.5 border px-1 font-mono-num text-[8px] font-black ${statusCfg.cls}`}
+                    >
+                      <StatusIcon className="h-2.5 w-2.5" />
+                      <span>{statusCfg.label}</span>
+                    </span>
+                  )}
                 </div>
 
-                {/* Bottom Compact Label */}
-                <span className="pointer-events-none absolute bottom-0.5 max-w-[92%] truncate rounded bg-[#0F2942]/80 px-1.5 py-0.2 text-[9px] font-bold text-white">
+                <span className="pointer-events-none absolute bottom-1 max-w-[90%] truncate bg-[#0F2942]/88 px-1.5 text-[9px] font-bold text-white">
                   {meta.labelTh}
                 </span>
               </button>
             );
           })}
 
-          {/* Build Placement Footprint Preview Ghost */}
-          {hoverPlacement && buildTool && (
+          {/* Layer 2.5: Living Campus Amenity Venues */}
+          {amenities.map((venue) => {
+            const meta = AMENITY_META[venue.type];
+            const isSelected = selectedAmenityId === venue.id;
+            const visitors = visitorsByAmenity.get(venue.id) ?? 0;
+            const delay = getTileAnimDelayMs(venue.x, venue.y, 1200);
+
+            return (
+              <button
+                key={venue.id}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (suppressNextClickRef.current) return;
+                  if (buildTool) {
+                    void placeBuilding(venue.x, venue.y);
+                  } else {
+                    playPixelSfx('click', sfxEnabled);
+                    selectAmenity(venue.id);
+                  }
+                }}
+                style={{
+                  left: venue.x * tileSize,
+                  top: venue.y * tileSize,
+                  width: tileSize,
+                  height: tileSize,
+                }}
+                className={`pt-map-entity group absolute z-12 flex flex-col items-center justify-center p-0.5 ${
+                  isSelected ? 'ring-2 ring-[#06B6D4] ring-offset-1' : ''
+                } ${effectiveIsNight ? 'pt-night-lamp-glow' : ''}`}
+              >
+                <AmenityPixelSprite
+                  type={venue.type}
+                  className="h-full w-full"
+                  animated
+                  animDelayMs={delay}
+                />
+
+                {visitors > 0 && (
+                  <span className="font-mono-num pointer-events-none absolute top-1 right-1 bg-[#F59E0B] px-1 text-[8px] font-black text-[#0F2942]">
+                    {visitors} พักเบรก
+                  </span>
+                )}
+
+                <span className="pointer-events-none absolute bottom-1 max-w-[92%] truncate border border-[#0F2942]/30 bg-white/95 px-1.5 text-[9px] font-extrabold text-[#0F2942]">
+                  {meta.labelTh}
+                </span>
+              </button>
+            );
+          })}
+
+          {/* Build Placement Footprint Preview Ghost with Explicit Reason */}
+          {hoverPlacement && (
             <div
               style={{
                 left: hoverPlacement.x * tileSize + 2,
@@ -420,78 +978,201 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 width: hoverPlacement.w * tileSize - 4,
                 height: hoverPlacement.h * tileSize - 4,
               }}
-              className={`pointer-events-none absolute z-20 flex flex-col items-center justify-center rounded-xl border-2 border-dashed ${
+              className={`pointer-events-none absolute z-20 flex flex-col items-center justify-center border-2 border-dashed ${
                 hoverPlacement.valid
-                  ? 'border-[#16A34A] bg-[#22C55E]/25 text-[#14532D]'
-                  : 'border-[#DC2626] bg-[#EF4444]/25 text-[#7F1D1D]'
+                  ? 'border-[#10B981] bg-[#10B981]/25 text-[#065F46]'
+                  : 'border-[#EF4444] bg-[#EF4444]/25 text-[#7F1D1D]'
               }`}
             >
-              <BuildingPixelSprite
-                type={buildTool}
-                status="active"
-                animated={false}
-                className="h-[80%] w-[85%] opacity-85"
-              />
-              <span className="rounded bg-white/95 px-1.5 py-0.5 text-[10px] font-bold shadow-xs">
-                {hoverPlacement.valid ? 'วางที่นี่ได้' : 'วางไม่ได้'}
+              {hoverPlacement.kind === 'building' ? (
+                <BuildingPixelSprite
+                  type={hoverPlacement.type}
+                  status="active"
+                  animated={false}
+                  className="h-[75%] w-[82%] opacity-85"
+                />
+              ) : (
+                <AmenityPixelSprite
+                  type={hoverPlacement.type}
+                  animated={false}
+                  className="h-[75%] w-[75%] opacity-90"
+                />
+              )}
+              <span
+                className={`border px-1.5 py-0.5 text-[10px] font-black ${
+                  hoverPlacement.valid
+                    ? 'border-[#10B981] bg-white text-[#047857]'
+                    : 'border-[#EF4444] bg-[#FEF2F2] text-[#B91C1C]'
+                }`}
+              >
+                {hoverPlacement.valid
+                  ? 'วางที่นี่ได้'
+                  : formatShortPlacementError(hoverPlacement.reason)}
               </span>
             </div>
           )}
 
-          {/* Layer 3: Animated 4-Frame NPC Sprite Strips */}
-          {npcPositions.map(({ employee, leftPx, topPx }, idx) => {
+          {/* Layer 3: Animated 4-Frame NPCs + Living Campus Pixel Emotes */}
+          {employees.map((employee, idx) => {
+            const routine = npcRoutines[employee.employeeId];
+            const leftPx = Math.max(
+              18,
+              Math.min(map.width * tileSize - 18, (routine?.x ?? 0.5) * tileSize),
+            );
+            const topPx = Math.max(
+              18,
+              Math.min(map.height * tileSize - 18, (routine?.y ?? 0.5) * tileSize),
+            );
+
             const isSelected = selectedEmployeeId === employee.employeeId;
+            const isFocused =
+              focusedTarget?.kind === 'employee' && focusedTarget.id === employee.employeeId;
+
+            const spriteState: TechEmpireV1.Employee['state'] =
+              employee.state === 'evacuating'
+                ? 'evacuating'
+                : routine?.mode === 'work_patrol' ||
+                    routine?.mode === 'break_commute' ||
+                    routine?.mode === 'break_return' ||
+                    routine?.mode === 'dusk_commute' ||
+                    routine?.mode === 'dawn_arrive'
+                  ? 'commuting'
+                  : routine?.mode === 'break_at_venue' || routine?.mode === 'night_rest'
+                    ? 'resting'
+                    : employee.state;
+
+            const activeEmote: EmoteType | null =
+              dayPhase === 'night'
+                ? 'sleep'
+                : dayPhase === 'dusk_commute'
+                  ? 'home'
+                  : moraleActive
+                    ? 'happy'
+                    : (routine?.emote ?? (employee.state === 'working' ? 'code' : null));
+
             return (
               <button
-                key={employee.employeeId}
+                key={`${employee.employeeId}-${isFocused ? focusedTarget.nonce : '0'}`}
                 type="button"
-                title={`${employee.name} (${EMPLOYEE_STATE_LABEL[employee.state]})`}
+                title={`${employee.name} — ${routine?.statusText ?? employee.state}`}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (suppressNextClickRef.current) return;
+                  playPixelSfx('click', sfxEnabled);
+                  selectAmenity(null);
+                  selectVehicle(null);
                   selectEmployee(employee.employeeId);
                 }}
                 style={{
                   left: leftPx,
                   top: topPx,
                 }}
-                className={`absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full p-0.5 transition-all duration-700 ease-in-out hover:scale-115 ${
-                  isSelected ? 'bg-[#1D4ED8]/25 ring-2 ring-[#1D4ED8]' : ''
+                className={`pt-map-entity absolute z-30 -translate-x-1/2 -translate-y-1/2 p-0.5 transition-all duration-1000 ease-in-out ${
+                  isSelected ? 'bg-[#06B6D4]/25 ring-2 ring-[#06B6D4]' : ''
+                } ${isFocused ? 'pt-focus-ping z-35' : ''} ${
+                  dayPhase === 'night' ? 'opacity-80' : ''
                 }`}
               >
                 <div className="relative flex flex-col items-center">
+                  <div className="-mb-1 flex items-center gap-0.5">
+                    {showEmotes && activeEmote && (
+                      <EmotePixelSprite type={activeEmote} sizePx={18} />
+                    )}
+                    <span className="bg-[#0F2942]/90 px-1 font-mono-num text-[8px] font-bold whitespace-nowrap text-[#F8FAFC]">
+                      {employee.name}
+                    </span>
+                  </div>
                   <NpcPixelSprite
                     role={employee.role}
-                    state={employee.state}
+                    state={spriteState}
                     seedIndex={idx}
                     sizePx={npcSizePx}
                   />
-                  <span className="-mt-1 rounded bg-[#0F2942]/90 px-1.5 text-[9px] font-semibold whitespace-nowrap text-white shadow-xs">
-                    {employee.name}
-                  </span>
                 </div>
               </button>
             );
           })}
-        </div>
-      </div>
 
-      {/* Legend Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] px-4 py-2 text-[11px] text-[#64748B]">
-        <div className="flex flex-wrap items-center gap-3">
-          <span>30 Buildings (64×64 / 128×64)</span>
-          <span>·</span>
-          <span>16-Bitmask Auto-Tile Roads</span>
-          <span>·</span>
-          <span>4-Frame NPC &amp; Disaster Strips</span>
+          {/* Layer 3.5: Commute Vehicles on Road Tiles */}
+          {vehicles.map((veh) => {
+            const isSelected = selectedVehicleId === veh.id;
+            return (
+              <div
+                key={veh.id}
+                style={{
+                  left: veh.x * tileSize,
+                  top: veh.y * tileSize,
+                }}
+                className="absolute z-32 -translate-x-1/2 -translate-y-1/2 transition-all duration-1000 ease-linear"
+              >
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    playPixelSfx('click', sfxEnabled);
+                    selectVehicle(isSelected ? null : veh.id);
+                  }}
+                  title={`${veh.labelTh} — ${veh.statusTh}`}
+                  className="pt-map-entity relative flex flex-col items-center"
+                >
+                  <VehiclePixelSprite
+                    type={veh.type}
+                    direction={veh.direction}
+                    sizePx={vehicleSizePx}
+                  />
+                </button>
+                {isSelected && (
+                  <div className="absolute bottom-full left-1/2 z-50 mb-1 w-48 -translate-x-1/2 border-2 border-[#0F2942] bg-[#0F2942] p-2 text-left text-[10px] text-white shadow-[2px_2px_0_#06B6D4]">
+                    <div className="flex items-center gap-1 font-mono-num font-black text-[#67E8F9]">
+                      <Car className="h-3 w-3 shrink-0" />
+                      <span>{veh.labelTh}</span>
+                    </div>
+                    <div className="mt-0.5 font-semibold text-[#E2E8F0]">{veh.statusTh}</div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Layer 4: Ambient Lighting Overlay */}
+          <div
+            className={`pointer-events-none absolute inset-0 z-35 transition-colors duration-700 ${timeOverlayCls}`}
+          />
+
+          {/* Layer 4.2: Drifting Pixel Cloud Shadows (Daytime Only) */}
+          {effectiveIsDay && (
+            <div className="pointer-events-none absolute inset-0 z-36 overflow-hidden">
+              <div className="pt-cloud-drift absolute top-[12%] left-0 w-full opacity-50">
+                <PropPixelSprite
+                  type="cloud_shadow"
+                  widthPx={Math.round(tileSize * 1.9)}
+                  heightPx={Math.round(tileSize * 0.95)}
+                />
+              </div>
+              <div className="pt-cloud-drift-slow absolute top-[58%] left-0 w-full opacity-40">
+                <PropPixelSprite
+                  type="cloud_shadow"
+                  widthPx={Math.round(tileSize * 1.6)}
+                  heightPx={Math.round(tileSize * 0.8)}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Layer 5: Floating Feedback Text Layer */}
+          {floatingTexts.map((ft) => (
+            <div
+              key={ft.id}
+              style={{
+                left: (ft.x + 0.5) * tileSize,
+                top: (ft.y + 0.35) * tileSize,
+              }}
+              className={`pt-float-text pointer-events-none absolute z-40 border-2 px-2 py-0.5 font-mono-num text-[11px] font-black whitespace-nowrap shadow-[2px_2px_0_#0F2942] ${FLOAT_TONE_CLS[ft.tone]}`}
+            >
+              {ft.text}
+            </div>
+          ))}
         </div>
-        <a
-          href="/assets/tech-empire/preview.html"
-          target="_blank"
-          rel="noreferrer"
-          className="font-semibold text-[#1D4ED8] hover:underline"
-        >
-          เปิด Asset Workbench →
-        </a>
       </div>
     </div>
   );

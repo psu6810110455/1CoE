@@ -139,8 +139,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (appMode !== 'life-sim') return;
     void loadMemorials();
-  }, [loadMemorials]);
+  }, [appMode, loadMemorials]);
 
   useEffect(() => {
     if (appStage !== 'playing' || speed === 0 || !autoPlay || run.isEnded) {
