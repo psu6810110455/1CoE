@@ -1,0 +1,48 @@
+name: Tech Empire CI
+
+on:
+  pull_request:
+    branches: [redesign/tech-empire]
+  push:
+    branches: [redesign/tech-empire]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tech-empire-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      HUSKY: '0'
+      STORAGE_MODE: memory
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build shared, API and web
+        run: npm run build
+      - name: Typecheck workspaces
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Shared contracts and fixtures
+        run: node --test packages/shared/test/*.test.mjs
+      # B-001 and the proxy land separately in PRs 4 and 6.
+      - name: Backend and HTTP tests
+        if: hashFiles('apps/api/test/*.test.ts') != ''
+        run: ./node_modules/.bin/tsx --test apps/api/test/*.test.ts
+      - name: Vite and Socket.IO transport
+        if: hashFiles('scripts/socket-proxy.test.mjs') != ''
+        run: npm run test:socket
