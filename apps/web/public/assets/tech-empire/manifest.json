@@ -1,0 +1,486 @@
+{
+  "schemaVersion": 2,
+  "tileSize": 64,
+  "buildings": {
+    "buildings/office_active.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1400
+    },
+    "buildings/office_construction.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1100
+    },
+    "buildings/office_paused.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "buildings/office_damaged.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 700
+    },
+    "buildings/office_repair.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 700
+    },
+    "buildings/mine_active.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1100
+    },
+    "buildings/mine_construction.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1100
+    },
+    "buildings/mine_paused.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "buildings/mine_damaged.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 700
+    },
+    "buildings/mine_repair.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 700
+    },
+    "buildings/research_lab_active.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1400
+    },
+    "buildings/research_lab_construction.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1100
+    },
+    "buildings/research_lab_paused.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "buildings/research_lab_damaged.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 700
+    },
+    "buildings/research_lab_repair.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 700
+    },
+    "buildings/power_plant_active.png": {
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 1000
+    },
+    "buildings/power_plant_construction.png": {
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 1100
+    },
+    "buildings/power_plant_paused.png": {
+      "frames": 1,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "buildings/power_plant_damaged.png": {
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 700
+    },
+    "buildings/power_plant_repair.png": {
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 700
+    },
+    "buildings/factory_active.png": {
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 1000
+    },
+    "buildings/factory_construction.png": {
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 1100
+    },
+    "buildings/factory_paused.png": {
+      "frames": 1,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "buildings/factory_damaged.png": {
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 700
+    },
+    "buildings/factory_repair.png": {
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 700
+    },
+    "buildings/data_center_active.png": {
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 1100
+    },
+    "buildings/data_center_construction.png": {
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 1100
+    },
+    "buildings/data_center_paused.png": {
+      "frames": 1,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "buildings/data_center_damaged.png": {
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 700
+    },
+    "buildings/data_center_repair.png": {
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 700
+    }
+  },
+  "terrain": {
+    "terrain/land_0.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/land_1.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/land_2.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_0.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_1.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_2.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_3.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_4.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_5.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_6.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_7.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_8.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_9.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_10.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_11.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_12.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_13.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_14.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/road_15.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/industrial_0.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/industrial_1.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "terrain/coast_0.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1900
+    },
+    "terrain/coast_1.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1900
+    },
+    "terrain/coast_2.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1900
+    },
+    "terrain/hazard_0.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1800
+    },
+    "terrain/hazard_1.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1800
+    }
+  },
+  "npcs": {
+    "npcs/software_engineer_working.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/software_engineer_commuting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/software_engineer_resting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/software_engineer_evacuating.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/hardware_researcher_working.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/hardware_researcher_commuting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/hardware_researcher_resting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/hardware_researcher_evacuating.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/grid_technician_working.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/grid_technician_commuting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/grid_technician_resting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/grid_technician_evacuating.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/systems_analyst_working.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/systems_analyst_commuting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/systems_analyst_resting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/systems_analyst_evacuating.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/factory_technician_working.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/factory_technician_commuting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/factory_technician_resting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/factory_technician_evacuating.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    }
+  },
+  "disasters": {
+    "disasters/tsunami.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 720
+    },
+    "disasters/volcano.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 720
+    },
+    "disasters/alien.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 720
+    }
+  }
+}

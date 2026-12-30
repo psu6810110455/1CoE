@@ -1,0 +1,629 @@
+import { TechEmpireV1 } from '@1coe/shared';
+import { create } from 'zustand';
+import { getFixtureByMode, type FixtureMode } from './fixtures';
+
+export interface PlacementCheck {
+  valid: boolean;
+  reason?: string;
+}
+
+export const BUILDING_META: Record<
+  TechEmpireV1.Building['type'],
+  {
+    labelTh: string;
+    labelEn: string;
+    accent: string;
+    bg: string;
+    border: string;
+    description: string;
+    maxWorkers: number;
+  }
+> = {
+  office: {
+    labelTh: 'สำนักงาน',
+    labelEn: 'Office HQ',
+    accent: '#1D4ED8',
+    bg: '#EFF6FF',
+    border: '#93C5FD',
+    description: 'ศูนย์บริหารบริษัทและสร้างรายได้พื้นฐานต่อเทิร์น',
+    maxWorkers: 3,
+  },
+  mine: {
+    labelTh: 'เหมืองวัตถุดิบ',
+    labelEn: 'Resource Mine',
+    accent: '#B45309',
+    bg: '#FFFBEB',
+    border: '#FCD34D',
+    description: 'ขุดแร่และซิลิคอนสำหรับสายการผลิต',
+    maxWorkers: 2,
+  },
+  power_plant: {
+    labelTh: 'โรงไฟฟ้า',
+    labelEn: 'Power Plant',
+    accent: '#D97706',
+    bg: '#FEF3C7',
+    border: '#FBBF24',
+    description: 'เพิ่มกำลังไฟฟ้าสำรองให้ทั้ง Tech Campus',
+    maxWorkers: 2,
+  },
+  research_lab: {
+    labelTh: 'แล็บวิจัย',
+    labelEn: 'Research Lab',
+    accent: '#7C3AED',
+    bg: '#F5F3FF',
+    border: '#C4B5FD',
+    description: 'ผลิต Research Points เพื่อปลดล็อกเทคโนโลยีใหม่',
+    maxWorkers: 2,
+  },
+  factory: {
+    labelTh: 'โรงงานชิ้นส่วน',
+    labelEn: 'Component Factory',
+    accent: '#0F766E',
+    bg: '#F0FDFA',
+    border: '#5EEAD4',
+    description: 'แปรรูปวัตถุดิบเป็น Components สำหรับฮาร์ดแวร์',
+    maxWorkers: 3,
+  },
+  data_center: {
+    labelTh: 'ดาต้าเซ็นเตอร์',
+    labelEn: 'Data Center',
+    accent: '#0284C7',
+    bg: '#F0F9FF',
+    border: '#7DD3FC',
+    description: 'ประมวลผล Data และรองรับบริการ Cloud / AI',
+    maxWorkers: 2,
+  },
+};
+
+export function checkBuildingPlacement(
+  snapshot: TechEmpireV1.Snapshot,
+  buildingType: TechEmpireV1.Building['type'],
+  x: number,
+  y: number,
+): PlacementCheck {
+  const catalogEntry = TechEmpireV1.buildingCatalog[buildingType];
+  const { w, h } = catalogEntry.footprint;
+
+  if (snapshot.turn.actionPointsRemaining < 1) {
+    return { valid: false, reason: 'AP ไม่พอในเทิร์นนี้ (INSUFFICIENT_AP)' };
+  }
+  if (snapshot.city.company.resources.money < catalogEntry.cost.money) {
+    return { valid: false, reason: 'เงินทุนไม่พอสร้างอาคารนี้ (INSUFFICIENT_RESOURCES)' };
+  }
+  if (x < 0 || y < 0 || x + w > snapshot.city.map.width || y + h > snapshot.city.map.height) {
+    return { valid: false, reason: 'เกินขอบเขตแผนที่เมือง' };
+  }
+
+  const tileMap = new Map(snapshot.city.map.tiles.map((t) => [`${t.x},${t.y}`, t]));
+  const occupied = new Set<string>();
+  for (const b of snapshot.city.buildings) {
+    for (let dx = 0; dx < b.footprint.w; dx += 1) {
+      for (let dy = 0; dy < b.footprint.h; dy += 1) {
+        occupied.add(`${b.x + dx},${b.y + dy}`);
+      }
+    }
+  }
+
+  for (let dx = 0; dx < w; dx += 1) {
+    for (let dy = 0; dy < h; dy += 1) {
+      const key = `${x + dx},${y + dy}`;
+      const tile = tileMap.get(key);
+      if (!tile) {
+        return { valid: false, reason: 'ไม่พบข้อมูลช่องแผนที่' };
+      }
+      if (tile.terrain === 'road' || tile.terrain === 'coast' || tile.terrain === 'hazard') {
+        return { valid: false, reason: `สร้างบนพื้นที่ ${tile.terrain} ไม่ได้` };
+      }
+      if (occupied.has(key)) {
+        return { valid: false, reason: 'มีอาคารตั้งอยู่แล้ว (TILE_OCCUPIED)' };
+      }
+    }
+  }
+
+  return { valid: true };
+}
+
+export const MAP_MAX_WIDTH = 12;
+export const MAP_MAX_HEIGHT = 10;
+
+export function getMapExpansionCost(map: TechEmpireV1.City['map']): number {
+  const extraTiles = Math.max(0, map.width * map.height - 6);
+  return 200 + Math.floor(extraTiles / 5) * 50;
+}
+
+interface TechEmpireFixtureStore {
+  fixtureMode: FixtureMode;
+  state: TechEmpireV1.State;
+  selectedTile: { x: number; y: number } | null;
+  selectedBuildingId: string | null;
+  selectedEmployeeId: string | null;
+  buildTool: TechEmpireV1.Building['type'] | null;
+  zoom: number;
+  showCoords: boolean;
+  notice: { kind: 'info' | 'success' | 'error'; text: string } | null;
+  actionLog: string[];
+  loadFixture: (mode: FixtureMode) => void;
+  resetFixture: () => void;
+  selectTile: (x: number, y: number) => void;
+  selectBuilding: (buildingId: string | null) => void;
+  selectEmployee: (employeeId: string | null) => void;
+  setBuildTool: (tool: TechEmpireV1.Building['type'] | null) => void;
+  setZoom: (zoom: number) => void;
+  toggleCoords: () => void;
+  placeBuildingLocal: (x: number, y: number) => void;
+  expandMapLocal: (direction: 'right' | 'down') => void;
+  repairBuildingLocal: (buildingId: string) => void;
+  endTurnLocal: () => void;
+  toggleReadyLocal: () => void;
+  startFromLobbyLocal: () => void;
+}
+
+const initialMode: FixtureMode = 'campus';
+const initialState = getFixtureByMode(initialMode);
+
+export const useTechEmpireStore = create<TechEmpireFixtureStore>((set, get) => ({
+  fixtureMode: initialMode,
+  state: initialState,
+  selectedTile: { x: 0, y: 0 },
+  selectedBuildingId: 'city' in initialState ? (initialState.city.buildings[0]?.buildingId ?? null) : null,
+  selectedEmployeeId: null,
+  buildTool: null,
+  zoom: 1,
+  showCoords: true,
+  notice: {
+    kind: 'info',
+    text: 'โหลดข้อมูลจาก TechEmpireV1 Contract (Zod Validated) — คลิกอาคาร, NPC หรือเลือกสร้างอาคารบน Grid ได้ทันที',
+  },
+  actionLog: ['โหลด Fixture: Rich Campus Demo (6x5 Grid) ผ่าน TechEmpireV1.Snapshot.parse()'],
+
+  loadFixture: (mode) => {
+    const next = getFixtureByMode(mode);
+    const label =
+      mode === 'lobby'
+        ? 'docs/contracts/fixtures/lobby.json'
+        : mode === 'starter'
+          ? 'docs/contracts/fixtures/game-state.json (M2 Starter 3x2)'
+          : 'Rich Campus Demo (6x5 Grid)';
+    set({
+      fixtureMode: mode,
+      state: next,
+      selectedTile: 'city' in next ? { x: 0, y: 0 } : null,
+      selectedBuildingId: 'city' in next ? (next.city.buildings[0]?.buildingId ?? null) : null,
+      selectedEmployeeId: null,
+      buildTool: null,
+      notice: { kind: 'info', text: `สลับมาใช้ Fixture: ${label}` },
+      actionLog: [`สลับ Fixture → ${label}`, ...get().actionLog.slice(0, 14)],
+    });
+  },
+
+  resetFixture: () => {
+    get().loadFixture(get().fixtureMode);
+  },
+
+  selectTile: (x, y) => {
+    const current = get().state;
+    if (!('city' in current)) return;
+    const hitBuilding = current.city.buildings.find(
+      (b) => x >= b.x && x < b.x + b.footprint.w && y >= b.y && y < b.y + b.footprint.h,
+    );
+    set({
+      selectedTile: { x, y },
+      selectedBuildingId: hitBuilding?.buildingId ?? null,
+      selectedEmployeeId: null,
+    });
+  },
+
+  selectBuilding: (buildingId) => {
+    const current = get().state;
+    if (!('city' in current)) return;
+    const target = current.city.buildings.find((b) => b.buildingId === buildingId);
+    set({
+      selectedBuildingId: buildingId,
+      selectedEmployeeId: null,
+      selectedTile: target ? { x: target.x, y: target.y } : get().selectedTile,
+    });
+  },
+
+  selectEmployee: (employeeId) => {
+    set({
+      selectedEmployeeId: employeeId,
+      selectedBuildingId: null,
+    });
+  },
+
+  setBuildTool: (tool) => {
+    set({
+      buildTool: tool,
+      notice: tool
+        ? {
+            kind: 'info',
+            text: `โหมดก่อสร้าง: ${BUILDING_META[tool].labelTh} (${TechEmpireV1.buildingCatalog[tool].footprint.w}x${TechEmpireV1.buildingCatalog[tool].footprint.h}) — คลิกช่องว่างบน Grid เพื่อวาง`,
+          }
+        : null,
+    });
+  },
+
+  setZoom: (zoom) => {
+    set({ zoom: Math.max(0.75, Math.min(1.4, Number(zoom.toFixed(2)))) });
+  },
+
+  toggleCoords: () => {
+    set((s) => ({ showCoords: !s.showCoords }));
+  },
+
+  placeBuildingLocal: (x, y) => {
+    const { state, buildTool, actionLog } = get();
+    if (!buildTool || !('city' in state)) return;
+
+    const check = checkBuildingPlacement(state, buildTool, x, y);
+    if (!check.valid) {
+      set({
+        notice: { kind: 'error', text: check.reason ?? 'ไม่สามารถสร้างบนตำแหน่งนี้ได้' },
+      });
+      return;
+    }
+
+    const catalog = TechEmpireV1.buildingCatalog[buildTool];
+    const meta = BUILDING_META[buildTool];
+    const nextSnapshot = structuredClone(state);
+    const newBuildingId = `b-local-${nextSnapshot.city.buildings.length + 1}`;
+
+    // M2 rule: server auto-assigns idle workforce if available
+    const autoAssigned = Math.min(nextSnapshot.city.company.resources.workforceIdle, meta.maxWorkers);
+    nextSnapshot.city.company.resources.money -= catalog.cost.money;
+    nextSnapshot.city.company.resources.workforceIdle -= autoAssigned;
+    if ('energyCapacity' in catalog.outputPerTurn) {
+      nextSnapshot.city.company.resources.energyCapacity += catalog.outputPerTurn.energyCapacity;
+    }
+    nextSnapshot.turn.actionPointsRemaining -= 1;
+    nextSnapshot.lastSequence += 1;
+
+    nextSnapshot.city.buildings.push({
+      buildingId: newBuildingId,
+      type: buildTool,
+      x,
+      y,
+      footprint: { ...catalog.footprint },
+      level: 1,
+      status: 'active',
+      assignedWorkers: autoAssigned,
+      maxWorkers: meta.maxWorkers,
+      outputPerTurn: { ...catalog.outputPerTurn },
+      upkeepPerTurn: catalog.upkeepPerTurn,
+    });
+
+    if (autoAssigned > 0) {
+      const workerNum = nextSnapshot.city.employees.length + 1;
+      nextSnapshot.city.employees.push({
+        employeeId: `e-local-${workerNum}`,
+        name: `CoE Dev #${workerNum}`,
+        role: buildTool === 'research_lab' ? 'Researcher' : 'Engineer',
+        state: 'commuting',
+        assignedBuildingId: newBuildingId,
+        targetBuildingId: newBuildingId,
+        skill: 60,
+        energy: 92,
+        happiness: 84,
+        stress: 12,
+        salary: 10,
+      });
+    }
+
+    const validated = TechEmpireV1.Snapshot.parse(nextSnapshot);
+    set({
+      state: validated,
+      selectedBuildingId: newBuildingId,
+      selectedTile: { x, y },
+      selectedEmployeeId: null,
+      buildTool: null,
+      notice: {
+        kind: 'success',
+        text: `สร้าง ${meta.labelTh} ที่ (${x},${y}) สำเร็จ (-${catalog.cost.money}G, -1 AP${autoAssigned > 0 ? `, จัดพนักงานอัตโนมัติ ${autoAssigned} คน` : ''})`,
+      },
+      actionLog: [
+        `BUILD ${buildTool} @ (${x},${y}) · -${catalog.cost.money}G · auto-assign ${autoAssigned}`,
+        ...actionLog.slice(0, 14),
+      ],
+    });
+  },
+
+  expandMapLocal: (direction) => {
+    const { state, actionLog } = get();
+    if (!('city' in state)) return;
+    if (state.room.status === 'finished') {
+      set({ notice: { kind: 'error', text: 'เกมจบแล้ว ไม่สามารถขยายพื้นที่ได้' } });
+      return;
+    }
+
+    const { map } = state.city;
+    if (direction === 'right' && map.width >= MAP_MAX_WIDTH) {
+      set({ notice: { kind: 'error', text: `ขยายความกว้างได้สูงสุด ${MAP_MAX_WIDTH} ช่อง` } });
+      return;
+    }
+    if (direction === 'down' && map.height >= MAP_MAX_HEIGHT) {
+      set({ notice: { kind: 'error', text: `ขยายความสูงได้สูงสุด ${MAP_MAX_HEIGHT} ช่อง` } });
+      return;
+    }
+
+    const cost = getMapExpansionCost(map);
+    if (state.turn.actionPointsRemaining < 1) {
+      set({ notice: { kind: 'error', text: 'AP ไม่พอสำหรับขยายแผนที่ (INSUFFICIENT_AP)' } });
+      return;
+    }
+    if (state.city.company.resources.money < cost) {
+      set({
+        notice: {
+          kind: 'error',
+          text: `เงินทุนไม่พอขยายแผนที่ (ต้องใช้ ${cost}G · INSUFFICIENT_RESOURCES)`,
+        },
+      });
+      return;
+    }
+
+    const next = structuredClone(state);
+    const oldW = next.city.map.width;
+    const oldH = next.city.map.height;
+    const tileByKey = new Map(next.city.map.tiles.map((t) => [`${t.x},${t.y}`, t]));
+
+    if (direction === 'right') {
+      const hasRightCoast = Array.from({ length: oldH }).some(
+        (_, y) => tileByKey.get(`${oldW - 1},${y}`)?.terrain === 'coast',
+      );
+      next.city.map.width = oldW + 1;
+
+      for (let y = 0; y < oldH; y += 1) {
+        const prevEdge = tileByKey.get(`${oldW - 1},${y}`);
+        const prevInner = tileByKey.get(`${oldW - 2},${y}`);
+        if (hasRightCoast && prevEdge) {
+          // Push coastline east so the purchased strip becomes buildable land (or road continuation)
+          const oldTerrain = prevEdge.terrain;
+          if (oldTerrain === 'coast') {
+            prevEdge.terrain = prevInner?.terrain === 'road' ? 'road' : 'land';
+          }
+          next.city.map.tiles.push({
+            x: oldW,
+            y,
+            terrain: oldTerrain === 'coast' ? 'coast' : 'land',
+          });
+        } else {
+          next.city.map.tiles.push({
+            x: oldW,
+            y,
+            terrain: prevEdge?.terrain === 'road' ? 'road' : 'land',
+          });
+        }
+      }
+    } else {
+      next.city.map.height = oldH + 1;
+      for (let x = 0; x < oldW; x += 1) {
+        const above = tileByKey.get(`${x},${oldH - 1}`);
+        const newTerrain =
+          above?.terrain === 'coast'
+            ? 'coast'
+            : above?.terrain === 'road'
+              ? 'road'
+              : 'land';
+        next.city.map.tiles.push({ x, y: oldH, terrain: newTerrain });
+      }
+    }
+
+    next.city.company.resources.money -= cost;
+    next.turn.actionPointsRemaining -= 1;
+    next.lastSequence += 1;
+
+    const validated = TechEmpireV1.Snapshot.parse(next);
+    const dirLabel = direction === 'right' ? 'ด้านขวา (+1 คอลัมน์)' : 'ด้านล่าง (+1 แถว)';
+    set({
+      state: validated,
+      notice: {
+        kind: 'success',
+        text: `ซื้อที่ดินขยายแผนที่${dirLabel} เป็น ${validated.city.map.width}×${validated.city.map.height} สำเร็จ (-${cost}G, -1 AP)`,
+      },
+      actionLog: [
+        `EXPAND_MAP ${direction} → ${validated.city.map.width}x${validated.city.map.height} (-${cost}G)`,
+        ...actionLog.slice(0, 14),
+      ],
+    });
+  },
+
+  repairBuildingLocal: (buildingId) => {
+    const { state, actionLog } = get();
+    if (!('city' in state)) return;
+    if (state.room.status === 'finished') return;
+
+    const target = state.city.buildings.find((b) => b.buildingId === buildingId);
+    if (!target || target.status !== 'damaged') return;
+
+    const repairCost = target.repairCost ?? 60;
+    if (state.turn.actionPointsRemaining < 1) {
+      set({ notice: { kind: 'error', text: 'AP ไม่พอสำหรับซ่อมแซมอาคาร (INSUFFICIENT_AP)' } });
+      return;
+    }
+    if (state.city.company.resources.money < repairCost) {
+      set({
+        notice: {
+          kind: 'error',
+          text: `เงินทุนไม่พอซ่อมแซม (ต้องใช้ ${repairCost}G · INSUFFICIENT_RESOURCES)`,
+        },
+      });
+      return;
+    }
+
+    const next = structuredClone(state);
+    const b = next.city.buildings.find((item) => item.buildingId === buildingId);
+    if (!b) return;
+    b.status = 'repair';
+    delete b.repairCost;
+    next.city.company.resources.money -= repairCost;
+    next.turn.actionPointsRemaining -= 1;
+    next.lastSequence += 1;
+
+    const validated = TechEmpireV1.Snapshot.parse(next);
+    set({
+      state: validated,
+      notice: {
+        kind: 'success',
+        text: `เริ่มซ่อมแซม ${BUILDING_META[b.type].labelTh} (-${repairCost}G, -1 AP) จะกลับมาทำงานในเทิร์นถัดไป`,
+      },
+      actionLog: [`REPAIR ${b.buildingId} (-${repairCost}G)`, ...actionLog.slice(0, 14)],
+    });
+  },
+
+  endTurnLocal: () => {
+    const { state, actionLog } = get();
+    if (!('city' in state)) return;
+    if (state.room.status === 'finished') {
+      set({ notice: { kind: 'info', text: 'เกมจบรอบสุดท้ายแล้ว กดปุ่มรีเซ็ตเพื่อเริ่มใหม่ได้ครับ' } });
+      return;
+    }
+
+    const next = structuredClone(state);
+    const res = next.city.company.resources;
+
+    let revenue = 0;
+    let upkeep = 0;
+    let salaryTotal = 0;
+
+    for (const b of next.city.buildings) {
+      if (b.status === 'active') {
+        revenue += b.outputPerTurn.money ?? 0;
+        res.rawMaterials += b.outputPerTurn.rawMaterials ?? 0;
+        res.researchPoints += b.outputPerTurn.researchPoints ?? 0;
+        res.components += b.outputPerTurn.components ?? 0;
+        res.data += b.outputPerTurn.data ?? 0;
+        res.influence += b.outputPerTurn.influence ?? 0;
+        upkeep += b.upkeepPerTurn;
+      } else if (b.status === 'construction' || b.status === 'repair') {
+        b.status = 'active';
+      }
+    }
+
+    for (const emp of next.city.employees) {
+      salaryTotal += emp.salary;
+      if (emp.state === 'commuting') {
+        emp.state = 'working';
+      }
+    }
+
+    const netIncome = revenue - upkeep - salaryTotal;
+    res.money = Math.max(0, res.money + netIncome);
+    next.city.company.netIncomeLastTurn = netIncome;
+
+    // Advance active research progress if any
+    if (next.city.research.activeResearch) {
+      const ar = next.city.research.activeResearch;
+      ar.progress = Math.min(100, ar.progress + 20);
+      ar.turnsRemaining = Math.max(0, ar.turnsRemaining - 1);
+      if (ar.progress >= 100 || ar.turnsRemaining === 0) {
+        if (!next.city.research.unlockedTechIds.includes(ar.techId)) {
+          next.city.research.unlockedTechIds.push(ar.techId);
+        }
+        delete next.city.research.activeResearch;
+      }
+    }
+
+    // Advance disasters
+    next.activeEvents = next.activeEvents
+      .map((ev) => ({ ...ev, remainingTurns: ev.remainingTurns - 1 }))
+      .filter((ev) => ev.remainingTurns > 0);
+    if (next.activeEvents.length === 0) {
+      for (const emp of next.city.employees) {
+        if (emp.state === 'evacuating') emp.state = 'working';
+      }
+    }
+
+    // Update turn & room status
+    const isLastTurn = next.turn.turnNumber >= next.turn.maxTurns;
+    if (isLastTurn) {
+      next.room.status = 'finished';
+      next.turn.phase = 'finished';
+      next.turn.endsAt = null;
+      next.turn.actionPointsRemaining = 0;
+    } else {
+      next.turn.turnNumber += 1;
+      next.turn.turnId = `t${next.turn.turnNumber}`;
+      next.turn.phase = 'planning';
+      next.turn.actionPointsRemaining = next.turn.actionPointsMax;
+      const nowIso = new Date().toISOString();
+      next.turn.serverTime = nowIso;
+      next.turn.endsAt = new Date(Date.now() + next.room.turnDurationSec * 1000).toISOString();
+    }
+
+    // Update self leaderboard & history
+    const valuation =
+      res.money +
+      next.city.buildings.length * 320 +
+      res.researchPoints * 15 +
+      res.components * 40 +
+      next.city.map.width * next.city.map.height * 20;
+    const totalScore = Math.min(
+      100,
+      Math.round(
+        next.city.buildings.length * 8 +
+          res.researchPoints * 0.8 +
+          next.city.research.unlockedTechIds.length * 10 +
+          Math.min(25, res.money / 100),
+      ),
+    );
+
+    const selfRow = next.leaderboard.find((r) => r.playerId === next.self.playerId);
+    if (selfRow) {
+      selfRow.cash = res.money;
+      selfRow.valuation = valuation;
+      selfRow.totalScore = totalScore;
+      selfRow.techCount = next.city.research.unlockedTechIds.length;
+    }
+    next.leaderboard.sort((a, b) => b.totalScore - a.totalScore);
+    next.leaderboard.forEach((row, index) => {
+      row.rank = index + 1;
+    });
+
+    next.history.push({
+      turnNumber: next.turn.turnNumber,
+      totalScore,
+      cash: res.money,
+      valuation,
+      researchPoints: res.researchPoints,
+    });
+    next.lastSequence += 1;
+
+    const validated = TechEmpireV1.Snapshot.parse(next);
+    set({
+      state: validated,
+      buildTool: null,
+      notice: {
+        kind: 'success',
+        text: isLastTurn
+          ? `จบการแข่งขันครบ ${validated.turn.maxTurns} เทิร์น! คะแนนรวม ${totalScore} pts`
+          : `เข้าสู่ Turn ${validated.turn.turnNumber}/${validated.turn.maxTurns} · รายได้สุทธิ ${netIncome >= 0 ? '+' : ''}${netIncome}G · รีเซ็ต AP ${validated.turn.actionPointsRemaining}/${validated.turn.actionPointsMax}`,
+      },
+      actionLog: [
+        `END_TURN → Turn ${validated.turn.turnNumber} (Net ${netIncome >= 0 ? '+' : ''}${netIncome}G)`,
+        ...actionLog.slice(0, 14),
+      ],
+    });
+  },
+
+  toggleReadyLocal: () => {
+    const { state, actionLog } = get();
+    if ('city' in state) return;
+    const next = structuredClone(state);
+    const selfPlayer = next.players.find((p) => p.playerId === next.self.playerId);
+    if (!selfPlayer) return;
+    selfPlayer.isReady = !selfPlayer.isReady;
+    next.lastSequence += 1;
+    const validated = TechEmpireV1.Lobby.parse(next);
+    set({
+      state: validated,
+      notice: {
+        kind: 'info',
+        text: `SET_READY → ${selfPlayer.isReady ? 'พร้อมเริ่มเกม' : 'ยังไม่พร้อม'} (Fixture Local)`,
+      },
+      actionLog: [`SET_READY (${selfPlayer.isReady})`, ...actionLog.slice(0, 14)],
+    });
+  },
+
+  startFromLobbyLocal: () => {
+    get().loadFixture('starter');
+  },
+}));
