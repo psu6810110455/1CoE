@@ -149,23 +149,27 @@ export function NpcPixelSprite({
     );
   }
 
-  const spriteStyle: SpriteCSSProperties = {
-    width: sizePx,
-    height: sizePx,
-    '--sprite-w': `${sizePx}px`,
-    backgroundImage: `url("${url}")`,
-    backgroundSize: `${sizePx * 4}px ${sizePx}px`,
-    backgroundRepeat: 'no-repeat',
-  };
-
   return (
     <div
       role="img"
       aria-label={`${role} ${state}`}
-      className={`pixelated shrink-0 ${animated ? 'animate-sprite-4' : ''}`}
-      style={spriteStyle}
+      className="relative shrink-0 overflow-hidden select-none"
+      style={{ width: sizePx, height: sizePx }}
     >
-      <img src={url} alt="" className="hidden" onError={() => setFailedUrl(url)} />
+      <img
+        src={url}
+        alt={`${role} ${state}`}
+        draggable={false}
+        onError={() => setFailedUrl(url)}
+        className={`pixelated block h-full max-w-none select-none ${
+          animated ? 'animate-strip-4' : ''
+        }`}
+        style={{
+          width: '400%',
+          animationDuration: animated ? (state === 'evacuating' ? '480ms' : '680ms') : undefined,
+          animationDelay: animated ? `-${(seedIndex * 170) % 680}ms` : undefined,
+        }}
+      />
     </div>
   );
 }

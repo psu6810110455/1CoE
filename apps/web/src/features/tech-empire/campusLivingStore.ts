@@ -78,6 +78,7 @@ export interface NpcLivingState {
   employeeId: string;
   mode:
     | 'work'
+    | 'work_patrol'
     | 'break_commute'
     | 'break_at_venue'
     | 'break_return'
@@ -91,6 +92,8 @@ export interface NpcLivingState {
   statusText: string;
   phaseEndsAt: number;
   nextBreakAt: number;
+  nextPatrolAt: number;
+  patrolStep: number;
 }
 
 export interface CampusVehicle {
@@ -473,7 +476,9 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
                   ? 'กำลังอพยพด่วนจากเหตุภัยพิบัติ!'
                   : 'กำลังเดินทางภายในแคมปัส',
           phaseEndsAt: 0,
-          nextBreakAt: now + 9000 + ((idx * 4700) % 11000),
+          nextBreakAt: now + 6500 + ((idx * 3900) % 9000),
+          nextPatrolAt: now + 1200 + ((idx * 900) % 2400),
+          patrolStep: idx % 4,
         };
       }
     });
@@ -626,6 +631,8 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
         ...(npcRoutines[emp.employeeId] ?? {
           employeeId: emp.employeeId,
           nextBreakAt: Date.now() + 14000,
+          nextPatrolAt: Date.now() + 2500,
+          patrolStep: idx % 4,
         }),
         mode: 'dusk_commute',
         x: road ? road.x + 0.5 : anchor.x,
@@ -690,6 +697,8 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
             ...(cur.npcRoutines[emp.employeeId] ?? {
               employeeId: emp.employeeId,
               nextBreakAt: Date.now() + 14000,
+              nextPatrolAt: Date.now() + 2500,
+              patrolStep: idx % 4,
             }),
             mode: 'dawn_arrive',
             x: anchor.x,
@@ -738,7 +747,9 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
         venueId: undefined,
         statusText: 'กำลังปฏิบัติงานวันใหม่ที่อาคารประจำ',
         phaseEndsAt: 0,
-        nextBreakAt: now + 12000 + ((idx * 4300) % 9000),
+        nextBreakAt: now + 8000 + ((idx * 3500) % 8000),
+        nextPatrolAt: now + 1500 + ((idx * 800) % 2200),
+        patrolStep: idx % 4,
       };
     });
 
@@ -854,7 +865,24 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
           emote: 'code',
           statusText: 'กำลังปฏิบัติงานที่อาคารประจำ',
           phaseEndsAt: 0,
-          nextBreakAt: now + 13000 + ((idx * 3700) % 8000),
+          nextBreakAt: now + 11000 + ((idx * 3700) % 8000),
+          nextPatrolAt: now + 2000 + ((idx * 600) % 1800),
+        };
+        return;
+      }
+
+      if (cur.mode === 'work_patrol' && now >= cur.phaseEndsAt) {
+        dirty = true;
+        nextRoutines[emp.employeeId] = {
+          ...cur,
+          mode: 'work',
+          emote: emp.state === 'resting' ? 'coffee' : 'code',
+          statusText:
+            emp.state === 'commuting'
+              ? 'กำลังประสานงานระหว่างอาคาร'
+              : 'กำลังปฏิบัติงานที่อาคารประจำ',
+          phaseEndsAt: 0,
+          nextPatrolAt: now + 2100 + ((idx * 700) % 1600),
         };
         return;
       }
@@ -888,7 +916,54 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
           y: midRoad ? midRoad.y + 0.5 : (anchor.y + venue.y + 0.5) / 2,
           emote: meta.breakEmote,
           statusText: `กำลังเดินไปพักเบรกที่ ${meta.labelTh}`,
-          phaseEndsAt: now + 2200,
+          phaseEndsAt: now + 2000,
+        };
+        return;
+      }
+
+      // Active Work Patrol: walk between stations around assigned building / nearby road
+      if (cur.mode === 'work' && now >= (cur.nextPatrolAt ?? 0)) {
+        const nextStep = ((cur.patrolStep ?? 0) + 1) % 4;
+        const b =
+          snapshot.city.buildings.find((item) => item.buildingId === emp.assignedBuildingId) ??
+          snapshot.city.buildings.find((item) => item.buildingId === emp.targetBuildingId) ??
+          snapshot.city.buildings[0];
+
+        let targetX = anchor.x;
+        let targetY = anchor.y;
+        let patrolText = 'กำลังเดินตรวจงานรอบอาคาร';
+
+        if (emp.state === 'commuting' && roads.length > 0) {
+          const roadNode = roads[(nextStep + idx) % roads.length];
+          targetX = roadNode.x + 0.5;
+          targetY = roadNode.y + 0.5;
+          patrolText = 'กำลังเดินประสานงานบนถนนแคมปัส';
+        } else if (b) {
+          const cx = b.x + b.footprint.w * 0.5;
+          const cy = b.y + b.footprint.h * 0.5;
+          const spreadX = b.footprint.w > 1 ? 0.55 : 0.28;
+          const waypoints: Array<[number, number, string]> = [
+            [cx - spreadX, cy + 0.26, 'กำลังตรวจเช็กอุปกรณ์ฝั่งซ้าย'],
+            [cx + spreadX, cy + 0.28, 'กำลังประสานงานฝั่งขวา'],
+            [cx, cy + 0.42, 'กำลังเดินหน้าอาคารตรวจงาน'],
+            [cx - spreadX * 0.45, cy + 0.14, 'กำลังกลับไปทำงานที่จุดประจำ'],
+          ];
+          const [wx, wy, label] = waypoints[nextStep];
+          targetX = Math.max(0.3, Math.min(snapshot.city.map.width - 0.3, wx));
+          targetY = Math.max(0.3, Math.min(snapshot.city.map.height - 0.3, wy));
+          patrolText = label;
+        }
+
+        dirty = true;
+        nextRoutines[emp.employeeId] = {
+          ...cur,
+          mode: 'work_patrol',
+          x: targetX,
+          y: targetY,
+          emote: 'code',
+          statusText: patrolText,
+          phaseEndsAt: now + 1350,
+          patrolStep: nextStep,
         };
       }
     });

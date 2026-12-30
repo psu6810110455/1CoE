@@ -1031,7 +1031,8 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             const spriteState: TechEmpireV1.Employee['state'] =
               employee.state === 'evacuating'
                 ? 'evacuating'
-                : routine?.mode === 'break_commute' ||
+                : routine?.mode === 'work_patrol' ||
+                    routine?.mode === 'break_commute' ||
                     routine?.mode === 'break_return' ||
                     routine?.mode === 'dusk_commute' ||
                     routine?.mode === 'dawn_arrive'
