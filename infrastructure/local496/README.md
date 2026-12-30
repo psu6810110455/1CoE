@@ -120,3 +120,10 @@ $test = './infrastructure/local496/service-test.ps1'
 ```
 
 คำสั่ง clean ลบ namespace ทดสอบทั้งชุด ตรวจรายการก่อนลบทุกครั้ง
+
+## ผลก่อนปรับ Backend และการทดสอบฐานข้อมูล
+
+ดู [กราฟ P95 และอัตราตอบกลับ](performance.md) จากผลเดิม 8 รอบ รวม 4,580 คำสั่ง จำนวน error ของคำสั่งแยกจาก readiness timeout
+ใช้ PowerShell 7 เรียก `./infrastructure/local496/chart.ps1` จาก root เพื่อสร้างกราฟใหม่ หลังปรับ Backend ให้เก็บผลครบทุกเงื่อนไขด้วยรูปแบบเดียวกับ results.csv แล้วเพิ่ม `-After ./after.csv` ห้ามเปลี่ยน CPU หรือจังหวะส่งระหว่างคู่ที่เทียบกัน
+
+ใช้ `./infrastructure/local496/test-data.ps1` เมื่อ Docker Desktop Kubernetes มี image postgres:16-alpine และ redis:7-alpine ในเครื่องแล้ว สคริปต์สร้าง namespace และรหัสผ่านชั่วคราว ตรวจ SQL transaction กับ Redis SET/GET ผ่าน ClusterIP แล้วลบ namespace เมื่อจบ การทดสอบนี้ยังไม่ได้เชื่อม Socket.IO ข้าม Pod
