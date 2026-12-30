@@ -34,24 +34,43 @@ type TypedClientSocket = Socket<
 async function createIsolatedTestPool(connectionString: string) {
   const schemaName = `te_it_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
   const adminPool = new Pool({ connectionString, max: 2 });
-  await adminPool.query(`CREATE SCHEMA ${schemaName}`);
-
-  const pool = new Pool({
-    connectionString,
-    max: 6,
-    options: `-c search_path=${schemaName},public`,
-  });
-
-  // Initialize baseline + Tech Empire tables strictly inside the temporary schema.
-  await initPostgresSchema(pool);
+  let pool: Pool | null = null;
+  let schemaCreated = false;
+  let cleanedUp = false;
 
   async function cleanup() {
-    await pool.end();
-    await adminPool.query(`DROP SCHEMA IF EXISTS ${schemaName} CASCADE`);
-    await adminPool.end();
+    if (cleanedUp) return;
+    cleanedUp = true;
+    try {
+      if (pool) {
+        await pool.end().catch(() => undefined);
+      }
+      if (schemaCreated) {
+        await adminPool.query(`DROP SCHEMA IF EXISTS ${schemaName} CASCADE`).catch(() => undefined);
+      }
+    } finally {
+      await adminPool.end().catch(() => undefined);
+    }
   }
 
-  return { pool, schemaName, cleanup };
+  try {
+    await adminPool.query(`CREATE SCHEMA ${schemaName}`);
+    schemaCreated = true;
+
+    // Strictly isolate search_path to the temporary schema only (no fallback to public).
+    pool = new Pool({
+      connectionString,
+      max: 6,
+      options: `-c search_path=${schemaName}`,
+    });
+
+    // Initialize baseline + Tech Empire tables strictly inside the temporary schema.
+    await initPostgresSchema(pool);
+    return { pool, schemaName, cleanup };
+  } catch (err) {
+    await cleanup();
+    throw err;
+  }
 }
 
 function connectClient(baseUrl: string, roomSessionToken: string): Promise<TypedClientSocket> {
