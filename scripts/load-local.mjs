@@ -14,9 +14,10 @@ const { io } = createRequire(new URL('../apps/web/package.json', import.meta.url
 const host = '127.0.0.1';
 const round = (x) => Math.round(x * 100) / 100;
 async function run(n) {
-  const pod = process.argv.includes('--local-pod');
+  const multi = process.argv.includes('--multi-pod');
+  const pod = multi || process.argv.includes('--local-pod');
   const spacingMs = process.argv.includes('--stagger') ? 40 : 0;
-  const turns = pod ? (process.argv.includes('--service-test') ? 30 : 90) : 3;
+  const turns = pod && !multi ? (process.argv.includes('--service-test') ? 30 : 90) : 3;
   const server = pod
     ? null
     : fork(new URL('./load-server.mjs', import.meta.url), [], {
@@ -32,7 +33,7 @@ async function run(n) {
     const [port] = pod
       ? [19496]
       : await once(server, 'message', { signal: globalThis.AbortSignal.timeout(15000) });
-    const url = 'http://' + host + ':' + port;
+    const url = (i) => 'http://' + host + ':' + (multi ? 19501 + (i % 3) : port);
     for (let i = 0; i < n; i++) {
       const create = i === 0;
       const body = {
@@ -43,7 +44,7 @@ async function run(n) {
           : {}),
       };
       const r = await globalThis.fetch(
-        url + '/api/rooms' + (create ? '' : '/' + sessions[0].state.room.roomCode + '/join'),
+        url(i) + '/api/rooms' + (create ? '' : '/' + sessions[0].state.room.roomCode + '/join'),
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -57,7 +58,7 @@ async function run(n) {
     const roomId = sessions[0].state.room.roomId;
     await Promise.all(
       sessions.map(async ({ roomSessionToken }, i) => {
-        const s = io(url, {
+        const s = io(url(i), {
           path: v.socketPath,
           transports: ['websocket'],
           auth: { roomSessionToken },
@@ -133,6 +134,7 @@ async function run(n) {
         errors,
         errorPct: round((100 * errors) / attempts),
         p50Ms: q(0.5),
+        overWebTimeout: times.filter((ms) => ms >= 8000).length,
         p95Ms: q(0.95),
         maxMs: q(1),
         seconds: round(elapsed / 1000),
