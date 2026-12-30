@@ -46,3 +46,4 @@ Both runs completed all games and passed the Pod deletion and recovery test. 560
 Separate local Edge smoke test with memory storage used a host and a guest in independent browsers. Projector QR decoded to a loopback join URL. Guest joined by link, reloaded and resumed. Both sockets were closed deliberately and reconnected. Both reached final results after three turns. Score page scroll width matched viewport width at 1440 and 390 pixels. A physical phone and external routing still need verification.
 
 **Follow-up for #16.** A failed cluster socket lookup currently returns false. The disconnect path can then set a player to reconnecting or offline even if another Pod still has a socket. Test a Redis interruption during cross-Pod reconnect and distinguish lookup failure from confirmed absence before persisting offline status.
+[Architecture and FinOps](architecture-finops.md) · [Offline performance dashboard](performance-dashboard.html)
