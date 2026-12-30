@@ -2,8 +2,8 @@ services:
   - type: web
     name: coe-life-api
     runtime: docker
-    rootDir: apps/api
-    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerfilePath: ./apps/api/Dockerfile
     region: singapore
     plan: free
     healthCheckPath: /api/health

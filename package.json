@@ -8,6 +8,11 @@
   ],
   "scripts": {
     "prepare": "husky",
+    "predev": "npm run build -w @1coe/shared",
+    "predev:api": "npm run build -w @1coe/shared",
+    "predev:web": "npm run build -w @1coe/shared",
+    "pretypecheck": "npm run build -w @1coe/shared",
+    "test:socket": "node --test scripts/socket-proxy.test.mjs",
     "dev": "concurrently -n shared,api,web -c cyan,green,magenta \"npm run dev -w @1coe/shared\" \"npm run dev -w @1coe/api\" \"npm run dev -w @1coe/web\"",
     "dev:api": "npm run dev -w @1coe/api",
     "dev:web": "npm run dev -w @1coe/web",

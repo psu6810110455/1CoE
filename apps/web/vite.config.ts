@@ -13,6 +13,7 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       allowedHosts: true,
       proxy: {
+        '/api/socket.io': { target: apiProxyTarget, changeOrigin: true, ws: true },
         '/api': {
           target: apiProxyTarget,
           changeOrigin: true,
