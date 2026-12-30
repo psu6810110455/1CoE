@@ -1,6 +1,7 @@
 import { TechEmpireV1 } from '@1coe/shared';
 import { create } from 'zustand';
 import { getFixtureByMode, type FixtureMode } from './fixtures';
+import { playPixelSfx } from './pixelAudio';
 import {
   clearStoredRoomSession,
   createRoomApi,
@@ -21,6 +22,22 @@ import {
 } from './socketClient';
 
 export type SessionMode = 'live' | 'sandbox';
+export type TimeOfDay = 'day' | 'evening' | 'night';
+
+export interface FloatingFeedback {
+  id: string;
+  x: number;
+  y: number;
+  text: string;
+  tone: 'amber' | 'cyan' | 'emerald' | 'indigo' | 'rose';
+}
+
+export interface PixelToast {
+  id: string;
+  title: string;
+  detail: string;
+  tone: 'info' | 'success' | 'warning' | 'error';
+}
 
 export interface PlacementCheck {
   valid: boolean;
@@ -169,6 +186,12 @@ interface TechEmpireStore {
   buildTool: TechEmpireV1.Building['type'] | null;
   zoom: number;
   showCoords: boolean;
+  showEmotes: boolean;
+  timeOfDay: TimeOfDay;
+  sfxEnabled: boolean;
+  focusedTarget: { kind: 'building' | 'employee'; id: string; nonce: number } | null;
+  floatingTexts: FloatingFeedback[];
+  toasts: PixelToast[];
   notice: { kind: 'info' | 'success' | 'error'; text: string } | null;
   actionLog: string[];
 
@@ -178,9 +201,21 @@ interface TechEmpireStore {
   selectTile: (x: number, y: number) => void;
   selectBuilding: (buildingId: string | null) => void;
   selectEmployee: (employeeId: string | null) => void;
+  focusTarget: (kind: 'building' | 'employee', id: string) => void;
   setBuildTool: (tool: TechEmpireV1.Building['type'] | null) => void;
   setZoom: (zoom: number) => void;
   toggleCoords: () => void;
+  toggleEmotes: () => void;
+  cycleTimeOfDay: () => void;
+  toggleSfx: () => void;
+  dismissToast: (id: string) => void;
+  pushFloatingText: (
+    x: number,
+    y: number,
+    text: string,
+    tone: FloatingFeedback['tone'],
+  ) => void;
+  pushToast: (title: string, detail: string, tone: PixelToast['tone']) => void;
 
   // Live Multiplayer (A-002)
   createLiveRoom: (input: TechEmpireV1.CreateRoom) => Promise<void>;
@@ -200,6 +235,7 @@ interface TechEmpireStore {
   // Sandbox-only helpers (hidden in Live M2)
   expandMapLocal: (direction: 'right' | 'down') => void;
   repairBuildingLocal: (buildingId: string) => void;
+  toggleBuildingPauseLocal: (buildingId: string) => void;
 }
 
 const initialFixtureMode: FixtureMode = 'campus';
@@ -333,6 +369,12 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
     buildTool: null,
     zoom: 1,
     showCoords: true,
+    showEmotes: true,
+    timeOfDay: 'day',
+    sfxEnabled: true,
+    focusedTarget: null,
+    floatingTexts: [],
+    toasts: [],
     notice: {
       kind: 'info',
       text: 'เลือกสร้างห้องใหม่ / เข้าห้องด้วยรหัส 6 ตัว หรือสลับไปโหมด Fixture Sandbox เพื่อทดสอบแบบออฟไลน์',
@@ -438,7 +480,58 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
     },
 
     toggleCoords: () => {
+      playPixelSfx('click', get().sfxEnabled);
       set((s) => ({ showCoords: !s.showCoords }));
+    },
+
+    toggleEmotes: () => {
+      playPixelSfx('click', get().sfxEnabled);
+      set((s) => ({ showEmotes: !s.showEmotes }));
+    },
+
+    cycleTimeOfDay: () => {
+      playPixelSfx('click', get().sfxEnabled);
+      const order: TimeOfDay[] = ['day', 'evening', 'night'];
+      const current = get().timeOfDay;
+      const next = order[(order.indexOf(current) + 1) % order.length];
+      set({ timeOfDay: next });
+    },
+
+    toggleSfx: () => {
+      const next = !get().sfxEnabled;
+      set({ sfxEnabled: next });
+      if (next) playPixelSfx('click', true);
+    },
+
+    focusTarget: (kind, id) => {
+      playPixelSfx('click', get().sfxEnabled);
+      set({ focusedTarget: { kind, id, nonce: Date.now() } });
+    },
+
+    dismissToast: (id) => {
+      set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+    },
+
+    pushFloatingText: (x, y, text, tone) => {
+      const id = `ft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      set((s) => ({
+        floatingTexts: [...s.floatingTexts.slice(-6), { id, x, y, text, tone }],
+      }));
+      window.setTimeout(() => {
+        set((s) => ({
+          floatingTexts: s.floatingTexts.filter((item) => item.id !== id),
+        }));
+      }, 1500);
+    },
+
+    pushToast: (title, detail, tone) => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      set((s) => ({
+        toasts: [{ id, title, detail, tone }, ...s.toasts.slice(0, 3)],
+      }));
+      window.setTimeout(() => {
+        set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+      }, 4200);
     },
 
     createLiveRoom: async (input) => {
@@ -657,6 +750,8 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
 
       const check = checkBuildingPlacement(state, buildTool, x, y);
       if (!check.valid) {
+        playPixelSfx('error', get().sfxEnabled);
+        get().pushToast('BUILD BLOCKED', check.reason ?? 'ไม่สามารถสร้างบนตำแหน่งนี้ได้', 'error');
         set({
           notice: { kind: 'error', text: check.reason ?? 'ไม่สามารถสร้างบนตำแหน่งนี้ได้' },
         });
@@ -677,7 +772,12 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
           `BUILD ${buildTool} @ (${x},${y})`,
         );
         if (ok) {
+          playPixelSfx('build', get().sfxEnabled);
+          get().pushFloatingText(x, y, `-${TechEmpireV1.buildingCatalog[buildTool].cost.money}G`, 'amber');
+          get().pushToast('BUILT', `${BUILDING_META[buildTool].labelTh} @ (${x},${y})`, 'success');
           set({ buildTool: null });
+        } else {
+          playPixelSfx('error', get().sfxEnabled);
         }
         return;
       }
@@ -733,6 +833,13 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
       }
 
       const validated = TechEmpireV1.Snapshot.parse(nextSnapshot);
+      playPixelSfx('build', get().sfxEnabled);
+      get().pushFloatingText(x, y, `Built! -${catalog.cost.money}G`, 'amber');
+      get().pushToast(
+        'BUILDING CONSTRUCTED',
+        `${meta.labelTh} @ (${x},${y}) · -${catalog.cost.money}G`,
+        'success',
+      );
       set({
         state: validated,
         selectedBuildingId: newBuildingId,
@@ -1004,6 +1111,23 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
       next.lastSequence += 1;
 
       const validated = TechEmpireV1.Snapshot.parse(next);
+      playPixelSfx('endTurn', get().sfxEnabled);
+      const firstBuilding = validated.city.buildings[0];
+      if (firstBuilding) {
+        get().pushFloatingText(
+          firstBuilding.x,
+          firstBuilding.y,
+          `${netIncome >= 0 ? '+' : ''}${netIncome}G`,
+          netIncome >= 0 ? 'emerald' : 'rose',
+        );
+      }
+      get().pushToast(
+        isLastTurn ? 'MATCH FINISHED' : `DAY ${validated.turn.turnNumber} STARTED`,
+        isLastTurn
+          ? `คะแนนรวม ${totalScore} pts`
+          : `Net ${netIncome >= 0 ? '+' : ''}${netIncome}G · AP ${validated.turn.actionPointsRemaining}/${validated.turn.actionPointsMax}`,
+        'info',
+      );
       set({
         state: validated,
         buildTool: null,
@@ -1151,6 +1275,9 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
       next.lastSequence += 1;
 
       const validated = TechEmpireV1.Snapshot.parse(next);
+      playPixelSfx('repair', get().sfxEnabled);
+      get().pushFloatingText(b.x, b.y, `Repair -${repairCost}G`, 'cyan');
+      get().pushToast('REPAIR STARTED', `${BUILDING_META[b.type].labelTh} (-${repairCost}G)`, 'warning');
       set({
         state: validated,
         notice: {
@@ -1158,6 +1285,37 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
           text: `เริ่มซ่อมแซม ${BUILDING_META[b.type].labelTh} (-${repairCost}G, -1 AP) จะกลับมาทำงานในเทิร์นถัดไป`,
         },
         actionLog: appendLog(actionLog, `REPAIR ${b.buildingId} (-${repairCost}G)`),
+      });
+    },
+
+    toggleBuildingPauseLocal: (buildingId) => {
+      const { sessionMode, state, actionLog } = get();
+      if (sessionMode !== 'sandbox' || !('city' in state)) return;
+      const target = state.city.buildings.find((b) => b.buildingId === buildingId);
+      if (!target || (target.status !== 'active' && target.status !== 'paused')) return;
+
+      const next = structuredClone(state);
+      const b = next.city.buildings.find((item) => item.buildingId === buildingId);
+      if (!b) return;
+      b.status = b.status === 'active' ? 'paused' : 'active';
+      next.lastSequence += 1;
+      const validated = TechEmpireV1.Snapshot.parse(next);
+
+      playPixelSfx('click', get().sfxEnabled);
+      get().pushFloatingText(
+        b.x,
+        b.y,
+        b.status === 'paused' ? 'Paused' : 'Resumed',
+        b.status === 'paused' ? 'indigo' : 'emerald',
+      );
+      get().pushToast(
+        b.status === 'paused' ? 'BUILDING PAUSED' : 'BUILDING RESUMED',
+        `${BUILDING_META[b.type].labelTh} (${b.x},${b.y})`,
+        'info',
+      );
+      set({
+        state: validated,
+        actionLog: appendLog(actionLog, `${b.status.toUpperCase()} ${b.buildingId}`),
       });
     },
   };

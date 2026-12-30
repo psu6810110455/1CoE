@@ -4,14 +4,23 @@ import {
   ArrowDownToLine,
   ArrowRightToLine,
   CheckCircle2,
+  Coffee,
+  Footprints,
   Grid3X3,
   Hammer,
+  MessageSquare,
+  Moon,
   PauseCircle,
+  Sun,
+  Sunset,
+  Volume2,
+  VolumeX,
   Wrench,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { playPixelSfx } from './pixelAudio';
 import {
   BuildingPixelSprite,
   DisasterOverlaySprite,
@@ -22,6 +31,7 @@ import { getBuildingSprite, getTerrainSprite, getTileAnimDelayMs } from './sprit
 import {
   BUILDING_META,
   checkBuildingPlacement,
+  type FloatingFeedback,
   getMapExpansionCost,
   MAP_MAX_HEIGHT,
   MAP_MAX_WIDTH,
@@ -37,37 +47,64 @@ const STATUS_BADGE: Record<
   { label: string; icon: typeof CheckCircle2; cls: string }
 > = {
   active: {
-    label: 'Active',
+    label: 'ACTIVE',
     icon: CheckCircle2,
-    cls: 'bg-[#DCFCE7]/95 text-[#166534] border-[#86EFAC]',
+    cls: 'bg-[#ECFDF5] text-[#047857] border-[#10B981]',
   },
   construction: {
-    label: 'Build',
+    label: 'BUILD',
     icon: Hammer,
-    cls: 'bg-[#FEF3C7]/95 text-[#92400E] border-[#FCD34D]',
+    cls: 'bg-[#FFFBEB] text-[#B45309] border-[#F59E0B]',
   },
   paused: {
-    label: 'Paused',
+    label: 'PAUSED',
     icon: PauseCircle,
-    cls: 'bg-[#F1F5F9]/95 text-[#475569] border-[#CBD5E1]',
+    cls: 'bg-[#F1F5F9] text-[#475569] border-[#64748B]',
   },
   damaged: {
-    label: 'Damaged',
+    label: 'DAMAGED',
     icon: AlertTriangle,
-    cls: 'bg-[#FEE2E2]/95 text-[#B91C1C] border-[#FCA5A5]',
+    cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#EF4444]',
   },
   repair: {
-    label: 'Repair',
+    label: 'REPAIR',
     icon: Wrench,
-    cls: 'bg-[#E0F2FE]/95 text-[#0369A1] border-[#7DD3FC]',
+    cls: 'bg-[#ECFEFF] text-[#0E7490] border-[#06B6D4]',
   },
 };
 
-const EMPLOYEE_STATE_LABEL: Record<TechEmpireV1.Employee['state'], string> = {
-  working: 'กำลังทำงาน',
-  commuting: 'กำลังเดินทาง',
-  resting: 'กำลังพักผ่อน',
-  evacuating: 'กำลังอพยพ',
+const EMPLOYEE_STATE_META: Record<
+  TechEmpireV1.Employee['state'],
+  { label: string; icon: typeof Wrench; badgeCls: string }
+> = {
+  working: {
+    label: 'กำลังทำงาน',
+    icon: Wrench,
+    badgeCls: 'bg-[#10B981] text-white border-[#0F2942]',
+  },
+  commuting: {
+    label: 'กำลังเดินทาง',
+    icon: Footprints,
+    badgeCls: 'bg-[#06B6D4] text-white border-[#0F2942]',
+  },
+  resting: {
+    label: 'พักเบรก',
+    icon: Coffee,
+    badgeCls: 'bg-[#F59E0B] text-white border-[#0F2942]',
+  },
+  evacuating: {
+    label: 'อพยพด่วน',
+    icon: AlertTriangle,
+    badgeCls: 'bg-[#EF4444] text-white border-[#0F2942]',
+  },
+};
+
+const FLOAT_TONE_CLS: Record<FloatingFeedback['tone'], string> = {
+  amber: 'bg-[#F59E0B] text-[#0F2942] border-[#0F2942]',
+  cyan: 'bg-[#06B6D4] text-white border-[#0F2942]',
+  emerald: 'bg-[#10B981] text-white border-[#0F2942]',
+  indigo: 'bg-[#4F46E5] text-white border-[#0F2942]',
+  rose: 'bg-[#EF4444] text-white border-[#0F2942]',
 };
 
 const BASE_TILE_PX = 96;
@@ -80,6 +117,12 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
   const buildTool = useTechEmpireStore((s) => s.buildTool);
   const zoom = useTechEmpireStore((s) => s.zoom);
   const showCoords = useTechEmpireStore((s) => s.showCoords);
+  const showEmotes = useTechEmpireStore((s) => s.showEmotes);
+  const timeOfDay = useTechEmpireStore((s) => s.timeOfDay);
+  const sfxEnabled = useTechEmpireStore((s) => s.sfxEnabled);
+  const focusedTarget = useTechEmpireStore((s) => s.focusedTarget);
+  const floatingTexts = useTechEmpireStore((s) => s.floatingTexts);
+
   const selectTile = useTechEmpireStore((s) => s.selectTile);
   const selectBuilding = useTechEmpireStore((s) => s.selectBuilding);
   const selectEmployee = useTechEmpireStore((s) => s.selectEmployee);
@@ -87,11 +130,13 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
   const expandMapLocal = useTechEmpireStore((s) => s.expandMapLocal);
   const setZoom = useTechEmpireStore((s) => s.setZoom);
   const toggleCoords = useTechEmpireStore((s) => s.toggleCoords);
+  const toggleEmotes = useTechEmpireStore((s) => s.toggleEmotes);
+  const cycleTimeOfDay = useTechEmpireStore((s) => s.cycleTimeOfDay);
+  const toggleSfx = useTechEmpireStore((s) => s.toggleSfx);
 
   const [hoveredTile, setHoveredTile] = useState<{ x: number; y: number } | null>(null);
   const [animTick, setAnimTick] = useState(0);
 
-  // Client-side visual movement clock for NPCs (no server tilePos needed in M2)
   useEffect(() => {
     const timer = window.setInterval(() => {
       setAnimTick((prev) => (prev + 1) % 120);
@@ -143,7 +188,6 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
     };
   }, [buildTool, hoveredTile, snapshot]);
 
-  // Compute client-side visual coordinates for each NPC from state + assignedBuildingId/targetBuildingId
   const npcPositions = useMemo(() => {
     return employees.map((emp, idx) => {
       const targetBuilding =
@@ -203,19 +247,27 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
     snapshot.turn.actionPointsRemaining >= 1 &&
     snapshot.city.company.resources.money >= expandCost;
 
+  const TimeIcon = timeOfDay === 'day' ? Sun : timeOfDay === 'evening' ? Sunset : Moon;
+  const timeOverlayCls =
+    timeOfDay === 'day'
+      ? 'pt-time-day'
+      : timeOfDay === 'evening'
+        ? 'pt-time-evening'
+        : 'pt-time-night';
+
   return (
-    <div className="game-panel rounded-2xl bg-white">
-      {/* Map Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-gradient-to-r from-[#F8FAFC] to-[#EFF6FF] px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-[#0F2942]">
-            2D Tech Campus ({map.width}×{map.height}) · 64×64 Pixel Art
+    <div className="pt-panel pt-notch bg-white">
+      {/* Pixel-Tech Map Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#0F2942] bg-[#F1F5F9] px-3.5 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono-num text-xs font-black tracking-wide text-[#0F2942]">
+            CAMPUS GRID ({map.width}×{map.height})
           </span>
-          <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
-            {buildings.length} อาคาร · {employees.length} NPC
+          <span className="font-mono-num border border-[#0F2942] bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#4F46E5]">
+            {buildings.length} BLDG · {employees.length} NPC
           </span>
           {buildTool && (
-            <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#B45309]">
+            <span className="border border-[#0F2942] bg-[#06B6D4] px-2 py-0.5 text-[10px] font-black text-white">
               วาง {BUILDING_META[buildTool].labelTh}
             </span>
           )}
@@ -229,9 +281,9 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 disabled={!canAffordExpand || map.width >= MAP_MAX_WIDTH}
                 onClick={() => expandMapLocal('right')}
                 title={`ซื้อที่ดินขยายด้านขวา +1 คอลัมน์ (${expandCost}G · 1 AP)`}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-2 py-1 text-[11px] font-bold text-[#166534] transition hover:bg-[#DCFCE7] disabled:opacity-45"
+                className="pt-btn-sm inline-flex items-center gap-1 bg-[#ECFDF5] px-2 py-1 text-[10px] font-extrabold text-[#047857] disabled:opacity-45"
               >
-                <ArrowRightToLine className="h-3.5 w-3.5" />
+                <ArrowRightToLine className="h-3 w-3" />
                 <span>ขยายขวา ({expandCost}G)</span>
               </button>
               <button
@@ -239,41 +291,86 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 disabled={!canAffordExpand || map.height >= MAP_MAX_HEIGHT}
                 onClick={() => expandMapLocal('down')}
                 title={`ซื้อที่ดินขยายด้านล่าง +1 แถว (${expandCost}G · 1 AP)`}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-2 py-1 text-[11px] font-bold text-[#166534] transition hover:bg-[#DCFCE7] disabled:opacity-45"
+                className="pt-btn-sm inline-flex items-center gap-1 bg-[#ECFDF5] px-2 py-1 text-[10px] font-extrabold text-[#047857] disabled:opacity-45"
               >
-                <ArrowDownToLine className="h-3.5 w-3.5" />
+                <ArrowDownToLine className="h-3 w-3" />
                 <span>ขยายล่าง ({expandCost}G)</span>
               </button>
             </>
           )}
+
+          {/* Emote Bubbles Toggle */}
+          <button
+            type="button"
+            onClick={toggleEmotes}
+            title="สลับแสดง/ซ่อน Emote Bubbles ของพนักงาน"
+            className={`pt-btn-sm inline-flex items-center gap-1 px-2 py-1 text-[10px] font-extrabold ${
+              showEmotes ? 'bg-[#4F46E5] text-white' : 'bg-white text-[#475569]'
+            }`}
+          >
+            <MessageSquare className="h-3 w-3" />
+            <span className="hidden sm:inline">Emote</span>
+          </button>
+
+          {/* Day/Evening/Night Preview Toggle */}
+          <button
+            type="button"
+            onClick={cycleTimeOfDay}
+            title="ทดสอบสลับแสง กลางวัน / เย็น / กลางคืน"
+            className="pt-btn-sm inline-flex items-center gap-1 bg-white px-2 py-1 text-[10px] font-extrabold text-[#0F2942]"
+          >
+            <TimeIcon className="h-3 w-3 text-[#F59E0B]" />
+            <span className="hidden uppercase sm:inline">{timeOfDay}</span>
+          </button>
+
+          {/* Web Audio 8-Bit SFX Toggle */}
+          <button
+            type="button"
+            onClick={toggleSfx}
+            title="เปิด/ปิดเสียงบี๊บ 8-bit Pixel SFX"
+            className={`pt-btn-sm inline-flex items-center gap-1 px-2 py-1 text-[10px] font-extrabold ${
+              sfxEnabled ? 'bg-[#10B981] text-white' : 'bg-white text-[#64748B]'
+            }`}
+          >
+            {sfxEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+            <span className="hidden sm:inline">SFX</span>
+          </button>
+
+          {/* Coords Toggle */}
           <button
             type="button"
             onClick={toggleCoords}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
-              showCoords
-                ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]'
-                : 'border-[#E2E8F0] bg-white text-[#64748B]'
+            className={`pt-btn-sm inline-flex items-center gap-1 px-2 py-1 text-[10px] font-extrabold ${
+              showCoords ? 'bg-[#0F2942] text-[#67E8F9]' : 'bg-white text-[#475569]'
             }`}
           >
-            <Grid3X3 className="h-3.5 w-3.5" />
-            <span>พิกัด</span>
+            <Grid3X3 className="h-3 w-3" />
+            <span className="hidden sm:inline">พิกัด</span>
           </button>
+
+          {/* Zoom Controls */}
           <button
             type="button"
-            onClick={() => setZoom(zoom - 0.15)}
+            onClick={() => {
+              playPixelSfx('click', sfxEnabled);
+              setZoom(zoom - 0.15);
+            }}
             aria-label="Zoom out"
-            className="rounded-lg border border-[#E2E8F0] bg-white p-1 text-[#475569] transition hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
+            className="pt-btn-sm bg-white p-1 text-[#0F2942]"
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </button>
-          <span className="font-mono-num w-10 text-center text-[11px] font-semibold text-[#334155]">
+          <span className="font-mono-num w-9 text-center text-[10px] font-black text-[#0F2942]">
             {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
-            onClick={() => setZoom(zoom + 0.15)}
+            onClick={() => {
+              playPixelSfx('click', sfxEnabled);
+              setZoom(zoom + 0.15);
+            }}
             aria-label="Zoom in"
-            className="rounded-lg border border-[#E2E8F0] bg-white p-1 text-[#475569] transition hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
+            className="pt-btn-sm bg-white p-1 text-[#0F2942]"
           >
             <ZoomIn className="h-3.5 w-3.5" />
           </button>
@@ -281,16 +378,16 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
       </div>
 
       {/* Scrollable 2D Grid Viewport */}
-      <div className="overflow-auto bg-[#E2E8F0]/55 p-3 sm:p-5">
+      <div className="pt-panel-grid overflow-auto bg-[#E2E8F0]/60 p-3 sm:p-5">
         <div
-          className="relative mx-auto overflow-hidden rounded-2xl border-4 border-[#0F2942] bg-[#BBF7D0] shadow-[0_8px_0_rgba(15,41,66,0.2)]"
+          className="relative mx-auto overflow-hidden border-[3px] border-[#0F2942] bg-[#BBF7D0] shadow-[4px_4px_0_#0F2942]"
           style={{
             width: map.width * tileSize,
             height: map.height * tileSize,
           }}
           onMouseLeave={() => setHoveredTile(null)}
         >
-          {/* Layer 1: 64x64 Seamless Terrain Tile Layer (with 16-bitmask Road Auto-Tiling) */}
+          {/* Layer 1: 64x64 Seamless Terrain Tile Layer */}
           {Array.from({ length: map.height }).map((_, y) =>
             Array.from({ length: map.width }).map((__, x) => {
               const tile = tileLookup.get(`${x},${y}`) ?? { x, y, terrain: 'land' as const };
@@ -308,6 +405,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                     if (buildTool) {
                       void placeBuilding(x, y);
                     } else {
+                      playPixelSfx('click', sfxEnabled);
                       selectTile(x, y);
                     }
                   }}
@@ -319,8 +417,8 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   }}
                   className={`absolute overflow-hidden p-0 transition-shadow ${
                     isSelected
-                      ? 'z-5 ring-2 ring-[#1D4ED8] ring-inset'
-                      : 'hover:ring-1 hover:ring-[#1D4ED8]/60 hover:ring-inset'
+                      ? 'z-5 ring-2 ring-[#06B6D4] ring-inset'
+                      : 'hover:ring-1 hover:ring-[#0F2942]/60 hover:ring-inset'
                   }`}
                 >
                   <TerrainPixelSprite
@@ -330,7 +428,6 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                     animDelayMs={terrainDelay}
                   />
 
-                  {/* Layer 4 (per-tile): Animated Disaster Overlay Strip */}
                   {disasterType && (
                     <div className="pointer-events-none absolute inset-0 z-15">
                       <DisasterOverlaySprite type={disasterType} sizePx={tileSize} />
@@ -338,7 +435,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   )}
 
                   {showCoords && (
-                    <span className="font-mono-num pointer-events-none absolute top-0.5 left-1 rounded bg-white/75 px-1 text-[9px] font-bold text-[#0F2942]">
+                    <span className="font-mono-num pointer-events-none absolute top-0.5 left-0.5 border border-[#0F2942]/40 bg-white/85 px-1 text-[9px] font-black text-[#0F2942]">
                       {x},{y}
                     </span>
                   )}
@@ -353,6 +450,8 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             const statusCfg = STATUS_BADGE[building.status];
             const StatusIcon = statusCfg.icon;
             const isSelected = selectedBuildingId === building.buildingId;
+            const isFocused =
+              focusedTarget?.kind === 'building' && focusedTarget.id === building.buildingId;
             const buildingSprite = getBuildingSprite(building.type, building.status);
             const buildingDelay = getTileAnimDelayMs(
               building.x,
@@ -362,13 +461,14 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
 
             return (
               <button
-                key={building.buildingId}
+                key={`${building.buildingId}-${isFocused ? focusedTarget.nonce : '0'}`}
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   if (buildTool) {
                     void placeBuilding(building.x, building.y);
                   } else {
+                    playPixelSfx('click', sfxEnabled);
                     selectBuilding(building.buildingId);
                   }
                 }}
@@ -379,8 +479,8 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   height: building.footprint.h * tileSize,
                 }}
                 className={`group absolute z-10 flex flex-col items-center justify-center p-0.5 transition-transform hover:scale-[1.03] ${
-                  isSelected ? 'rounded-xl ring-2 ring-[#1D4ED8] ring-offset-1' : ''
-                }`}
+                  isSelected ? 'ring-2 ring-[#06B6D4] ring-offset-1' : ''
+                } ${isFocused ? 'pt-focus-ping z-25' : ''}`}
               >
                 <BuildingPixelSprite
                   type={building.type}
@@ -390,21 +490,19 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   animDelayMs={buildingDelay}
                 />
 
-                {/* Top Corner Level + Status Badges */}
                 <div className="pointer-events-none absolute top-1 right-1 left-1 flex items-center justify-between gap-1">
-                  <span className="font-mono-num rounded bg-[#0F2942]/85 px-1 py-0.2 text-[9px] font-bold text-white shadow-2xs">
-                    Lv.{building.level}
+                  <span className="font-mono-num border border-[#0F2942] bg-[#0F2942] px-1 text-[8px] font-black text-[#67E8F9]">
+                    L{building.level}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-0.5 rounded border px-1 py-0.2 text-[9px] font-bold shadow-2xs ${statusCfg.cls}`}
+                    className={`inline-flex items-center gap-0.5 border px-1 font-mono-num text-[8px] font-black ${statusCfg.cls}`}
                   >
                     <StatusIcon className="h-2.5 w-2.5" />
                     <span>{statusCfg.label}</span>
                   </span>
                 </div>
 
-                {/* Bottom Compact Label */}
-                <span className="pointer-events-none absolute bottom-1 max-w-[90%] truncate rounded-md bg-[#0F2942]/85 px-1.5 py-0.2 text-[9px] font-extrabold text-white shadow-2xs">
+                <span className="pointer-events-none absolute bottom-1 max-w-[90%] truncate border border-[#0F2942] bg-[#0F2942]/90 px-1.5 text-[9px] font-extrabold text-white">
                   {meta.labelTh}
                 </span>
               </button>
@@ -420,10 +518,10 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 width: hoverPlacement.w * tileSize - 4,
                 height: hoverPlacement.h * tileSize - 4,
               }}
-              className={`pointer-events-none absolute z-20 flex flex-col items-center justify-center rounded-xl border-2 border-dashed ${
+              className={`pointer-events-none absolute z-20 flex flex-col items-center justify-center border-2 border-dashed ${
                 hoverPlacement.valid
-                  ? 'border-[#16A34A] bg-[#22C55E]/25 text-[#14532D]'
-                  : 'border-[#DC2626] bg-[#EF4444]/25 text-[#7F1D1D]'
+                  ? 'border-[#10B981] bg-[#10B981]/25 text-[#065F46]'
+                  : 'border-[#EF4444] bg-[#EF4444]/25 text-[#7F1D1D]'
               }`}
             >
               <BuildingPixelSprite
@@ -432,36 +530,51 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 animated={false}
                 className="h-[80%] w-[85%] opacity-85"
               />
-              <span className="rounded bg-white/95 px-1.5 py-0.5 text-[10px] font-bold shadow-xs">
+              <span className="border border-[#0F2942] bg-white px-1.5 py-0.5 text-[10px] font-black">
                 {hoverPlacement.valid ? 'วางที่นี่ได้' : 'วางไม่ได้'}
               </span>
             </div>
           )}
 
-          {/* Layer 3: Animated 4-Frame NPC Sprite Strips */}
+          {/* Layer 3: Animated 4-Frame NPC Sprite Strips + Pixel Emote Bubbles */}
           {npcPositions.map(({ employee, leftPx, topPx }, idx) => {
             const isSelected = selectedEmployeeId === employee.employeeId;
+            const isFocused =
+              focusedTarget?.kind === 'employee' && focusedTarget.id === employee.employeeId;
+            const stateMeta = EMPLOYEE_STATE_META[employee.state];
+            const EmoteIcon = stateMeta.icon;
+
             return (
               <button
-                key={employee.employeeId}
+                key={`${employee.employeeId}-${isFocused ? focusedTarget.nonce : '0'}`}
                 type="button"
-                title={`${employee.name} (${EMPLOYEE_STATE_LABEL[employee.state]})`}
+                title={`${employee.name} (${stateMeta.label})`}
                 onClick={(e) => {
                   e.stopPropagation();
+                  playPixelSfx('click', sfxEnabled);
                   selectEmployee(employee.employeeId);
                 }}
                 style={{
                   left: leftPx,
                   top: topPx,
                 }}
-                className={`absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full p-0.5 transition-all duration-700 ease-in-out hover:scale-115 ${
-                  isSelected ? 'bg-[#1D4ED8]/25 ring-2 ring-[#1D4ED8]' : ''
-                }`}
+                className={`absolute z-30 -translate-x-1/2 -translate-y-1/2 p-0.5 transition-all duration-700 ease-in-out hover:scale-115 ${
+                  isSelected ? 'bg-[#06B6D4]/25 ring-2 ring-[#06B6D4]' : ''
+                } ${isFocused ? 'pt-focus-ping z-35' : ''}`}
               >
                 <div className="relative flex flex-col items-center">
-                  <span className="-mb-1 rounded-full bg-[#0F172A]/90 px-1.5 text-[8px] font-extrabold whitespace-nowrap text-[#FDE047] shadow-xs">
-                    {employee.name}
-                  </span>
+                  <div className="-mb-1 flex items-center gap-0.5">
+                    {showEmotes && (
+                      <span
+                        className={`flex h-4 w-4 items-center justify-center border ${stateMeta.badgeCls}`}
+                      >
+                        <EmoteIcon className="h-2.5 w-2.5" />
+                      </span>
+                    )}
+                    <span className="border border-[#0F2942] bg-[#0F2942] px-1 font-mono-num text-[8px] font-extrabold whitespace-nowrap text-[#F59E0B]">
+                      {employee.name}
+                    </span>
+                  </div>
                   <NpcPixelSprite
                     role={employee.role}
                     state={employee.state}
@@ -472,25 +585,44 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
               </button>
             );
           })}
+
+          {/* Time-of-Day Ambient Lighting Overlay */}
+          <div
+            className={`pointer-events-none absolute inset-0 z-35 transition-colors duration-300 ${timeOverlayCls}`}
+          />
+
+          {/* Layer 5: Floating Feedback Text Layer */}
+          {floatingTexts.map((ft) => (
+            <div
+              key={ft.id}
+              style={{
+                left: (ft.x + 0.5) * tileSize,
+                top: (ft.y + 0.35) * tileSize,
+              }}
+              className={`pt-float-text pointer-events-none absolute z-40 border-2 px-2 py-0.5 font-mono-num text-[11px] font-black whitespace-nowrap shadow-[2px_2px_0_#0F2942] ${FLOAT_TONE_CLS[ft.tone]}`}
+            >
+              {ft.text}
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* Legend Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] px-4 py-2 text-[11px] text-[#64748B]">
+      {/* Footer Info Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#0F2942] bg-[#F1F5F9] px-3.5 py-2 font-mono-num text-[10px] font-bold text-[#475569]">
         <div className="flex flex-wrap items-center gap-3">
-          <span>30 Buildings (64×64 / 128×64)</span>
+          <span>64×64 / 128×64 PIXEL-TECH</span>
           <span>·</span>
-          <span>16-Bitmask Auto-Tile Roads</span>
+          <span>16-BITMASK ROADS</span>
           <span>·</span>
-          <span>4-Frame NPC &amp; Disaster Strips</span>
+          <span>4-FRAME STRIPS</span>
         </div>
         <a
           href="/assets/tech-empire/preview.html"
           target="_blank"
           rel="noreferrer"
-          className="font-semibold text-[#1D4ED8] hover:underline"
+          className="font-extrabold text-[#4F46E5] hover:underline"
         >
-          เปิด Asset Workbench →
+          OPEN ASSET WORKBENCH →
         </a>
       </div>
     </div>

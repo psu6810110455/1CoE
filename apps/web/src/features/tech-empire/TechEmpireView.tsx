@@ -3,19 +3,25 @@ import {
   AlertTriangle,
   ArrowLeft,
   Building2,
+  Crosshair,
   FlaskConical,
   LogOut,
   Map as MapIcon,
   Monitor,
+  PauseCircle,
+  PlayCircle,
   Radio,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
   Store,
+  Terminal,
   Trophy,
   UserCheck,
   Users,
   WifiOff,
+  Wrench,
+  X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { BuildPalette } from './BuildPalette';
@@ -26,6 +32,8 @@ import { HudBar } from './HudBar';
 import { LobbyPreview } from './LobbyPreview';
 import { MarketPanel } from './MarketPanel';
 import { MatchResultPanel } from './MatchResultPanel';
+import './pixel-tech-ui.css';
+import { playPixelSfx } from './pixelAudio';
 import { BuildingPixelSprite, NpcPixelSprite } from './PixelSprites';
 import { ResearchPanel } from './ResearchPanel';
 import { RoomPortal } from './RoomPortal';
@@ -52,22 +60,22 @@ const WORKSPACE_TABS: { id: WorkspaceTab; label: string; icon: typeof MapIcon }[
 
 const EMPLOYEE_STATE_BADGE: Record<TechEmpireV1.Employee['state'], { label: string; cls: string }> =
   {
-    working: { label: 'Working', cls: 'bg-[#DCFCE7] text-[#166534]' },
-    commuting: { label: 'Commuting', cls: 'bg-[#E0F2FE] text-[#0369A1]' },
-    resting: { label: 'Resting', cls: 'bg-[#FEF3C7] text-[#92400E]' },
-    evacuating: { label: 'Evacuating', cls: 'bg-[#FEE2E2] text-[#B91C1C]' },
+    working: { label: 'WORKING', cls: 'bg-[#ECFDF5] text-[#047857] border-[#10B981]' },
+    commuting: { label: 'COMMUTING', cls: 'bg-[#ECFEFF] text-[#0E7490] border-[#06B6D4]' },
+    resting: { label: 'RESTING', cls: 'bg-[#FFFBEB] text-[#B45309] border-[#F59E0B]' },
+    evacuating: { label: 'EVACUATING', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#EF4444]' },
   };
 
 function StatMeter({ label, value, color }: { label: string; value: number; color: string }) {
   return (
     <div className="space-y-1">
       <div className="flex justify-between text-[11px]">
-        <span className="text-[#64748B]">{label}</span>
-        <span className="font-mono-num font-bold text-[#0F2942]">{value}%</span>
+        <span className="font-bold text-[#475569]">{label}</span>
+        <span className="font-mono-num font-black text-[#0F2942]">{value}%</span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-[#E2E8F0]">
+      <div className="h-2 overflow-hidden border border-[#0F2942] bg-[#E2E8F0]">
         <div
-          className="h-full rounded-full transition-all"
+          className="h-full transition-all"
           style={{ width: `${Math.min(100, Math.max(0, value))}%`, backgroundColor: color }}
         />
       </div>
@@ -87,16 +95,21 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
   const connectionState = useTechEmpireStore((s) => s.connectionState);
   const selectedBuildingId = useTechEmpireStore((s) => s.selectedBuildingId);
   const selectedEmployeeId = useTechEmpireStore((s) => s.selectedEmployeeId);
+  const sfxEnabled = useTechEmpireStore((s) => s.sfxEnabled);
   const notice = useTechEmpireStore((s) => s.notice);
+  const toasts = useTechEmpireStore((s) => s.toasts);
   const actionLog = useTechEmpireStore((s) => s.actionLog);
+
   const setSessionMode = useTechEmpireStore((s) => s.setSessionMode);
   const loadFixture = useTechEmpireStore((s) => s.loadFixture);
   const resetFixture = useTechEmpireStore((s) => s.resetFixture);
   const refreshLiveState = useTechEmpireStore((s) => s.refreshLiveState);
   const leaveLiveRoom = useTechEmpireStore((s) => s.leaveLiveRoom);
-  const selectBuilding = useTechEmpireStore((s) => s.selectBuilding);
   const selectEmployee = useTechEmpireStore((s) => s.selectEmployee);
+  const focusTarget = useTechEmpireStore((s) => s.focusTarget);
+  const dismissToast = useTechEmpireStore((s) => s.dismissToast);
   const repairBuildingLocal = useTechEmpireStore((s) => s.repairBuildingLocal);
+  const toggleBuildingPauseLocal = useTechEmpireStore((s) => s.toggleBuildingPauseLocal);
 
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('city');
   const [showProjector, setShowProjector] = useState(false);
@@ -114,48 +127,54 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
     : undefined;
 
   return (
-    <div className="game-bg-campus min-h-screen pb-24 text-[#334155] lg:pb-10">
-      {/* Dark Vibrant Game Header */}
-      <header className="sticky top-0 z-40 border-b-2 border-[#1E3A8A] bg-gradient-to-r from-[#0B1120] via-[#0F2942] to-[#1E3A8A] text-white shadow-md">
+    <div className="pt-backdrop min-h-screen pb-24 text-[#0F2942] lg:pb-10">
+      {/* Sharp Pixel-Tech Top Header */}
+      <header className="sticky top-0 z-40 border-b-[3px] border-[#06B6D4] bg-[#0F2942] text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#38BDF8] to-[#2563EB] px-3 py-1 text-xs font-black tracking-wide text-white shadow-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="border-2 border-[#06B6D4] bg-[#1E293B] px-2.5 py-1 font-mono-num text-xs font-black tracking-wider text-[#67E8F9]">
               1CoE: TECH EMPIRE
             </span>
 
             {/* Live vs Sandbox Switcher */}
-            <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/10 p-0.5">
+            <div className="flex items-center border-2 border-white/25 bg-[#1E293B] p-0.5">
               <button
                 type="button"
-                onClick={() => setSessionMode('live')}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                onClick={() => {
+                  playPixelSfx('click', sfxEnabled);
+                  setSessionMode('live');
+                }}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black transition ${
                   sessionMode === 'live'
-                    ? 'bg-[#38BDF8] text-[#0B1120] shadow-2xs'
-                    : 'text-[#BAE6FD] hover:text-white'
+                    ? 'bg-[#06B6D4] text-[#0F2942]'
+                    : 'text-[#CBD5E1] hover:text-white'
                 }`}
               >
                 <Radio className="h-3 w-3" />
-                <span>Live Room</span>
+                <span>LIVE ROOM</span>
               </button>
               <button
                 type="button"
-                onClick={() => setSessionMode('sandbox')}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                onClick={() => {
+                  playPixelSfx('click', sfxEnabled);
+                  setSessionMode('sandbox');
+                }}
+                className={`px-2.5 py-1 text-[11px] font-black transition ${
                   sessionMode === 'sandbox'
-                    ? 'bg-[#FACC15] text-[#451A03] shadow-2xs'
-                    : 'text-[#BAE6FD] hover:text-white'
+                    ? 'bg-[#F59E0B] text-[#0F2942]'
+                    : 'text-[#CBD5E1] hover:text-white'
                 }`}
               >
-                Sandbox
+                SANDBOX
               </button>
             </div>
 
             {sessionMode === 'live' && liveState && (
               <span
-                className={`hidden items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold sm:inline-flex ${
+                className={`hidden items-center gap-1 border px-2 py-0.5 font-mono-num text-[10px] font-extrabold uppercase sm:inline-flex ${
                   connectionState === 'connected'
-                    ? 'border-[#4ADE80]/50 bg-[#052E16]/70 text-[#86EFAC]'
-                    : 'border-[#FACC15]/50 bg-[#451A03]/70 text-[#FDE047]'
+                    ? 'border-[#10B981] bg-[#052E16] text-[#6EE7B7]'
+                    : 'border-[#F59E0B] bg-[#451A03] text-[#FDE68A]'
                 }`}
               >
                 {connectionState === 'connected' ? (
@@ -172,8 +191,11 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
             {activeState && (
               <button
                 type="button"
-                onClick={() => setShowProjector(true)}
-                className="game-btn-gold inline-flex items-center gap-1 rounded-xl bg-gradient-to-b from-[#FACC15] to-[#F59E0B] px-2.5 py-1.5 text-xs font-black text-[#451A03]"
+                onClick={() => {
+                  playPixelSfx('click', sfxEnabled);
+                  setShowProjector(true);
+                }}
+                className="pt-btn-sm inline-flex items-center gap-1 bg-[#F59E0B] px-2.5 py-1 text-xs font-black text-[#0F2942]"
               >
                 <Monitor className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">จอโปรเจกเตอร์</span>
@@ -182,16 +204,19 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
 
             {sessionMode === 'sandbox' ? (
               <>
-                <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/10 p-1">
+                <div className="flex items-center border-2 border-white/25 bg-[#1E293B] p-0.5">
                   {FIXTURE_TABS.map((tab) => (
                     <button
                       key={tab.id}
                       type="button"
-                      onClick={() => loadFixture(tab.id)}
-                      className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
+                      onClick={() => {
+                        playPixelSfx('click', sfxEnabled);
+                        loadFixture(tab.id);
+                      }}
+                      className={`px-2 py-1 text-[11px] font-extrabold transition ${
                         fixtureMode === tab.id
-                          ? 'bg-white text-[#0F2942] shadow-2xs'
-                          : 'text-[#BAE6FD] hover:bg-white/10 hover:text-white'
+                          ? 'bg-white text-[#0F2942]'
+                          : 'text-[#CBD5E1] hover:text-white'
                       }`}
                     >
                       {tab.label}
@@ -201,9 +226,12 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
 
                 <button
                   type="button"
-                  onClick={resetFixture}
+                  onClick={() => {
+                    playPixelSfx('click', sfxEnabled);
+                    resetFixture();
+                  }}
                   title="รีเซ็ต Fixture"
-                  className="inline-flex items-center gap-1 rounded-xl border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-white/20"
+                  className="pt-btn-sm inline-flex items-center gap-1 bg-[#1E293B] px-2.5 py-1 text-xs font-bold text-white"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">รีเซ็ต</span>
@@ -214,16 +242,22 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                 <>
                   <button
                     type="button"
-                    onClick={() => void refreshLiveState()}
-                    className="inline-flex items-center gap-1 rounded-xl border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-white/20"
+                    onClick={() => {
+                      playPixelSfx('click', sfxEnabled);
+                      void refreshLiveState();
+                    }}
+                    className="pt-btn-sm inline-flex items-center gap-1 bg-[#1E293B] px-2.5 py-1 text-xs font-bold text-white"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">ซิงก์</span>
                   </button>
                   <button
                     type="button"
-                    onClick={leaveLiveRoom}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#FCA5A5]/40 bg-[#DC2626]/80 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#DC2626]"
+                    onClick={() => {
+                      playPixelSfx('click', sfxEnabled);
+                      leaveLiveRoom();
+                    }}
+                    className="pt-btn-sm inline-flex items-center gap-1 bg-[#EF4444] px-2.5 py-1 text-xs font-bold text-white"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">ออกห้อง</span>
@@ -234,11 +268,14 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
 
             <button
               type="button"
-              onClick={onOpenLegacyGame}
-              className="inline-flex items-center gap-1 rounded-xl border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-bold text-[#E0F2FE] transition hover:bg-white/20 hover:text-white"
+              onClick={() => {
+                playPixelSfx('click', sfxEnabled);
+                onOpenLegacyGame();
+              }}
+              className="pt-btn-sm inline-flex items-center gap-1 bg-[#334155] px-2.5 py-1 text-xs font-bold text-[#E2E8F0]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">เกมเดิม (Life Sim)</span>
+              <span className="hidden md:inline">เกมเดิม</span>
             </button>
           </div>
         </div>
@@ -247,17 +284,17 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
       <main className="mx-auto max-w-7xl space-y-4 px-4 pt-4">
         {notice && (
           <div
-            className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium ${
+            className={`flex items-center justify-between gap-2 border-2 border-[#0F2942] px-3.5 py-2 text-xs font-bold shadow-[2px_2px_0_#0F2942] ${
               notice.kind === 'error'
-                ? 'border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B]'
+                ? 'bg-[#FEF2F2] text-[#B91C1C]'
                 : notice.kind === 'success'
-                  ? 'border-[#86EFAC] bg-[#F0FDF4] text-[#166534]'
-                  : 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1E40AF]'
+                  ? 'bg-[#ECFDF5] text-[#047857]'
+                  : 'bg-[#ECFEFF] text-[#0E7490]'
             }`}
           >
             <span>{notice.text}</span>
-            <span className="font-mono-num shrink-0 text-[10px] opacity-75">
-              {sessionMode === 'live' ? 'Live Server' : 'Fixture Sandbox'}
+            <span className="font-mono-num shrink-0 border border-[#0F2942] bg-white px-1.5 py-0.5 text-[10px] font-black text-[#0F2942]">
+              {sessionMode === 'live' ? 'LIVE SERVER' : 'SANDBOX'}
             </span>
           </div>
         )}
@@ -272,33 +309,32 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
 
             {/* Active Disaster Alert Banner */}
             {snapshot.activeEvents.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#0F2942] bg-[#FEF2F2] px-4 py-2.5 shadow-[3px_3px_0_#EF4444]">
                 <div className="flex items-center gap-2.5">
-                  <ShieldAlert className="h-5 w-5 shrink-0 text-[#DC2626]" />
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#0F2942] bg-[#EF4444] text-white">
+                    <ShieldAlert className="h-4 w-4" />
+                  </span>
                   <div>
-                    <div className="text-xs font-bold text-[#991B1B]">
-                      {snapshot.activeEvents[0].title} (Severity{' '}
+                    <div className="text-xs font-black text-[#991B1B]">
+                      {snapshot.activeEvents[0].title} (SEVERITY{' '}
                       {snapshot.activeEvents[0].severity}/5 · เหลือ{' '}
-                      {snapshot.activeEvents[0].remainingTurns} เทิร์น)
+                      {snapshot.activeEvents[0].remainingTurns} วัน)
                     </div>
-                    <div className="text-[11px] text-[#7F1D1D]">
+                    <div className="text-[11px] font-semibold text-[#7F1D1D]">
                       {snapshot.activeEvents[0].description}
                     </div>
                   </div>
                 </div>
-                <span className="font-mono-num rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#991B1B]">
-                  Readiness {snapshot.activeEvents[0].readinessScore}%
+                <span className="font-mono-num border-2 border-[#0F2942] bg-white px-2.5 py-1 text-[11px] font-black text-[#B91C1C]">
+                  READINESS {snapshot.activeEvents[0].readinessScore}%
                 </span>
               </div>
             )}
 
-            {/* Match Finished Banner / Results */}
-            {snapshot.room.status === 'finished' && (
-              <MatchResultPanel snapshot={snapshot} />
-            )}
+            {snapshot.room.status === 'finished' && <MatchResultPanel snapshot={snapshot} />}
 
-            {/* Workspace Sub-Navigation */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            {/* Pixel-Tech Workspace Sub-Navigation */}
+            <div className="flex flex-wrap items-center gap-2">
               {WORKSPACE_TABS.map((tab) => {
                 const Icon = tab.icon;
                 const active = workspaceTab === tab.id;
@@ -306,11 +342,14 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setWorkspaceTab(tab.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                    onClick={() => {
+                      playPixelSfx('click', sfxEnabled);
+                      setWorkspaceTab(tab.id);
+                    }}
+                    className={`pt-btn-sm inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-black ${
                       active
-                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white shadow-xs'
-                        : 'border-[#E2E8F0] bg-white text-[#475569] hover:border-[#BFDBFE] hover:text-[#1D4ED8]'
+                        ? 'bg-[#0F2942] text-[#67E8F9]'
+                        : 'bg-white text-[#0F2942] hover:bg-[#ECFEFF]'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
@@ -334,26 +373,45 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                 {workspaceTab === 'score' && <MatchResultPanel snapshot={snapshot} />}
               </div>
 
-              {/* Right Column: Inspector + Employees + Leaderboard */}
+              {/* Right Column: Pixel-Tech Inspector + Employees + Leaderboard */}
               <aside className="space-y-4 lg:col-span-4">
-                <div className="rounded-2xl border border-[#DBEAFE] bg-white p-4 shadow-sm">
-                  <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#1D4ED8]">
-                    {selectedEmployee ? (
-                      <>
-                        <UserCheck className="h-4 w-4" />
-                        <span>NPC Employee Inspector</span>
-                      </>
-                    ) : (
-                      <>
-                        <Building2 className="h-4 w-4" />
-                        <span>Building Inspector</span>
-                      </>
+                <div className="pt-panel pt-notch pt-panel-grid p-4">
+                  <div className="flex items-center justify-between border-b-2 border-[#0F2942] pb-2">
+                    <h3 className="flex items-center gap-1.5 font-mono-num text-xs font-black tracking-wider text-[#0F2942]">
+                      {selectedEmployee ? (
+                        <>
+                          <UserCheck className="h-4 w-4 text-[#4F46E5]" />
+                          <span>NPC INSPECTOR</span>
+                        </>
+                      ) : (
+                        <>
+                          <Building2 className="h-4 w-4 text-[#06B6D4]" />
+                          <span>BUILDING INSPECTOR</span>
+                        </>
+                      )}
+                    </h3>
+                    {(selectedBuilding || selectedEmployee) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWorkspaceTab('city');
+                          if (selectedEmployee) {
+                            focusTarget('employee', selectedEmployee.employeeId);
+                          } else if (selectedBuilding) {
+                            focusTarget('building', selectedBuilding.buildingId);
+                          }
+                        }}
+                        className="pt-btn-sm inline-flex items-center gap-1 bg-[#ECFEFF] px-2 py-0.5 text-[10px] font-black text-[#0E7490]"
+                      >
+                        <Crosshair className="h-3 w-3" />
+                        <span>โฟกัส</span>
+                      </button>
                     )}
-                  </h3>
+                  </div>
 
                   {selectedEmployee ? (
                     <div className="mt-3 space-y-3">
-                      <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                      <div className="flex items-center justify-between gap-2 border-2 border-[#0F2942] bg-white p-2.5">
                         <div className="flex items-center gap-2.5">
                           <NpcPixelSprite
                             role={selectedEmployee.role}
@@ -362,14 +420,16 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                             sizePx={40}
                           />
                           <div>
-                            <div className="text-sm font-bold text-[#0F2942]">
+                            <div className="text-sm font-black text-[#0F2942]">
                               {selectedEmployee.name}
                             </div>
-                            <div className="text-xs text-[#64748B]">{selectedEmployee.role}</div>
+                            <div className="font-mono-num text-[11px] font-semibold text-[#475569]">
+                              {selectedEmployee.role}
+                            </div>
                           </div>
                         </div>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          className={`border px-2 py-0.5 font-mono-num text-[10px] font-black ${
                             EMPLOYEE_STATE_BADGE[selectedEmployee.state].cls
                           }`}
                         >
@@ -378,26 +438,26 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                       </div>
 
                       <div className="space-y-2">
-                        <StatMeter label="Skill" value={selectedEmployee.skill} color="#1D4ED8" />
-                        <StatMeter label="Energy" value={selectedEmployee.energy} color="#0F766E" />
+                        <StatMeter label="Skill" value={selectedEmployee.skill} color="#4F46E5" />
+                        <StatMeter label="Energy" value={selectedEmployee.energy} color="#06B6D4" />
                         <StatMeter
                           label="Happiness"
                           value={selectedEmployee.happiness}
-                          color="#16A34A"
+                          color="#10B981"
                         />
-                        <StatMeter label="Stress" value={selectedEmployee.stress} color="#DC2626" />
+                        <StatMeter label="Stress" value={selectedEmployee.stress} color="#EF4444" />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-xs">
+                      <div className="grid grid-cols-2 gap-2 border-2 border-[#0F2942] bg-white p-2.5 text-xs">
                         <div>
-                          <div className="text-[10px] text-[#64748B]">เงินเดือน</div>
-                          <div className="font-mono-num font-bold text-[#0F2942]">
-                            {selectedEmployee.salary}G/turn
+                          <div className="text-[10px] font-bold text-[#475569]">เงินเดือน</div>
+                          <div className="font-mono-num font-black text-[#D97706]">
+                            {selectedEmployee.salary}G/day
                           </div>
                         </div>
                         <div>
-                          <div className="text-[10px] text-[#64748B]">อาคารประจำ</div>
-                          <div className="font-mono-num truncate font-bold text-[#1D4ED8]">
+                          <div className="text-[10px] font-bold text-[#475569]">อาคารประจำ</div>
+                          <div className="font-mono-num truncate font-black text-[#4F46E5]">
                             {selectedEmployee.assignedBuildingId ?? 'Unassigned'}
                           </div>
                         </div>
@@ -405,7 +465,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                     </div>
                   ) : selectedBuilding ? (
                     <div className="mt-3 space-y-3">
-                      <div className="flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                      <div className="flex items-center gap-3 border-2 border-[#0F2942] bg-white p-2.5">
                         <BuildingPixelSprite
                           type={selectedBuilding.type}
                           status={selectedBuilding.status}
@@ -413,10 +473,10 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                           className={selectedBuilding.footprint.w > 1 ? 'h-10 w-20' : 'h-10 w-10'}
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-bold text-[#0F2942]">
+                          <div className="truncate text-sm font-black text-[#0F2942]">
                             {BUILDING_META[selectedBuilding.type].labelTh}
                           </div>
-                          <div className="font-mono-num text-[11px] text-[#64748B]">
+                          <div className="font-mono-num text-[10px] font-bold text-[#475569]">
                             {selectedBuilding.buildingId} · ({selectedBuilding.x},{' '}
                             {selectedBuilding.y}) · {selectedBuilding.footprint.w}×
                             {selectedBuilding.footprint.h}
@@ -424,59 +484,89 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                         </div>
                       </div>
 
-                      <p className="text-xs text-[#64748B]">
+                      <p className="text-xs font-medium text-[#475569]">
                         {BUILDING_META[selectedBuilding.type].description}
                       </p>
 
                       <div className="grid grid-cols-2 gap-2 text-xs">
-                        <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2">
-                          <div className="text-[10px] text-[#64748B]">พนักงาน</div>
-                          <div className="font-mono-num font-bold text-[#0F2942]">
+                        <div className="border-2 border-[#0F2942] bg-white p-2">
+                          <div className="text-[10px] font-bold text-[#475569]">พนักงาน</div>
+                          <div className="font-mono-num font-black text-[#0F2942]">
                             {selectedBuilding.assignedWorkers}/{selectedBuilding.maxWorkers} คน
                           </div>
                         </div>
-                        <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2">
-                          <div className="text-[10px] text-[#64748B]">ค่าบำรุงรักษา</div>
-                          <div className="font-mono-num font-bold text-[#B45309]">
-                            -{selectedBuilding.upkeepPerTurn}G/turn
+                        <div className="border-2 border-[#0F2942] bg-white p-2">
+                          <div className="text-[10px] font-bold text-[#475569]">ค่าบำรุงรักษา</div>
+                          <div className="font-mono-num font-black text-[#D97706]">
+                            -{selectedBuilding.upkeepPerTurn}G/day
                           </div>
                         </div>
                       </div>
 
-                      {selectedBuilding.status === 'damaged' && (
-                        <div className="flex items-center justify-between gap-2 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 text-xs font-semibold text-[#991B1B]">
-                          <span className="inline-flex items-center gap-1.5">
-                            <AlertTriangle className="h-4 w-4 shrink-0" />
-                            <span>เสียหาย (ค่าซ่อม {selectedBuilding.repairCost ?? 60}G)</span>
-                          </span>
-                          {sessionMode === 'sandbox' && (
+                      {/* Quick Action Buttons */}
+                      <div className="flex flex-wrap gap-2">
+                        {sessionMode === 'sandbox' &&
+                          (selectedBuilding.status === 'active' ||
+                            selectedBuilding.status === 'paused') && (
                             <button
                               type="button"
-                              onClick={() => repairBuildingLocal(selectedBuilding.buildingId)}
-                              className="rounded-md bg-[#DC2626] px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-[#B91C1C]"
+                              onClick={() => toggleBuildingPauseLocal(selectedBuilding.buildingId)}
+                              className={`pt-btn-sm inline-flex flex-1 items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-black ${
+                                selectedBuilding.status === 'active'
+                                  ? 'bg-[#FFFBEB] text-[#B45309]'
+                                  : 'bg-[#ECFDF5] text-[#047857]'
+                              }`}
                             >
-                              ซ่อมแซม
+                              {selectedBuilding.status === 'active' ? (
+                                <>
+                                  <PauseCircle className="h-3.5 w-3.5" />
+                                  <span>พักการทำงาน (Pause)</span>
+                                </>
+                              ) : (
+                                <>
+                                  <PlayCircle className="h-3.5 w-3.5" />
+                                  <span>เดินเครื่องต่อ (Resume)</span>
+                                </>
+                              )}
                             </button>
                           )}
-                        </div>
-                      )}
+
+                        {selectedBuilding.status === 'damaged' && (
+                          <div className="flex w-full items-center justify-between gap-2 border-2 border-[#EF4444] bg-[#FEF2F2] px-3 py-2 text-xs font-bold text-[#991B1B]">
+                            <span className="inline-flex items-center gap-1.5">
+                              <AlertTriangle className="h-4 w-4 shrink-0" />
+                              <span>เสียหาย ({selectedBuilding.repairCost ?? 60}G)</span>
+                            </span>
+                            {sessionMode === 'sandbox' && (
+                              <button
+                                type="button"
+                                onClick={() => repairBuildingLocal(selectedBuilding.buildingId)}
+                                className="pt-btn-sm inline-flex items-center gap-1 bg-[#EF4444] px-2.5 py-1 text-[11px] font-black text-white"
+                              >
+                                <Wrench className="h-3 w-3" />
+                                <span>ซ่อมแซม</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ) : (
-                    <p className="mt-3 text-xs text-[#64748B]">
-                      คลิกอาคารหรือตัวละคร NPC บนแผนที่เพื่อดูรายละเอียด
+                    <p className="mt-3 text-xs font-medium text-[#475569]">
+                      คลิกอาคารหรือตัวละคร NPC บนแผนที่เพื่อดูรายละเอียดและสั่งงานด่วน
                     </p>
                   )}
                 </div>
 
                 {/* Employee Roster */}
-                <div className="rounded-2xl border border-[#DBEAFE] bg-white p-4 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#0F2942]">
-                      <Users className="h-4 w-4 text-[#1D4ED8]" />
-                      <span>พนักงานบนแผนที่ ({snapshot.city.employees.length})</span>
+                <div className="pt-panel pt-notch p-4">
+                  <div className="flex items-center justify-between border-b-2 border-[#0F2942] pb-2">
+                    <h3 className="flex items-center gap-1.5 font-mono-num text-xs font-black tracking-wider text-[#0F2942]">
+                      <Users className="h-4 w-4 text-[#10B981]" />
+                      <span>WORKFORCE ({snapshot.city.employees.length})</span>
                     </h3>
-                    <span className="font-mono-num text-[10px] text-[#64748B]">
-                      Idle {snapshot.city.company.resources.workforceIdle}
+                    <span className="font-mono-num text-[10px] font-extrabold text-[#475569]">
+                      IDLE {snapshot.city.company.resources.workforceIdle}
                     </span>
                   </div>
 
@@ -487,11 +577,14 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                         <button
                           key={emp.employeeId}
                           type="button"
-                          onClick={() => selectEmployee(emp.employeeId)}
-                          className={`flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition ${
+                          onClick={() => {
+                            playPixelSfx('click', sfxEnabled);
+                            selectEmployee(emp.employeeId);
+                          }}
+                          className={`flex w-full items-center justify-between gap-2 border-2 px-2.5 py-1.5 text-left transition ${
                             active
-                              ? 'border-[#1D4ED8] bg-[#EFF6FF]'
-                              : 'border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#BFDBFE]'
+                              ? 'border-[#06B6D4] bg-[#ECFEFF]'
+                              : 'border-[#0F2942] bg-[#F8FAFC] hover:bg-white'
                           }`}
                         >
                           <div className="flex min-w-0 items-center gap-2">
@@ -499,17 +592,19 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                               role={emp.role}
                               state={emp.state}
                               seedIndex={idx}
-                              sizePx={32}
+                              sizePx={30}
                             />
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-bold text-[#0F2942]">
+                              <div className="truncate text-xs font-black text-[#0F2942]">
                                 {emp.name}
                               </div>
-                              <div className="truncate text-[10px] text-[#64748B]">{emp.role}</div>
+                              <div className="truncate font-mono-num text-[10px] text-[#475569]">
+                                {emp.role}
+                              </div>
                             </div>
                           </div>
                           <span
-                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            className={`shrink-0 border px-1.5 py-0.5 font-mono-num text-[9px] font-black ${
                               EMPLOYEE_STATE_BADGE[emp.state].cls
                             }`}
                           >
@@ -521,15 +616,15 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                   </div>
                 </div>
 
-                {/* Compact Leaderboard & Activity Log */}
-                <div className="rounded-2xl border border-[#DBEAFE] bg-white p-4 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#0F2942]">
-                      <Trophy className="h-4 w-4 text-[#D97706]" />
-                      <span>อันดับในห้อง</span>
+                {/* Compact Leaderboard & Activity Terminal */}
+                <div className="pt-panel pt-notch p-4">
+                  <div className="flex items-center justify-between border-b-2 border-[#0F2942] pb-2">
+                    <h3 className="flex items-center gap-1.5 font-mono-num text-xs font-black tracking-wider text-[#0F2942]">
+                      <Trophy className="h-4 w-4 text-[#F59E0B]" />
+                      <span>LEADERBOARD</span>
                     </h3>
                     {snapshot.city.research.activeResearch && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#F5F3FF] px-2 py-0.5 text-[10px] font-bold text-[#7C3AED]">
+                      <span className="inline-flex items-center gap-1 border border-[#4F46E5] bg-[#EEF2FF] px-1.5 py-0.5 font-mono-num text-[10px] font-black text-[#4F46E5]">
                         <FlaskConical className="h-3 w-3" />
                         {snapshot.city.research.activeResearch.techId}{' '}
                         {snapshot.city.research.activeResearch.progress}%
@@ -543,26 +638,28 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                       return (
                         <div
                           key={row.playerId}
-                          className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-xs ${
+                          className={`flex items-center justify-between border-2 px-2.5 py-1.5 text-xs ${
                             isSelf
-                              ? 'border-[#93C5FD] bg-[#EFF6FF]'
-                              : 'border-[#E2E8F0] bg-[#F8FAFC]'
+                              ? 'border-[#06B6D4] bg-[#ECFEFF]'
+                              : 'border-[#0F2942] bg-[#F8FAFC]'
                           }`}
                         >
                           <div className="flex items-center gap-2">
-                            <span className="font-mono-num flex h-5 w-5 items-center justify-center rounded-md bg-white text-[11px] font-extrabold text-[#0F2942]">
+                            <span className="font-mono-num flex h-5 w-5 items-center justify-center border border-[#0F2942] bg-[#0F2942] text-[10px] font-black text-[#F59E0B]">
                               {row.rank}
                             </span>
                             <div>
-                              <div className="font-bold text-[#0F2942]">{row.companyName}</div>
-                              <div className="text-[10px] text-[#64748B]">{row.displayName}</div>
+                              <div className="font-black text-[#0F2942]">{row.companyName}</div>
+                              <div className="text-[10px] font-semibold text-[#475569]">
+                                {row.displayName}
+                              </div>
                             </div>
                           </div>
                           <div className="text-right">
-                            <div className="font-mono-num font-bold text-[#1D4ED8]">
+                            <div className="font-mono-num font-black text-[#4F46E5]">
                               {row.totalScore} pts
                             </div>
-                            <div className="font-mono-num text-[10px] text-[#64748B]">
+                            <div className="font-mono-num text-[10px] text-[#475569]">
                               {row.valuation.toLocaleString()}G
                             </div>
                           </div>
@@ -571,31 +668,18 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                     })}
                   </div>
 
-                  <div className="mt-3 border-t border-[#E2E8F0] pt-3">
-                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
-                      Activity Log
+                  <div className="mt-3 border-t-2 border-[#0F2942] pt-3">
+                    <div className="mb-1.5 flex items-center gap-1 font-mono-num text-[10px] font-black text-[#475569]">
+                      <Terminal className="h-3 w-3" />
+                      <span>SYSTEM LOG</span>
                     </div>
-                    <ul className="space-y-1 text-[11px] text-[#475569]">
-                      {actionLog.slice(0, 5).map((line, index) => (
-                        <li key={`${line}-${index}`} className="font-mono-num truncate">
-                          • {line}
+                    <ul className="space-y-1 border-2 border-[#0F2942] bg-[#0F172A] p-2 font-mono-num text-[10px] text-[#67E8F9]">
+                      {actionLog.slice(0, 4).map((line, index) => (
+                        <li key={`${line}-${index}`} className="truncate">
+                          &gt; {line}
                         </li>
                       ))}
                     </ul>
-                    {snapshot.city.buildings.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {snapshot.city.buildings.map((b) => (
-                          <button
-                            key={b.buildingId}
-                            type="button"
-                            onClick={() => selectBuilding(b.buildingId)}
-                            className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-medium text-[#475569] hover:border-[#93C5FD] hover:text-[#1D4ED8]"
-                          >
-                            {BUILDING_META[b.type].labelTh} ({b.x},{b.y})
-                          </button>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 </div>
               </aside>
@@ -604,9 +688,50 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
         ) : null}
       </main>
 
-      {/* Mobile Sticky Bottom Game Tab Bar */}
+      {/* Pixel-Tech Terminal Toast Notifications Stack */}
+      {toasts.length > 0 && (
+        <div className="fixed right-4 bottom-16 z-50 flex w-72 flex-col gap-2 lg:bottom-4">
+          {toasts.map((toast) => {
+            const stripColor =
+              toast.tone === 'error'
+                ? '#EF4444'
+                : toast.tone === 'warning'
+                  ? '#F59E0B'
+                  : toast.tone === 'success'
+                    ? '#10B981'
+                    : '#06B6D4';
+            return (
+              <div
+                key={toast.id}
+                className="flex items-start justify-between gap-2 border-2 border-[#0F2942] bg-[#0F2942] p-2.5 text-white shadow-[3px_3px_0_#06B6D4]"
+                style={{ borderLeftWidth: 6, borderLeftColor: stripColor }}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 font-mono-num text-[10px] font-black text-[#67E8F9]">
+                    <Terminal className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{toast.title}</span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] font-semibold text-[#E2E8F0]">
+                    {toast.detail}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dismissToast(toast.id)}
+                  aria-label="Dismiss notification"
+                  className="p-0.5 text-[#94A3B8] hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Mobile Sticky Bottom Pixel-Tech Tab Bar */}
       {snapshot && (
-        <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-4 border-t-2 border-[#BFDBFE] bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur lg:hidden">
+        <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-4 border-t-[3px] border-[#0F2942] bg-white px-1 py-1 lg:hidden">
           {WORKSPACE_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = workspaceTab === tab.id;
@@ -614,9 +739,14 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setWorkspaceTab(tab.id)}
-                className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-extrabold transition ${
-                  active ? 'bg-[#1D4ED8] text-white shadow-xs' : 'text-[#64748B]'
+                onClick={() => {
+                  playPixelSfx('click', sfxEnabled);
+                  setWorkspaceTab(tab.id);
+                }}
+                className={`flex flex-col items-center justify-center gap-0.5 border py-1.5 text-[10px] font-black ${
+                  active
+                    ? 'border-[#0F2942] bg-[#0F2942] text-[#67E8F9]'
+                    : 'border-transparent text-[#475569]'
                 }`}
               >
                 <Icon className="h-4 w-4" />
