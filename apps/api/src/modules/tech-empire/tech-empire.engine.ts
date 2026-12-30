@@ -59,8 +59,94 @@ export function toPublicPlayer(player: RoomPlayerRecord): TechEmpireV1.Player {
   return result;
 }
 
+function cloneCity(city: TechEmpireV1.City): TechEmpireV1.City {
+  return {
+    company: {
+      ...city.company,
+      resources: { ...city.company.resources },
+    },
+    // Static frozen map & tech catalog are immutable; clone only if an unfrozen custom instance is passed.
+    map: Object.isFrozen(city.map)
+      ? city.map
+      : {
+          width: city.map.width,
+          height: city.map.height,
+          tiles: city.map.tiles.map((t) => ({ ...t })),
+        },
+    buildings: city.buildings.map((b) => ({
+      ...b,
+      footprint: { w: b.footprint.w, h: b.footprint.h },
+      outputPerTurn: { ...b.outputPerTurn },
+    })),
+    employees: city.employees.map((e) => ({ ...e })),
+    research: {
+      unlockedTechIds: [...city.research.unlockedTechIds],
+      ...(city.research.activeResearch
+        ? { activeResearch: { ...city.research.activeResearch } }
+        : {}),
+      catalog: Object.isFrozen(city.research.catalog)
+        ? city.research.catalog
+        : city.research.catalog.map((t) => ({
+            ...t,
+            prerequisites: [...t.prerequisites],
+            effects: [...t.effects],
+          })),
+    },
+  };
+}
+
+function cloneMarket(market: MarketState): MarketState {
+  return {
+    prices: market.prices.map((p) => ({ ...p })),
+    openOrders: market.openOrders.map((o) => ({ ...o })),
+    npcQuotes: market.npcQuotes.map((q) => ({ ...q })),
+  };
+}
+
+function cloneLeaderboard(leaderboard: TechEmpireV1.Score[]): TechEmpireV1.Score[] {
+  return leaderboard.map((s) => ({
+    ...s,
+    breakdown: { ...s.breakdown },
+  }));
+}
+
+function cloneActiveEvents(
+  events: TechEmpireV1.Snapshot['activeEvents'],
+): TechEmpireV1.Snapshot['activeEvents'] {
+  return events.map((ev) => ({
+    ...ev,
+    ...(ev.affectedTiles ? { affectedTiles: ev.affectedTiles.map((p) => ({ ...p })) } : {}),
+    ...(ev.affectedBuildingIds ? { affectedBuildingIds: [...ev.affectedBuildingIds] } : {}),
+  }));
+}
+
 export function cloneAggregate(aggregate: RoomAggregate): RoomAggregate {
-  return structuredClone(aggregate);
+  const citiesByPlayerId: RoomAggregate['citiesByPlayerId'] = {};
+  for (const [playerId, record] of Object.entries(aggregate.citiesByPlayerId)) {
+    citiesByPlayerId[playerId] = {
+      city: cloneCity(record.city),
+      history: record.history.map((h) => ({ ...h })),
+    };
+  }
+
+  return {
+    room: { ...aggregate.room },
+    seed: aggregate.seed,
+    currentTurnId: aggregate.currentTurnId,
+    currentTurnNumber: aggregate.currentTurnNumber,
+    turnPhase: aggregate.turnPhase,
+    turnEndsAt: aggregate.turnEndsAt,
+    players: aggregate.players.map((p) => ({ ...p })),
+    citiesByPlayerId,
+    market: cloneMarket(aggregate.market),
+    activeEvents: cloneActiveEvents(aggregate.activeEvents),
+    leaderboard: cloneLeaderboard(aggregate.leaderboard),
+    awards: aggregate.awards.map((a) => ({ ...a })),
+    nextOrderSeq: aggregate.nextOrderSeq,
+    nextBuildingSeq: aggregate.nextBuildingSeq,
+    nextEventSeq: aggregate.nextEventSeq,
+    updatedAt: aggregate.updatedAt,
+  };
 }
 
 function recalculateCapacities(city: TechEmpireV1.City): void {
@@ -249,26 +335,97 @@ function buildFinalAwards(aggregate: RoomAggregate): AwardRecord[] {
   ];
 }
 
+export interface BroadcastProjection {
+  room: TechEmpireV1.Room;
+  players: TechEmpireV1.Player[];
+  playerById: Map<string, RoomPlayerRecord>;
+  activeEvents: TechEmpireV1.Snapshot['activeEvents'];
+  market: MarketState;
+  leaderboard: TechEmpireV1.Score[];
+  awards: AwardRecord[];
+}
+
+export function createBroadcastProjection(aggregate: RoomAggregate): BroadcastProjection {
+  const playerById = new Map<string, RoomPlayerRecord>();
+  const players: TechEmpireV1.Player[] = new Array(aggregate.players.length);
+  for (let i = 0; i < aggregate.players.length; i += 1) {
+    const p = aggregate.players[i]!;
+    playerById.set(p.playerId, p);
+    players[i] = toPublicPlayer(p);
+  }
+  return {
+    room: { ...aggregate.room },
+    players,
+    playerById,
+    activeEvents: cloneActiveEvents(aggregate.activeEvents),
+    market: cloneMarket(aggregate.market),
+    leaderboard: cloneLeaderboard(aggregate.leaderboard),
+    awards: aggregate.awards.map((a) => ({ ...a })),
+  };
+}
+
+function assertStateInvariants(state: TechEmpireV1.State): void {
+  if (state.schemaVersion !== 1) {
+    throw new TechEmpireError('VERSION_MISMATCH', 'State schemaVersion must be 1');
+  }
+  if (!Number.isSafeInteger(state.lastSequence) || state.lastSequence < 0) {
+    throw new TechEmpireError('INVALID_ACTION', 'Invalid lastSequence counter');
+  }
+  if (!state.players.some((p) => p.playerId === state.self.playerId)) {
+    throw new TechEmpireError('UNAUTHORIZED', 'Self player missing from room player list');
+  }
+  if (!('city' in state)) {
+    if (state.room.status !== 'waiting') {
+      throw new TechEmpireError('INVALID_ACTION', 'Expected waiting room for Lobby state');
+    }
+    return;
+  }
+  if (state.self.playerId !== state.city.company.ownerPlayerId) {
+    throw new TechEmpireError('UNAUTHORIZED', 'Cross-player city projection rejected');
+  }
+  if (
+    state.turn.maxTurns !== state.room.maxTurns ||
+    state.turn.turnNumber < 1 ||
+    state.turn.turnNumber > state.room.maxTurns ||
+    state.turn.actionPointsRemaining < 0 ||
+    state.turn.actionPointsRemaining > state.turn.actionPointsMax
+  ) {
+    throw new TechEmpireError('INVALID_ACTION', 'Invalid turn counters');
+  }
+  if (
+    state.room.status === 'waiting' ||
+    (state.room.status === 'finished') !== (state.turn.phase === 'finished')
+  ) {
+    throw new TechEmpireError('INVALID_ACTION', 'Invalid room/turn phase combination');
+  }
+}
+
 export function buildStateForPlayer(
   aggregate: RoomAggregate,
   playerId: string,
   nowIso: string,
+  projection?: BroadcastProjection,
 ): TechEmpireV1.State {
-  const player = aggregate.players.find((p) => p.playerId === playerId);
+  const player = projection
+    ? projection.playerById.get(playerId)
+    : aggregate.players.find((p) => p.playerId === playerId);
   if (!player) {
     throw new TechEmpireError('UNAUTHORIZED', 'Player does not belong to this room');
   }
 
-  const players = aggregate.players.map(toPublicPlayer);
+  const room = projection ? projection.room : { ...aggregate.room };
+  const players = projection ? projection.players : aggregate.players.map(toPublicPlayer);
+
   if (aggregate.room.status === 'waiting') {
     const lobby: TechEmpireV1.Lobby = {
       schemaVersion: 1,
       lastSequence: player.lastSequence,
-      room: structuredClone(aggregate.room),
+      room,
       players,
       self: { playerId: player.playerId },
     };
-    return TechEmpireV1.Lobby.parse(lobby);
+    assertStateInvariants(lobby);
+    return lobby;
   }
 
   const cityRecord = aggregate.citiesByPlayerId[player.playerId];
@@ -279,7 +436,7 @@ export function buildStateForPlayer(
   const snapshot: TechEmpireV1.Snapshot = {
     schemaVersion: 1,
     lastSequence: player.lastSequence,
-    room: structuredClone(aggregate.room),
+    room,
     players,
     self: { playerId: player.playerId },
     turn: {
@@ -292,15 +449,16 @@ export function buildStateForPlayer(
       actionPointsRemaining: player.actionPointsRemaining,
       actionPointsMax: player.actionPointsMax,
     },
-    city: structuredClone(cityRecord.city),
-    activeEvents: structuredClone(aggregate.activeEvents),
-    market: structuredClone(aggregate.market),
-    leaderboard: structuredClone(aggregate.leaderboard),
-    awards: structuredClone(aggregate.awards),
-    history: structuredClone(cityRecord.history),
+    city: cloneCity(cityRecord.city),
+    activeEvents: projection ? projection.activeEvents : cloneActiveEvents(aggregate.activeEvents),
+    market: projection ? projection.market : cloneMarket(aggregate.market),
+    leaderboard: projection ? projection.leaderboard : cloneLeaderboard(aggregate.leaderboard),
+    awards: projection ? projection.awards : aggregate.awards.map((a) => ({ ...a })),
+    history: cityRecord.history.map((h) => ({ ...h })),
   };
 
-  return TechEmpireV1.Snapshot.parse(snapshot);
+  assertStateInvariants(snapshot);
+  return snapshot;
 }
 
 export function createInitialRoomAggregate(params: {

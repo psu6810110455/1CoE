@@ -66,7 +66,17 @@ export const BUILDING_RUNTIME_META: Record<BuildingTypeName, BuildingRuntimeMeta
   },
 };
 
-export const STARTER_TECH_CATALOG: TechEmpireV1.Research['catalog'] = [
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value as Record<string, unknown>)) {
+      deepFreeze(child);
+    }
+  }
+  return value;
+}
+
+export const STARTER_TECH_CATALOG: TechEmpireV1.Research['catalog'] = deepFreeze([
   {
     techId: 'chip1',
     branch: 'hardware',
@@ -139,7 +149,7 @@ export const STARTER_TECH_CATALOG: TechEmpireV1.Research['catalog'] = [
     cost: 8,
     effects: ['bonus_raw_3'],
   },
-];
+]);
 
 export function createSeededRng(seed: string): () => number {
   let hash = 2166136261;
@@ -176,6 +186,9 @@ export function createStarterMap(
   }
   return { width, height, tiles };
 }
+
+// Frozen read-only default map shared safely across initial cities to avoid cloning 48 tile objects per player.
+export const DEFAULT_STARTER_MAP: TechEmpireV1.City['map'] = deepFreeze(createStarterMap());
 
 export function createInitialCityRecord(params: {
   companyId: string;
@@ -265,16 +278,12 @@ export function createInitialCityRecord(params: {
       },
       netIncomeLastTurn: 0,
     },
-    map: createStarterMap(),
+    map: DEFAULT_STARTER_MAP,
     buildings: [starterOffice],
     employees: starterEmployees,
     research: {
       unlockedTechIds: [],
-      catalog: STARTER_TECH_CATALOG.map((tech) => ({
-        ...tech,
-        prerequisites: [...tech.prerequisites],
-        effects: [...tech.effects],
-      })),
+      catalog: STARTER_TECH_CATALOG,
     },
   };
 

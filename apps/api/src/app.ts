@@ -91,20 +91,28 @@ export function createApp(existingPool?: Pool, options?: CreateAppOptions) {
     }),
   );
   app.use(express.json({ limit: '256kb' }));
-  app.use('/api/rooms', roomsLimiter);
-  app.use('/api', (req, res, next) => {
-    if (req.path.startsWith('/rooms')) {
-      next();
-      return;
-    }
-    apiLimiter(req, res, next);
-  });
 
   const pgPool =
     existingPool ??
     (env.STORAGE_MODE === 'postgres' && env.DATABASE_URL
       ? getPostgresPool(env.DATABASE_URL)
       : undefined);
+
+  // Mount health endpoints BEFORE rate limiters so Kubernetes/Render probes are never throttled.
+  app.use('/api/health', createHealthRouter(pgPool));
+
+  app.use('/api/rooms', roomsLimiter);
+  app.use('/api', (req, res, next) => {
+    if (
+      req.path === '/health' ||
+      req.path.startsWith('/health/') ||
+      req.path.startsWith('/rooms')
+    ) {
+      next();
+      return;
+    }
+    apiLimiter(req, res, next);
+  });
 
   const memorialRepository = createMemorialRepository(env.STORAGE_MODE, {
     gcpProjectId: env.GCP_PROJECT_ID,
@@ -116,7 +124,6 @@ export function createApp(existingPool?: Pool, options?: CreateAppOptions) {
     options?.techEmpireService ??
     new TechEmpireService(createTechEmpireRepository(env.STORAGE_MODE, pgPool));
 
-  app.use('/api/health', createHealthRouter(pgPool));
   app.use('/api/auth', authLimiter, createAuthRouter(userRepository));
   app.use('/api/saves', createSavesRouter(saveRepository));
   app.use('/api/rooms', createTechEmpireRouter(techEmpireService));
