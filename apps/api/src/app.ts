@@ -9,7 +9,7 @@ import { getPostgresPool } from './config/database.js';
 import { env } from './config/env.js';
 import { createUserRepository } from './modules/auth/auth.repository.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
-import { createHealthRouter } from './modules/health/health.routes.js';
+import { createHealthRouter, type RedisHealthStatus } from './modules/health/health.routes.js';
 import { createMemorialRepository } from './modules/memorial/memorial.repository.js';
 import { createMemorialRouter } from './modules/memorial/memorial.routes.js';
 import { createSaveRepository } from './modules/saves/saves.repository.js';
@@ -64,6 +64,7 @@ const memorialWriteLimiter = rateLimit({
 
 export interface CreateAppOptions {
   techEmpireService?: TechEmpireService;
+  getRedisStatus?: () => RedisHealthStatus;
 }
 
 export function createApp(existingPool?: Pool, options?: CreateAppOptions) {
@@ -99,7 +100,7 @@ export function createApp(existingPool?: Pool, options?: CreateAppOptions) {
       : undefined);
 
   // Mount health endpoints BEFORE rate limiters so Kubernetes/Render probes are never throttled.
-  app.use('/api/health', createHealthRouter(pgPool));
+  app.use('/api/health', createHealthRouter(pgPool, { getRedisStatus: options?.getRedisStatus }));
 
   app.use('/api/rooms', roomsLimiter);
   app.use('/api', (req, res, next) => {

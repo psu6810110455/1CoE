@@ -8,6 +8,7 @@ const EnvSchema = z
     ALLOWED_ORIGIN: z.string().trim().min(1).default('http://localhost:5173'),
     STORAGE_MODE: z.enum(['memory', 'firestore', 'postgres']).default('memory'),
     DATABASE_URL: z.string().trim().optional(),
+    REDIS_URL: z.string().trim().min(1).optional(),
     GCP_PROJECT_ID: z.string().trim().optional(),
     AUTH_SECRET: z.string().trim().min(16).default('dev_only_1coe_auth_secret_change_me'),
     CLOUD_PROVIDER: z.string().trim().min(1).default('local'),

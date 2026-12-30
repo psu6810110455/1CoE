@@ -17,6 +17,7 @@ async function bootstrap(): Promise<void> {
   }
 
   const runtime = createApiServer({ pgPool });
+  await runtime.ready;
   const recoveredTimers = await runtime.realtime.recoverTurnTimers();
 
   runtime.httpServer.listen(env.PORT, '0.0.0.0', () => {
@@ -26,6 +27,8 @@ async function bootstrap(): Promise<void> {
       cloudProvider: env.CLOUD_PROVIDER,
       storageMode: env.STORAGE_MODE,
       dbProvider: detectDbProvider(env.STORAGE_MODE, env.DATABASE_URL),
+      realtimeClusterMode: runtime.realtime.clusterMode,
+      podId: runtime.realtime.podId,
       socketPath: TechEmpireV1.socketPath,
       recoveredTurnTimers: recoveredTimers,
     });

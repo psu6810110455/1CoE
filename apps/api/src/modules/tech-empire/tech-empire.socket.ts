@@ -1,7 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import type { Server as HttpServer } from 'node:http';
 import { TechEmpireV1 } from '@1coe/shared';
 import { Server, type Socket } from 'socket.io';
 import { logJson } from '../../common/utils/logger.js';
+import type {
+  ClusterControlMessage,
+  TechEmpireClusterCoordinator,
+} from './tech-empire.cluster.js';
 import { TechEmpireError } from './tech-empire.errors.js';
 import type { TechEmpireService } from './tech-empire.service.js';
 
@@ -29,10 +34,16 @@ export interface TechEmpireSocketOptions {
   allowedOrigins: string[];
   disconnectGraceMs?: number;
   now?: () => Date;
+  cluster?: TechEmpireClusterCoordinator;
+  turnSweepIntervalMs?: number;
 }
 
 export interface TechEmpireRealtimeGateway {
   io: TechEmpireSocketServer;
+  podId: string;
+  clusterMode: 'memory' | 'redis' | 'custom';
+  ready(): Promise<void>;
+  isClusterReady(): boolean;
   emitRoomEvents(roomId: string, eventsByPlayer: Map<string, TechEmpireV1.Event>): void;
   recoverTurnTimers(): Promise<number>;
   close(): Promise<void>;
@@ -57,15 +68,23 @@ export function attachTechEmpireSocket(
 ): TechEmpireRealtimeGateway {
   const disconnectGraceMs = options.disconnectGraceMs ?? 15_000;
   const now = options.now ?? (() => new Date());
+  const cluster = options.cluster;
+  const podId = cluster?.podId ?? `single_${randomUUID().slice(0, 8)}`;
+  const clusterMode: 'memory' | 'redis' | 'custom' = cluster?.mode ?? 'memory';
+  const turnSweepIntervalMs = options.turnSweepIntervalMs ?? 5_000;
+  const TURN_LOCK_TTL_MS = 15_000;
 
   const activeSocketsByMember = new Map<string, Set<string>>();
   const activeSocketCountByRoom = new Map<string, number>();
+  const presenceEpochByMember = new Map<string, number>();
   const disconnectTimers = new Map<string, NodeJS.Timeout>();
   const turnTimers = new Map<string, { turnId: string; timer: NodeJS.Timeout }>();
   const pendingEventsByRoom = new Map<string, Map<string, TechEmpireV1.Event>>();
   const activeDrainsByRoom = new Set<string>();
   const deliveredSeqByRoom = new Map<string, Map<string, number>>();
   const BROADCAST_CHUNK_SIZE = 10;
+  let turnSweepTimer: NodeJS.Timeout | null = null;
+  let unsubscribeControl: (() => void) | null = null;
   let closing = false;
 
   const io: TechEmpireSocketServer = new Server(httpServer, {
@@ -86,6 +105,45 @@ export function attachTechEmpireSocket(
       methods: ['GET', 'POST'],
     },
   });
+
+  function getPresenceEpoch(key: string): number {
+    return presenceEpochByMember.get(key) ?? 0;
+  }
+
+  function bumpPresenceEpoch(key: string): number {
+    const next = getPresenceEpoch(key) + 1;
+    presenceEpochByMember.set(key, next);
+    return next;
+  }
+
+  function clearDisconnectTimer(key: string): void {
+    const pendingOffline = disconnectTimers.get(key);
+    if (pendingOffline) {
+      clearTimeout(pendingOffline);
+      disconnectTimers.delete(key);
+    }
+  }
+
+  async function hasActivePlayerSocketsClusterWide(
+    roomId: string,
+    playerId: string,
+  ): Promise<boolean> {
+    const localCount = activeSocketsByMember.get(memberKey(roomId, playerId))?.size ?? 0;
+    if (localCount > 0) return true;
+    if (!cluster || !cluster.isReady()) return false;
+    try {
+      const remoteSockets = await io.in(playerChannel(roomId, playerId)).fetchSockets();
+      return remoteSockets.length > 0;
+    } catch (err: unknown) {
+      logJson('WARNING', 'cluster_presence_fetch_failed', {
+        podId,
+        roomId,
+        playerId,
+        message: err instanceof Error ? err.message : 'Unknown error',
+      });
+      return false;
+    }
+  }
 
   function clearTurnTimer(roomId: string): void {
     const existing = turnTimers.get(roomId);
@@ -108,16 +166,32 @@ export function attachTechEmpireSocket(
     const timer = setTimeout(() => {
       turnTimers.delete(roomId);
       if (closing) return;
-      void service.forceResolveTurn(roomId, scheduledTurnId).catch((err: unknown) => {
-        if (err instanceof TechEmpireError && err.code === 'INVALID_ACTION') {
-          return;
+      void (async () => {
+        let lockAcquired = true;
+        if (cluster) {
+          // Distributed lock prevents redundant cross-pod DB contention; Postgres FOR UPDATE + expectedTurnId remains the ACID guard.
+          lockAcquired = await cluster
+            .acquireTurnLock(roomId, scheduledTurnId, TURN_LOCK_TTL_MS)
+            .catch(() => true);
         }
-        logJson('ERROR', 'turn_timer_resolve_failed', {
-          roomId,
-          turnId: scheduledTurnId,
-          message: err instanceof Error ? err.message : 'Unknown error',
-        });
-      });
+        if (!lockAcquired || closing) return;
+        try {
+          await service.forceResolveTurn(roomId, scheduledTurnId);
+        } catch (err: unknown) {
+          if (cluster) {
+            await cluster.releaseTurnLock(roomId, scheduledTurnId).catch(() => undefined);
+          }
+          if (err instanceof TechEmpireError && err.code === 'INVALID_ACTION') {
+            return;
+          }
+          logJson('ERROR', 'turn_timer_resolve_failed', {
+            podId,
+            roomId,
+            turnId: scheduledTurnId,
+            message: err instanceof Error ? err.message : 'Unknown error',
+          });
+        }
+      })();
     }, delayMs);
     timer.unref();
     turnTimers.set(roomId, { turnId: scheduledTurnId, timer });
@@ -149,6 +223,16 @@ export function attachTechEmpireSocket(
 
     if (sample.type === 'MATCH_FINISHED' || sample.payload.room.status !== 'playing') {
       clearTurnTimer(roomId);
+      if (cluster) {
+        void cluster
+          .publishControl({
+            type: 'turn:clear',
+            podId,
+            roomId,
+            matchFinished: sample.type === 'MATCH_FINISHED',
+          })
+          .catch(() => undefined);
+      }
       return;
     }
 
@@ -156,10 +240,64 @@ export function attachTechEmpireSocket(
     const { turn } = sample.payload;
     if (!turn.endsAt || turn.phase !== 'planning') {
       clearTurnTimer(roomId);
+      if (cluster) {
+        void cluster
+          .publishControl({
+            type: 'turn:clear',
+            podId,
+            roomId,
+            matchFinished: false,
+          })
+          .catch(() => undefined);
+      }
       return;
     }
 
     scheduleTurnTimer(roomId, turn.turnId, turn.endsAt);
+    if (cluster) {
+      void cluster
+        .publishControl({
+          type: 'turn:sync',
+          podId,
+          roomId,
+          turnId: turn.turnId,
+          endsAt: turn.endsAt,
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  function handleClusterControlMessage(message: ClusterControlMessage): void {
+    if (closing || message.podId === podId) return;
+    switch (message.type) {
+      case 'presence:online': {
+        const key = memberKey(message.roomId, message.playerId);
+        bumpPresenceEpoch(key);
+        clearDisconnectTimer(key);
+        break;
+      }
+      case 'turn:sync': {
+        scheduleTurnTimer(message.roomId, message.turnId, message.endsAt);
+        break;
+      }
+      case 'turn:clear': {
+        clearTurnTimer(message.roomId);
+        if (message.matchFinished) {
+          const pending = pendingEventsByRoom.get(message.roomId);
+          if (pending) {
+            for (const [playerId, event] of pending) {
+              if (event.type !== 'MATCH_FINISHED') {
+                pending.delete(playerId);
+              }
+            }
+            if (pending.size === 0) {
+              pendingEventsByRoom.delete(message.roomId);
+            }
+          }
+        }
+        break;
+      }
+    }
   }
 
   function getDeliveredSeq(roomId: string, playerId: string): number {
@@ -334,11 +472,8 @@ export function attachTechEmpireSocket(
     void socket.join(roomChannel(roomId));
     void socket.join(playerChannel(roomId, playerId));
 
-    const pendingOffline = disconnectTimers.get(key);
-    if (pendingOffline) {
-      clearTimeout(pendingOffline);
-      disconnectTimers.delete(key);
-    }
+    bumpPresenceEpoch(key);
+    clearDisconnectTimer(key);
 
     let memberSockets = activeSocketsByMember.get(key);
     if (!memberSockets) {
@@ -347,6 +482,17 @@ export function attachTechEmpireSocket(
     }
     memberSockets.add(socket.id);
     activeSocketCountByRoom.set(roomId, (activeSocketCountByRoom.get(roomId) ?? 0) + 1);
+
+    if (cluster) {
+      void cluster
+        .publishControl({
+          type: 'presence:online',
+          podId,
+          roomId,
+          playerId,
+        })
+        .catch(() => undefined);
+    }
 
     void service.setPlayerConnectionStatus(roomId, playerId, 'online').catch((err: unknown) => {
       logJson('WARNING', 'socket_online_status_failed', {
@@ -427,25 +573,105 @@ export function attachTechEmpireSocket(
 
       if (closing) return;
 
-      void service
-        .setPlayerConnectionStatus(roomId, playerId, 'reconnecting')
-        .catch(() => undefined);
+      const disconnectEpoch = getPresenceEpoch(key);
 
-      const timer = setTimeout(() => {
-        disconnectTimers.delete(key);
-        if (closing || (activeSocketsByMember.get(key)?.size ?? 0) > 0) {
+      if (!cluster) {
+        void service
+          .setPlayerConnectionStatus(roomId, playerId, 'reconnecting')
+          .catch(() => undefined);
+
+        const timer = setTimeout(() => {
+          disconnectTimers.delete(key);
+          if (closing || (activeSocketsByMember.get(key)?.size ?? 0) > 0) {
+            return;
+          }
+          void service.setPlayerConnectionStatus(roomId, playerId, 'offline').catch(() => undefined);
+        }, disconnectGraceMs);
+        timer.unref();
+        disconnectTimers.set(key, timer);
+        return;
+      }
+
+      // Multi-pod disconnect flow: verify cluster-wide active sockets before marking reconnecting or offline
+      // so a fast reconnect to another pod never gets overwritten by a stale local grace timer.
+      void (async () => {
+        const stillConnectedElsewhere = await hasActivePlayerSocketsClusterWide(roomId, playerId);
+        if (closing || stillConnectedElsewhere || getPresenceEpoch(key) !== disconnectEpoch) {
           return;
         }
-        void service.setPlayerConnectionStatus(roomId, playerId, 'offline').catch(() => undefined);
-      }, disconnectGraceMs);
-      timer.unref();
-      disconnectTimers.set(key, timer);
+
+        await service
+          .setPlayerConnectionStatus(roomId, playerId, 'reconnecting')
+          .catch(() => undefined);
+
+        if (closing || getPresenceEpoch(key) !== disconnectEpoch) {
+          return;
+        }
+
+        clearDisconnectTimer(key);
+        const timer = setTimeout(() => {
+          disconnectTimers.delete(key);
+          if (closing || getPresenceEpoch(key) !== disconnectEpoch) {
+            return;
+          }
+          void (async () => {
+            const activeNow = await hasActivePlayerSocketsClusterWide(roomId, playerId);
+            if (closing || activeNow || getPresenceEpoch(key) !== disconnectEpoch) {
+              return;
+            }
+            await service
+              .setPlayerConnectionStatus(roomId, playerId, 'offline')
+              .catch(() => undefined);
+          })();
+        }, disconnectGraceMs);
+        timer.unref();
+        disconnectTimers.set(key, timer);
+      })();
     });
   });
+
+  const readyPromise: Promise<void> = cluster
+    ? (async () => {
+        await cluster.connectAndAttach(io as unknown as Server);
+        if (closing) return;
+        unsubscribeControl = cluster.onControl(handleClusterControlMessage);
+        if (turnSweepIntervalMs > 0) {
+          turnSweepTimer = setInterval(() => {
+            if (closing) return;
+            void recoverTurnTimers().catch(() => undefined);
+          }, turnSweepIntervalMs);
+          turnSweepTimer.unref();
+        }
+        await recoverTurnTimers().catch((err: unknown) => {
+          logJson('WARNING', 'turn_timer_recovery_failed', {
+            podId,
+            message: err instanceof Error ? err.message : 'Unknown error',
+          });
+        });
+      })()
+    : Promise.resolve();
+
+  if (!cluster) {
+    // Re-arm durable turn timers on startup in case the single-pod process restarted mid-match.
+    void recoverTurnTimers().catch((err: unknown) => {
+      logJson('WARNING', 'turn_timer_recovery_failed', {
+        podId,
+        message: err instanceof Error ? err.message : 'Unknown error',
+      });
+    });
+  }
 
   async function close(): Promise<void> {
     closing = true;
     unsubscribeService();
+    if (unsubscribeControl) {
+      unsubscribeControl();
+      unsubscribeControl = null;
+    }
+    if (turnSweepTimer) {
+      clearInterval(turnSweepTimer);
+      turnSweepTimer = null;
+    }
     for (const timer of disconnectTimers.values()) {
       clearTimeout(timer);
     }
@@ -458,21 +684,22 @@ export function attachTechEmpireSocket(
     activeDrainsByRoom.clear();
     deliveredSeqByRoom.clear();
     activeSocketCountByRoom.clear();
+    presenceEpochByMember.clear();
     activeSocketsByMember.clear();
     await new Promise<void>((resolve) => {
       io.close(() => resolve());
     });
+    if (cluster) {
+      await cluster.close().catch(() => undefined);
+    }
   }
-
-  // Re-arm durable turn timers on startup in case the process restarted mid-match.
-  void recoverTurnTimers().catch((err: unknown) => {
-    logJson('WARNING', 'turn_timer_recovery_failed', {
-      message: err instanceof Error ? err.message : 'Unknown error',
-    });
-  });
 
   return {
     io,
+    podId,
+    clusterMode,
+    ready: () => readyPromise,
+    isClusterReady: () => (cluster ? cluster.isReady() : true),
     emitRoomEvents,
     recoverTurnTimers,
     close,
