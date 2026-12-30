@@ -34,7 +34,8 @@ function getRemainingSeconds(turn: TechEmpireV1.Snapshot['turn']): number | null
 }
 
 export function HudBar({ snapshot }: HudBarProps) {
-  const endTurnLocal = useTechEmpireStore((s) => s.endTurnLocal);
+  const endTurn = useTechEmpireStore((s) => s.endTurn);
+  const pendingAction = useTechEmpireStore((s) => s.pendingAction);
   const { company } = snapshot.city;
   const { resources } = company;
   const { turn, room } = snapshot;
@@ -130,8 +131,8 @@ export function HudBar({ snapshot }: HudBarProps) {
           )}
           <button
             type="button"
-            disabled={isFinished}
-            onClick={endTurnLocal}
+            disabled={isFinished || pendingAction}
+            onClick={() => void endTurn()}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#1E40AF] disabled:opacity-45"
           >
             <FastForward className="h-3.5 w-3.5" />
