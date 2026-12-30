@@ -322,3 +322,327 @@ test(
     );
   },
 );
+
+test(
+  '40-player 90-turn rapid burst delivers MATCH_FINISHED promptly without emit queue backlog',
+  { timeout: 30000 },
+  async (t) => {
+    const runtime = createApiServer({
+      techEmpireRepository: new MemoryTechEmpireRepository(),
+    });
+    await new Promise<void>((resolve) =>
+      runtime.httpServer.listen(0, '127.0.0.1', () => resolve()),
+    );
+    t.after(() => runtime.close());
+
+    const { port } = runtime.httpServer.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const PLAYER_COUNT = 40;
+    const MAX_TURNS = 90;
+
+    const createRes = await fetch(`${baseUrl}/api/rooms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        schemaVersion: 1,
+        mode: 'classroom',
+        maxPlayers: PLAYER_COUNT,
+        turnDurationSec: 120,
+        maxTurns: MAX_TURNS,
+        profile: { displayName: 'P0', companyName: 'Co0' },
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const hostSession = TechEmpireV1.Session.parse(
+      ((await createRes.json()) as { data: unknown }).data,
+    );
+    const roomId = hostSession.state.room.roomId;
+    const roomCode = hostSession.state.room.roomCode;
+
+    const sessions: TechEmpireV1.Session[] = [hostSession];
+    for (let i = 1; i < PLAYER_COUNT; i += 1) {
+      const joinRes = await fetch(`${baseUrl}/api/rooms/${roomCode}/join`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          schemaVersion: 1,
+          profile: { displayName: `P${i}`, companyName: `Co${i}` },
+        }),
+      });
+      assert.equal(joinRes.status, 200);
+      sessions.push(TechEmpireV1.Session.parse(((await joinRes.json()) as { data: unknown }).data));
+    }
+
+    const sockets = await Promise.all(
+      sessions.map((s) => connectClient(baseUrl, s.roomSessionToken)),
+    );
+    t.after(() => {
+      for (const s of sockets) s.close();
+    });
+
+    const finishedEvents = new Map<number, TechEmpireV1.Event>();
+    const lastSequenceByPlayer = new Array<number>(PLAYER_COUNT).fill(0);
+    let sequenceRegressions = 0;
+    let totalEventsReceived = 0;
+
+    sockets.forEach((sock, idx) => {
+      sock.on('game:event', (evt) => {
+        totalEventsReceived += 1;
+        if (evt.sequence <= lastSequenceByPlayer[idx]!) {
+          sequenceRegressions += 1;
+        }
+        lastSequenceByPlayer[idx] = evt.sequence;
+        if (evt.type === 'MATCH_FINISHED') {
+          finishedEvents.set(idx, evt);
+        }
+      });
+    });
+
+    const ackLatencies: number[] = [];
+    async function sendBatch(
+      list: TypedClientSocket[],
+      type: TechEmpireV1.Action['type'],
+      turnId: string,
+      payload: Record<string, unknown> = {},
+    ): Promise<void> {
+      const results = await Promise.all(
+        list.map((sock) =>
+          emitAction(sock, {
+            schemaVersion: 1,
+            actionId: randomUUID(),
+            roomId,
+            turnId,
+            type,
+            payload,
+          } as TechEmpireV1.Action),
+        ),
+      );
+      for (const res of results) {
+        assert.equal(res.ack.success, true);
+        ackLatencies.push(res.latencyMs);
+      }
+    }
+
+    const startedAt = performance.now();
+    await sendBatch(sockets.slice(1), 'SET_READY', 'lobby', { ready: true });
+    await sendBatch([sockets[0]!], 'START_GAME', 'lobby');
+    for (let turn = 1; turn <= MAX_TURNS; turn += 1) {
+      await sendBatch(sockets, 'END_TURN', `t${turn}`);
+    }
+    const afterLastAckAt = performance.now();
+    const eventsAtLastAck = totalEventsReceived;
+
+    while (finishedEvents.size < PLAYER_COUNT && performance.now() - afterLastAckAt < 5000) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 10));
+    }
+    const allFinishedAt = performance.now();
+    const waitAfterLastAckMs = Math.round(allFinishedAt - afterLastAckAt);
+    const backlogEvents = totalEventsReceived - eventsAtLastAck;
+
+    assert.equal(ackLatencies.length, 3640);
+    assert.equal(finishedEvents.size, PLAYER_COUNT);
+    assert.equal(sequenceRegressions, 0);
+    assert.ok(
+      waitAfterLastAckMs < 2000,
+      `Expected MATCH_FINISHED within 2000ms after last ACK, got ${waitAfterLastAckMs}ms (backlog=${backlogEvents})`,
+    );
+
+    const parsedFirst = TechEmpireV1.Event.parse(finishedEvents.get(0));
+    assert.equal(parsedFirst.type, 'MATCH_FINISHED');
+    assert.ok(parsedFirst.payload.awards.length >= 1);
+
+    for (let i = 0; i < PLAYER_COUNT; i += 1) {
+      const parsed = TechEmpireV1.Event.parse(finishedEvents.get(i));
+      assert.equal(parsed.type, 'MATCH_FINISHED');
+      assert.equal(parsed.payload.room.status, 'finished');
+      assert.equal(parsed.payload.city.company.ownerPlayerId, sessions[i]!.state.self.playerId);
+      assert.equal(parsed.payload.history.length, MAX_TURNS);
+      assert.deepEqual(parsed.payload.leaderboard, parsedFirst.payload.leaderboard);
+      assert.deepEqual(parsed.payload.awards, parsedFirst.payload.awards);
+    }
+
+    ackLatencies.sort((a, b) => a - b);
+    const p95AckMs = Math.round(percentile(ackLatencies, 95) * 10) / 10;
+    t.diagnostic(
+      `40-player 90-turn (3,640 actions): totalActionMs=${Math.round(afterLastAckAt - startedAt)}ms, waitAfterLastAckMs=${waitAfterLastAckMs}ms, backlog=${backlogEvents}, totalEvents=${totalEventsReceived}, p95AckMs=${p95AckMs}ms`,
+    );
+  },
+);
+
+test(
+  'coalescing buffer keeps monotonic sequences, consistent room:resume on sequence gaps, and never drops MATCH_FINISHED',
+  { timeout: 20000 },
+  async (t) => {
+    const runtime = createApiServer({
+      techEmpireRepository: new MemoryTechEmpireRepository(),
+    });
+    await new Promise<void>((resolve) =>
+      runtime.httpServer.listen(0, '127.0.0.1', () => resolve()),
+    );
+    t.after(() => runtime.close());
+
+    const { port } = runtime.httpServer.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const PLAYER_COUNT = 20;
+    const MAX_TURNS = 5;
+
+    const createRes = await fetch(`${baseUrl}/api/rooms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        schemaVersion: 1,
+        mode: 'classroom',
+        maxPlayers: PLAYER_COUNT,
+        turnDurationSec: 60,
+        maxTurns: MAX_TURNS,
+        profile: { displayName: 'R0', companyName: 'ResumeCo0' },
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const hostSession = TechEmpireV1.Session.parse(
+      ((await createRes.json()) as { data: unknown }).data,
+    );
+    const roomId = hostSession.state.room.roomId;
+    const roomCode = hostSession.state.room.roomCode;
+
+    const sessions: TechEmpireV1.Session[] = [hostSession];
+    for (let i = 1; i < PLAYER_COUNT; i += 1) {
+      const joinRes = await fetch(`${baseUrl}/api/rooms/${roomCode}/join`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          schemaVersion: 1,
+          profile: { displayName: `R${i}`, companyName: `ResumeCo${i}` },
+        }),
+      });
+      assert.equal(joinRes.status, 200);
+      sessions.push(TechEmpireV1.Session.parse(((await joinRes.json()) as { data: unknown }).data));
+    }
+
+    const sockets = await Promise.all(
+      sessions.map((s) => connectClient(baseUrl, s.roomSessionToken)),
+    );
+    t.after(() => {
+      for (const s of sockets) s.close();
+    });
+
+    const lastEventSeq = new Array<number>(PLAYER_COUNT).fill(0);
+    const resumedStates = new Map<number, TechEmpireV1.State>();
+    const finishedEvents = new Map<number, TechEmpireV1.Event>();
+    let staleEventsAfterResume = 0;
+    let seqRegressions = 0;
+
+    sockets.forEach((sock, idx) => {
+      sock.on('game:event', (evt) => {
+        if (evt.sequence <= lastEventSeq[idx]!) {
+          seqRegressions += 1;
+        }
+        const prevSeq = lastEventSeq[idx]!;
+        lastEventSeq[idx] = evt.sequence;
+        if (evt.type === 'MATCH_FINISHED') {
+          finishedEvents.set(idx, evt);
+        }
+        // Mirror apps/web store.ts: emit room:resume automatically whenever a sequence gap is observed.
+        if (prevSeq > 0 && evt.sequence > prevSeq + 1) {
+          sock.emit('room:resume', {
+            schemaVersion: 1,
+            roomId,
+            lastSequence: prevSeq,
+          });
+        }
+        const resumed = resumedStates.get(idx);
+        if (
+          resumed &&
+          evt.type !== 'MATCH_FINISHED' &&
+          evt.sequence < resumed.lastSequence
+        ) {
+          staleEventsAfterResume += 1;
+        }
+      });
+
+      sock.on('room:state', (rawState) => {
+        const parsed = TechEmpireV1.State.parse(rawState);
+        assert.equal(parsed.self.playerId, sessions[idx]!.state.self.playerId);
+        if ('city' in parsed) {
+          assert.equal(parsed.city.company.ownerPlayerId, sessions[idx]!.state.self.playerId);
+        }
+        resumedStates.set(idx, parsed);
+      });
+    });
+
+    // Fire 19 parallel SET_READY -> START_GAME -> 5 turns of 20 parallel END_TURN while triggering room:resume.
+    await Promise.all(
+      sockets.slice(1).map((s) =>
+        emitAction(s, {
+          schemaVersion: 1,
+          actionId: randomUUID(),
+          roomId,
+          turnId: 'lobby',
+          type: 'SET_READY',
+          payload: { ready: true },
+        }),
+      ),
+    );
+    await emitAction(sockets[0]!, {
+      schemaVersion: 1,
+      actionId: randomUUID(),
+      roomId,
+      turnId: 'lobby',
+      type: 'START_GAME',
+      payload: {},
+    });
+
+    for (let turn = 1; turn <= MAX_TURNS; turn += 1) {
+      await Promise.all(
+        sockets.map((s) =>
+          emitAction(s, {
+            schemaVersion: 1,
+            actionId: randomUUID(),
+            roomId,
+            turnId: `t${turn}`,
+            type: 'END_TURN',
+            payload: {},
+          }),
+        ),
+      );
+      if (turn === 2 || turn === MAX_TURNS) {
+        // Explicit room:resume probes mid-burst and right after final turn ACK.
+        sockets[0]!.emit('room:resume', {
+          schemaVersion: 1,
+          roomId,
+          lastSequence: Math.max(0, lastEventSeq[0]! - 1),
+        });
+        sockets[PLAYER_COUNT - 1]!.emit('room:resume', {
+          schemaVersion: 1,
+          roomId,
+          lastSequence: Math.max(0, lastEventSeq[PLAYER_COUNT - 1]! - 1),
+        });
+      }
+    }
+
+    const waitStart = performance.now();
+    while (
+      (finishedEvents.size < PLAYER_COUNT || !resumedStates.has(0) || !resumedStates.has(PLAYER_COUNT - 1)) &&
+      performance.now() - waitStart < 5000
+    ) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 10));
+    }
+
+    assert.equal(seqRegressions, 0);
+    assert.equal(staleEventsAfterResume, 0);
+    assert.equal(finishedEvents.size, PLAYER_COUNT);
+    assert.ok(resumedStates.has(0));
+    assert.ok(resumedStates.has(PLAYER_COUNT - 1));
+
+    const board0 =
+      finishedEvents.get(0)?.type === 'MATCH_FINISHED'
+        ? finishedEvents.get(0)!.payload.leaderboard
+        : [];
+    for (let i = 0; i < PLAYER_COUNT; i += 1) {
+      const evt = TechEmpireV1.Event.parse(finishedEvents.get(i));
+      assert.equal(evt.type, 'MATCH_FINISHED');
+      assert.equal(evt.payload.city.company.ownerPlayerId, sessions[i]!.state.self.playerId);
+      assert.deepEqual(evt.payload.leaderboard, board0);
+    }
+  },
+);

@@ -59,9 +59,12 @@ export function attachTechEmpireSocket(
   const now = options.now ?? (() => new Date());
 
   const activeSocketsByMember = new Map<string, Set<string>>();
+  const activeSocketCountByRoom = new Map<string, number>();
   const disconnectTimers = new Map<string, NodeJS.Timeout>();
   const turnTimers = new Map<string, { turnId: string; timer: NodeJS.Timeout }>();
-  const emitChainByRoom = new Map<string, Promise<void>>();
+  const pendingEventsByRoom = new Map<string, Map<string, TechEmpireV1.Event>>();
+  const activeDrainsByRoom = new Set<string>();
+  const deliveredSeqByRoom = new Map<string, Map<string, number>>();
   const BROADCAST_CHUNK_SIZE = 10;
   let closing = false;
 
@@ -159,41 +162,135 @@ export function attachTechEmpireSocket(
     scheduleTurnTimer(roomId, turn.turnId, turn.endsAt);
   }
 
+  function getDeliveredSeq(roomId: string, playerId: string): number {
+    return deliveredSeqByRoom.get(roomId)?.get(playerId) ?? 0;
+  }
+
+  function markDeliveredSeq(roomId: string, playerId: string, sequence: number): void {
+    let roomSeqs = deliveredSeqByRoom.get(roomId);
+    if (!roomSeqs) {
+      roomSeqs = new Map<string, number>();
+      deliveredSeqByRoom.set(roomId, roomSeqs);
+    }
+    const prev = roomSeqs.get(playerId) ?? 0;
+    if (sequence > prev) {
+      roomSeqs.set(playerId, sequence);
+    }
+  }
+
+  function shouldSupersedePending(
+    existing: TechEmpireV1.Event | undefined,
+    incoming: TechEmpireV1.Event,
+  ): boolean {
+    if (!existing) return true;
+    // Terminal MATCH_FINISHED must never be overwritten by a non-terminal event.
+    if (existing.type === 'MATCH_FINISHED' && incoming.type !== 'MATCH_FINISHED') {
+      return false;
+    }
+    return incoming.sequence > existing.sequence;
+  }
+
+  function startRoomDrain(roomId: string): void {
+    if (closing || activeDrainsByRoom.has(roomId)) return;
+    activeDrainsByRoom.add(roomId);
+
+    void (async () => {
+      try {
+        // Defer the first chunk by one microtask so game:action ACK flushes before 40-player broadcast encoding starts.
+        await Promise.resolve();
+        while (!closing) {
+          const pending = pendingEventsByRoom.get(roomId);
+          if (!pending || pending.size === 0) break;
+
+          // Prioritize terminal MATCH_FINISHED events first so match completion never waits behind stale snapshots.
+          const batch: Array<[string, TechEmpireV1.Event]> = [];
+          for (const [playerId, event] of pending) {
+            if (event.type === 'MATCH_FINISHED') {
+              batch.push([playerId, event]);
+              if (batch.length >= BROADCAST_CHUNK_SIZE) break;
+            }
+          }
+          if (batch.length < BROADCAST_CHUNK_SIZE) {
+            for (const [playerId, event] of pending) {
+              if (event.type !== 'MATCH_FINISHED') {
+                batch.push([playerId, event]);
+                if (batch.length >= BROADCAST_CHUNK_SIZE) break;
+              }
+            }
+          }
+
+          for (const [playerId] of batch) {
+            pending.delete(playerId);
+          }
+
+          for (const [playerId, event] of batch) {
+            if (closing) return;
+            const lastDelivered = getDeliveredSeq(roomId, playerId);
+            if (event.sequence <= lastDelivered) continue;
+            markDeliveredSeq(roomId, playerId, event.sequence);
+            io.to(playerChannel(roomId, playerId)).emit('game:event', event);
+          }
+
+          if (pending.size > 0) {
+            await new Promise<void>((resolve) => setImmediate(resolve));
+          }
+        }
+      } finally {
+        const pending = pendingEventsByRoom.get(roomId);
+        if (pending && pending.size === 0) {
+          pendingEventsByRoom.delete(roomId);
+        }
+        activeDrainsByRoom.delete(roomId);
+        const remaining = pendingEventsByRoom.get(roomId);
+        if (!closing && remaining && remaining.size > 0) {
+          startRoomDrain(roomId);
+        }
+      }
+    })();
+  }
+
   function emitRoomEvents(roomId: string, eventsByPlayer: Map<string, TechEmpireV1.Event>): void {
     syncTurnTimerFromEvents(roomId, eventsByPlayer);
     if (eventsByPlayer.size === 0 || closing) return;
 
-    const entries = Array.from(eventsByPlayer.entries());
-    const existingChain = emitChainByRoom.get(roomId);
-
-    // Fast path for small rooms when no chunked broadcast is currently queued.
-    if (!existingChain && entries.length <= BROADCAST_CHUNK_SIZE) {
-      for (const [playerId, event] of entries) {
+    // Fast path for small broadcasts when no coalescing drain is currently active for this room.
+    if (
+      !activeDrainsByRoom.has(roomId) &&
+      !pendingEventsByRoom.has(roomId) &&
+      eventsByPlayer.size <= BROADCAST_CHUNK_SIZE
+    ) {
+      for (const [playerId, event] of eventsByPlayer) {
+        const lastDelivered = getDeliveredSeq(roomId, playerId);
+        if (event.sequence <= lastDelivered) continue;
+        markDeliveredSeq(roomId, playerId, event.sequence);
         io.to(playerChannel(roomId, playerId)).emit('game:event', event);
       }
       return;
     }
 
-    // Preserve strict per-room FIFO ordering while yielding event loop between chunks for 20-40 player broadcasts.
-    const nextChain = (existingChain ?? Promise.resolve()).then(async () => {
-      for (let i = 0; i < entries.length; i += BROADCAST_CHUNK_SIZE) {
-        if (closing) return;
-        const end = Math.min(i + BROADCAST_CHUNK_SIZE, entries.length);
-        for (let j = i; j < end; j += 1) {
-          const [playerId, event] = entries[j]!;
-          io.to(playerChannel(roomId, playerId)).emit('game:event', event);
-        }
-        if (end < entries.length) {
-          await new Promise<void>((resolve) => setImmediate(resolve));
-        }
+    // Bounded O(players) per-player latest-state coalescing buffer:
+    // keeps only the newest authoritative snapshot per player while yielding between chunks.
+    let pending = pendingEventsByRoom.get(roomId);
+    if (!pending) {
+      pending = new Map<string, TechEmpireV1.Event>();
+      pendingEventsByRoom.set(roomId, pending);
+    }
+
+    for (const [playerId, event] of eventsByPlayer) {
+      const lastDelivered = getDeliveredSeq(roomId, playerId);
+      if (event.sequence <= lastDelivered) continue;
+      const existing = pending.get(playerId);
+      if (shouldSupersedePending(existing, event)) {
+        pending.set(playerId, event);
       }
-    });
-    emitChainByRoom.set(roomId, nextChain);
-    void nextChain.finally(() => {
-      if (emitChainByRoom.get(roomId) === nextChain) {
-        emitChainByRoom.delete(roomId);
-      }
-    });
+    }
+
+    if (pending.size === 0) {
+      pendingEventsByRoom.delete(roomId);
+      return;
+    }
+
+    startRoomDrain(roomId);
   }
 
   const unsubscribeService = service.subscribeEvents((roomId, eventsByPlayer) => {
@@ -249,6 +346,7 @@ export function attachTechEmpireSocket(
       activeSocketsByMember.set(key, memberSockets);
     }
     memberSockets.add(socket.id);
+    activeSocketCountByRoom.set(roomId, (activeSocketCountByRoom.get(roomId) ?? 0) + 1);
 
     void service.setPlayerConnectionStatus(roomId, playerId, 'online').catch((err: unknown) => {
       logJson('WARNING', 'socket_online_status_failed', {
@@ -283,6 +381,19 @@ export function attachTechEmpireSocket(
     socket.on('room:resume', async (rawResume) => {
       try {
         const state = await service.resumeRoom(roomSessionToken, rawResume);
+        const pending = pendingEventsByRoom.get(roomId);
+        const isSingleSocket = (activeSocketsByMember.get(key)?.size ?? 0) <= 1;
+        if (pending && isSingleSocket) {
+          const queued = pending.get(playerId);
+          // Prune superseded non-terminal queued snapshots so stale events do not trail room:state;
+          // never drop a pending terminal MATCH_FINISHED event.
+          if (queued && queued.type !== 'MATCH_FINISHED' && queued.sequence <= state.lastSequence) {
+            pending.delete(playerId);
+          }
+        }
+        if (isSingleSocket && state.room.status !== 'finished') {
+          markDeliveredSeq(roomId, playerId, state.lastSequence);
+        }
         socket.emit('room:state', state);
         void ensureRoomTurnTimer(roomId).catch(() => undefined);
       } catch (err) {
@@ -295,6 +406,16 @@ export function attachTechEmpireSocket(
     });
 
     socket.on('disconnect', () => {
+      const remainingInRoom = Math.max(0, (activeSocketCountByRoom.get(roomId) ?? 1) - 1);
+      if (remainingInRoom === 0) {
+        activeSocketCountByRoom.delete(roomId);
+        if (!pendingEventsByRoom.has(roomId) && !turnTimers.has(roomId)) {
+          deliveredSeqByRoom.delete(roomId);
+        }
+      } else {
+        activeSocketCountByRoom.set(roomId, remainingInRoom);
+      }
+
       const currentSet = activeSocketsByMember.get(key);
       if (currentSet) {
         currentSet.delete(socket.id);
@@ -333,7 +454,10 @@ export function attachTechEmpireSocket(
       clearTimeout(entry.timer);
     }
     turnTimers.clear();
-    emitChainByRoom.clear();
+    pendingEventsByRoom.clear();
+    activeDrainsByRoom.clear();
+    deliveredSeqByRoom.clear();
+    activeSocketCountByRoom.clear();
     activeSocketsByMember.clear();
     await new Promise<void>((resolve) => {
       io.close(() => resolve());
