@@ -205,7 +205,7 @@ export function createInitialCityRecord(params: {
     {
       employeeId: `${params.ownerPlayerId}_e1`,
       name: 'Pat',
-      role: 'engineer',
+      role: 'software_engineer',
       state: 'working',
       assignedBuildingId: officeId,
       skill: 55,
@@ -217,7 +217,7 @@ export function createInitialCityRecord(params: {
     {
       employeeId: `${params.ownerPlayerId}_e2`,
       name: 'Mint',
-      role: 'operator',
+      role: 'factory_technician',
       state: 'resting',
       skill: 50,
       energy: 90,
@@ -228,7 +228,7 @@ export function createInitialCityRecord(params: {
     {
       employeeId: `${params.ownerPlayerId}_e3`,
       name: 'Beam',
-      role: 'researcher',
+      role: 'hardware_researcher',
       state: 'resting',
       skill: 52,
       energy: 88,
