@@ -1,5 +1,5 @@
 import type { TechEmpireV1 } from '@1coe/shared';
-import { ArrowDownRight, ArrowUpRight, ShoppingCart, Store } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, MousePointerClick, ShoppingCart, Store } from 'lucide-react';
 import { useState } from 'react';
 import { playPixelSfx } from './pixelAudio';
 import { useTechEmpireStore } from './store';
@@ -8,11 +8,19 @@ interface MarketPanelProps {
   snapshot: TechEmpireV1.Snapshot;
 }
 
-const COMMODITIES: { value: TechEmpireV1.Trade['resource']; label: string }[] = [
-  { value: 'rawMaterials', label: 'Raw Materials (วัตถุดิบ)' },
-  { value: 'components', label: 'Components (ชิ้นส่วน)' },
-  { value: 'data', label: 'Data (ข้อมูล)' },
-];
+const COMMODITY_LABEL: Record<TechEmpireV1.Trade['resource'], string> = {
+  rawMaterials: 'วัตถุดิบ (Raw Materials)',
+  components: 'ชิ้นส่วน (Components)',
+  data: 'ข้อมูล (Data)',
+};
+
+const COMMODITY_SHORT: Record<TechEmpireV1.Trade['resource'], string> = {
+  rawMaterials: 'วัตถุดิบ',
+  components: 'ชิ้นส่วน',
+  data: 'ข้อมูล',
+};
+
+const COMMODITIES: TechEmpireV1.Trade['resource'][] = ['rawMaterials', 'components', 'data'];
 
 export function MarketPanel({ snapshot }: MarketPanelProps) {
   const placeMarketOrder = useTechEmpireStore((s) => s.placeMarketOrder);
@@ -29,6 +37,20 @@ export function MarketPanel({ snapshot }: MarketPanelProps) {
   const isFinished = snapshot.room.status === 'finished';
   const ap = snapshot.turn.actionPointsRemaining;
 
+  function fillFromQuote(
+    res: TechEmpireV1.Trade['resource'],
+    quoteSide: TechEmpireV1.Trade['side'],
+    qty: number,
+    price: number,
+  ) {
+    playPixelSfx('click', sfxEnabled);
+    setResource(res);
+    // Match opposite side automatically so the player can fill the quote in 1 click
+    setSide(quoteSide === 'sell' ? 'buy' : 'sell');
+    setQuantity(qty);
+    setUnitPrice(price);
+  }
+
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     playPixelSfx('click', sfxEnabled);
@@ -41,18 +63,18 @@ export function MarketPanel({ snapshot }: MarketPanelProps) {
   }
 
   return (
-    <div className="pt-panel pt-notch pt-panel-grid space-y-4 p-4">
+    <div className="pt-panel pt-notch pt-panel-grid relative space-y-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#0F2942] pb-2.5">
         <div className="flex items-center gap-2">
           <span className="flex h-7 w-7 items-center justify-center border-2 border-[#0F2942] bg-[#10B981] text-white">
             <Store className="h-4 w-4" />
           </span>
           <h3 className="font-mono-num text-xs font-black tracking-wide text-[#0F2942] uppercase sm:text-sm">
-            SHARED MARKET EXCHANGE
+            SHARED MARKET EXCHANGE · ตลาดกลาง
           </h3>
         </div>
-        <span className="font-mono-num border border-[#0F2942] bg-white px-2 py-0.5 text-[10px] font-black text-[#475569]">
-          PLACE_ORDER · 1 AP
+        <span className="font-mono-num border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[10px] font-bold text-[#475569]">
+          คลิกรายการด้านล่างเพื่อเติมราคาอัตโนมัติ · 1 AP
         </span>
       </div>
 
@@ -70,14 +92,14 @@ export function MarketPanel({ snapshot }: MarketPanelProps) {
                 setResource(item.resource);
                 setUnitPrice(item.price);
               }}
-              className={`border-2 p-2.5 text-left transition ${
+              className={`border p-2.5 text-left transition ${
                 active
-                  ? 'pt-selected-cyan bg-[#ECFEFF]'
-                  : 'border-[#0F2942] bg-white shadow-[2px_2px_0_#0F2942] hover:bg-[#F8FAFC]'
+                  ? 'pt-selected-cyan border-2 bg-[#ECFEFF]'
+                  : 'border-[#E2E8F0] bg-white hover:border-[#0F2942]'
               }`}
             >
-              <div className="font-mono-num text-[10px] font-black tracking-wider text-[#475569] uppercase">
-                {item.resource}
+              <div className="text-xs font-black text-[#475569]">
+                {COMMODITY_LABEL[item.resource]}
               </div>
               <div className="mt-1 flex items-center justify-between">
                 <span className="font-mono-num text-base font-black text-[#0F2942]">
@@ -106,12 +128,10 @@ export function MarketPanel({ snapshot }: MarketPanelProps) {
       {/* Order Form */}
       <form
         onSubmit={handleSubmit}
-        className="grid gap-2.5 border-2 border-[#0F2942] bg-white p-3 shadow-[2px_2px_0_#0F2942] sm:grid-cols-5"
+        className="pt-card-white grid gap-2.5 p-3 sm:grid-cols-5"
       >
         <div className="sm:col-span-2">
-          <label className="mb-1 block font-mono-num text-[10px] font-black text-[#475569]">
-            สินค้า
-          </label>
+          <label className="mb-1 block text-[11px] font-black text-[#475569]">สินค้า</label>
           <select
             value={resource}
             onChange={(e) => {
@@ -120,24 +140,22 @@ export function MarketPanel({ snapshot }: MarketPanelProps) {
               const marketItem = snapshot.market.prices.find((p) => p.resource === nextRes);
               if (marketItem) setUnitPrice(marketItem.price);
             }}
-            className="w-full border-2 border-[#0F2942] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-bold text-[#0F2942]"
+            className="w-full border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-bold text-[#0F2942]"
           >
-            {COMMODITIES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
+            {COMMODITIES.map((val) => (
+              <option key={val} value={val}>
+                {COMMODITY_LABEL[val]}
               </option>
             ))}
           </select>
         </div>
 
         <div>
-          <label className="mb-1 block font-mono-num text-[10px] font-black text-[#475569]">
-            ฝั่ง
-          </label>
+          <label className="mb-1 block text-[11px] font-black text-[#475569]">ฝั่ง</label>
           <select
             value={side}
             onChange={(e) => setSide(e.target.value as TechEmpireV1.Trade['side'])}
-            className="w-full border-2 border-[#0F2942] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-black text-[#0F2942]"
+            className="w-full border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-black text-[#0F2942]"
           >
             <option value="buy">ซื้อ (BUY)</option>
             <option value="sell">ขาย (SELL)</option>
@@ -145,43 +163,39 @@ export function MarketPanel({ snapshot }: MarketPanelProps) {
         </div>
 
         <div>
-          <label className="mb-1 block font-mono-num text-[10px] font-black text-[#475569]">
-            จำนวน
-          </label>
+          <label className="mb-1 block text-[11px] font-black text-[#475569]">จำนวน</label>
           <input
             type="number"
             min={1}
             max={999}
             value={quantity}
             onChange={(e) => setQuantity(Number(e.target.value) || 1)}
-            className="font-mono-num w-full border-2 border-[#0F2942] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-black text-[#0F2942]"
+            className="font-mono-num w-full border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-black text-[#0F2942]"
           />
         </div>
 
         <div>
-          <label className="mb-1 block font-mono-num text-[10px] font-black text-[#475569]">
-            ราคา/หน่วย (G)
-          </label>
+          <label className="mb-1 block text-[11px] font-black text-[#475569]">ราคา/หน่วย (G)</label>
           <input
             type="number"
             min={1}
             max={9999}
             value={unitPrice}
             onChange={(e) => setUnitPrice(Number(e.target.value) || 1)}
-            className="font-mono-num w-full border-2 border-[#0F2942] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-black text-[#0F2942]"
+            className="font-mono-num w-full border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-black text-[#0F2942]"
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#0F2942] pt-2.5 sm:col-span-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2.5 sm:col-span-5">
           <span className="font-mono-num text-xs font-bold text-[#475569]">
             มูลค่ารวม:{' '}
-            <strong className="text-[#D97706]">{(quantity * unitPrice).toLocaleString()}G</strong> ·
+            <strong className="text-[#1D4ED8]">{(quantity * unitPrice).toLocaleString()}G</strong> ·
             ใช้ 1 AP
           </span>
           <button
             type="submit"
             disabled={isFinished || ap < 1 || pendingAction}
-            className={`pt-btn-sm inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-black text-white disabled:opacity-45 ${
+            className={`pt-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-black text-white disabled:opacity-45 ${
               side === 'buy' ? 'bg-[#10B981]' : 'bg-[#EF4444]'
             }`}
           >
@@ -191,51 +205,64 @@ export function MarketPanel({ snapshot }: MarketPanelProps) {
         </div>
       </form>
 
-      {/* Open Orders & NPC Quotes */}
+      {/* 1-Click Open Orders & NPC Quotes */}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <div className="mb-1.5 font-mono-num text-[11px] font-black text-[#0F2942]">
-            OPEN ORDERS ({snapshot.market.openOrders.length})
+          <div className="mb-1.5 flex items-center justify-between text-[11px] font-black text-[#0F2942]">
+            <span>คำสั่งซื้อขายในห้อง ({snapshot.market.openOrders.length})</span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#64748B]">
+              <MousePointerClick className="h-3 w-3" />
+              คลิกเพื่อจับคู่
+            </span>
           </div>
           {snapshot.market.openOrders.length === 0 ? (
-            <p className="border-2 border-dashed border-[#94A3B8] bg-white p-2.5 text-xs font-semibold text-[#64748B]">
+            <p className="border border-dashed border-[#CBD5E1] bg-white p-2.5 text-xs font-semibold text-[#64748B]">
               ยังไม่มีคำสั่งค้างในตลาด
             </p>
           ) : (
             <div className="space-y-1.5">
               {snapshot.market.openOrders.map((ord) => (
-                <div
+                <button
                   key={ord.orderId}
-                  className="font-mono-num flex items-center justify-between border-2 border-[#0F2942] bg-white px-2.5 py-1.5 text-xs"
+                  type="button"
+                  onClick={() => fillFromQuote(ord.resource, ord.side, ord.quantity, ord.unitPrice)}
+                  className="font-mono-num flex w-full items-center justify-between border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs transition hover:border-[#0F2942] hover:bg-[#ECFEFF]"
                 >
                   <span>
                     <strong className={ord.side === 'buy' ? 'text-[#047857]' : 'text-[#B91C1C]'}>
-                      {ord.side.toUpperCase()}
+                      {ord.side === 'buy' ? 'รับซื้อ' : 'เสนอขาย'}
                     </strong>{' '}
-                    {ord.quantity} {ord.resource}
+                    {ord.quantity} {COMMODITY_SHORT[ord.resource]}
                   </span>
                   <span className="font-black text-[#0F2942]">@{ord.unitPrice}G</span>
-                </div>
+                </button>
               ))}
             </div>
           )}
         </div>
 
         <div>
-          <div className="mb-1.5 font-mono-num text-[11px] font-black text-[#0F2942]">
-            NPC MARKET MAKER ({snapshot.market.npcQuotes.length})
+          <div className="mb-1.5 flex items-center justify-between text-[11px] font-black text-[#0F2942]">
+            <span>ตลาดกลาง NPC ({snapshot.market.npcQuotes.length})</span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#64748B]">
+              <MousePointerClick className="h-3 w-3" />
+              คลิกเพื่อเติมฟอร์ม
+            </span>
           </div>
           <div className="space-y-1.5">
             {snapshot.market.npcQuotes.map((q) => (
-              <div
+              <button
                 key={q.quoteId}
-                className="font-mono-num flex items-center justify-between border-2 border-[#0F2942] bg-white px-2.5 py-1.5 text-xs"
+                type="button"
+                onClick={() => fillFromQuote(q.resource, q.side, q.quantity, q.unitPrice)}
+                className="font-mono-num flex w-full items-center justify-between border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs transition hover:border-[#0F2942] hover:bg-[#ECFEFF]"
               >
                 <span>
-                  NPC {q.side.toUpperCase()} {q.quantity} {q.resource}
+                  NPC {q.side === 'sell' ? 'ขาย' : 'รับซื้อ'} {q.quantity}{' '}
+                  {COMMODITY_SHORT[q.resource]}
                 </span>
-                <span className="font-black text-[#4F46E5]">@{q.unitPrice}G</span>
-              </div>
+                <span className="font-black text-[#1D4ED8]">@{q.unitPrice}G</span>
+              </button>
             ))}
           </div>
         </div>

@@ -103,6 +103,7 @@ export function HudBar({ snapshot, onOpenLegacyGame }: HudBarProps) {
   const cycleTimeOfDay = useTechEmpireStore((s) => s.cycleTimeOfDay);
   const sfxEnabled = useTechEmpireStore((s) => s.sfxEnabled);
   const dayPhase = useCampusLivingStore((s) => s.dayPhase);
+  const transitionTurnNumber = useCampusLivingStore((s) => s.transitionTurnNumber);
 
   const [openPopoverKey, setOpenPopoverKey] = useState<string | null>(null);
 
@@ -154,6 +155,10 @@ export function HudBar({ snapshot, onOpenLegacyGame }: HudBarProps) {
 
   const effectiveTime: TimeOfDay =
     dayPhase === 'night' ? 'night' : dayPhase === 'dusk_commute' ? 'evening' : timeOfDay;
+  const displayDayNumber =
+    (dayPhase === 'dusk_commute' || dayPhase === 'night') && transitionTurnNumber !== null
+      ? transitionTurnNumber
+      : turn.turnNumber;
   const timeCfg = TIME_LABEL[effectiveTime];
   const TimeIcon = timeCfg.icon;
 
@@ -212,19 +217,20 @@ export function HudBar({ snapshot, onOpenLegacyGame }: HudBarProps) {
     },
     {
       key: 'workforce',
-      label: 'บุคลากร (Workforce)',
+      label: 'บุคลากรที่ทำงานอยู่ (Workforce)',
       icon: Users,
       iconColor: '#059669',
       valueNode: (
         <>
-          <AnimatedNumber value={resources.workforceIdle} />/
-          <AnimatedNumber value={resources.workforceTotal} />
+          <AnimatedNumber value={Math.max(0, resources.workforceTotal - resources.workforceIdle)} />
+          /<AnimatedNumber value={resources.workforceTotal} />
         </>
       ),
-      delta: null,
-      deltaPositive: true,
+      delta: resources.workforceIdle > 0 ? `ว่าง ${resources.workforceIdle}` : 'เต็ม',
+      deltaPositive: resources.workforceIdle > 0,
       lines: [
-        `ว่าง ${resources.workforceIdle} จากทั้งหมด ${resources.workforceTotal} คน`,
+        `กำลังทำงาน: ${Math.max(0, resources.workforceTotal - resources.workforceIdle)} จาก ${resources.workforceTotal} คน`,
+        `พร้อมรับงาน (ว่าง): ${resources.workforceIdle} คน`,
         `เงินเดือนรวม: -${breakdown.salaries}G/เทิร์น`,
       ],
     },
@@ -313,7 +319,7 @@ export function HudBar({ snapshot, onOpenLegacyGame }: HudBarProps) {
           >
             <TimeIcon className="h-3 w-3" />
             <span>
-              DAY {turn.turnNumber}/{turn.maxTurns} · {timeCfg.label}
+              DAY {displayDayNumber}/{turn.maxTurns} · {timeCfg.label}
             </span>
           </button>
         </div>

@@ -235,6 +235,7 @@ interface TechEmpireStore {
   // Sandbox-only helpers (hidden in Live M2)
   expandMapLocal: (direction: 'right' | 'down') => void;
   repairBuildingLocal: (buildingId: string) => void;
+  upgradeBuildingLocal: (buildingId: string) => void;
   toggleBuildingPauseLocal: (buildingId: string) => void;
   applyDefenseMitigationLocal: (
     costMoney: number,
@@ -248,6 +249,39 @@ const initialSandboxState = getFixtureByMode(initialFixtureMode);
 
 function appendLog(log: string[], line: string): string[] {
   return [line, ...log.slice(0, 19)];
+}
+
+function syncSandboxScore(next: TechEmpireV1.Snapshot): { valuation: number; totalScore: number } {
+  const res = next.city.company.resources;
+  const levelSum = next.city.buildings.reduce((acc, b) => acc + b.level, 0);
+  const valuation =
+    res.money +
+    levelSum * 320 +
+    res.researchPoints * 15 +
+    res.components * 40 +
+    next.city.map.width * next.city.map.height * 20;
+  const totalScore = Math.min(
+    100,
+    Math.round(
+      levelSum * 7 +
+        res.researchPoints * 0.8 +
+        next.city.research.unlockedTechIds.length * 10 +
+        Math.min(25, res.money / 100),
+    ),
+  );
+
+  const selfRow = next.leaderboard.find((r) => r.playerId === next.self.playerId);
+  if (selfRow) {
+    selfRow.cash = res.money;
+    selfRow.valuation = valuation;
+    selfRow.totalScore = totalScore;
+    selfRow.techCount = next.city.research.unlockedTechIds.length;
+  }
+  next.leaderboard.sort((a, b) => b.totalScore - a.totalScore);
+  next.leaderboard.forEach((row, index) => {
+    row.rank = index + 1;
+  });
+  return { valuation, totalScore };
 }
 
 export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
@@ -818,6 +852,7 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
         outputPerTurn: { ...catalog.outputPerTurn },
         upkeepPerTurn: catalog.upkeepPerTurn,
       });
+      syncSandboxScore(nextSnapshot);
 
       if (autoAssigned > 0) {
         const workerNum = nextSnapshot.city.employees.length + 1;
@@ -1077,33 +1112,53 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
         next.turn.endsAt = new Date(Date.now() + next.room.turnDurationSec * 1000).toISOString();
       }
 
-      const valuation =
-        res.money +
-        next.city.buildings.length * 320 +
-        res.researchPoints * 15 +
-        res.components * 40 +
-        next.city.map.width * next.city.map.height * 20;
-      const totalScore = Math.min(
-        100,
-        Math.round(
-          next.city.buildings.length * 8 +
-            res.researchPoints * 0.8 +
-            next.city.research.unlockedTechIds.length * 10 +
-            Math.min(25, res.money / 100),
-        ),
-      );
-
-      const selfRow = next.leaderboard.find((r) => r.playerId === next.self.playerId);
-      if (selfRow) {
-        selfRow.cash = res.money;
-        selfRow.valuation = valuation;
-        selfRow.totalScore = totalScore;
-        selfRow.techCount = next.city.research.unlockedTechIds.length;
+      if (!isLastTurn && next.activeEvents.length === 0 && next.turn.turnNumber >= 6 && next.turn.turnNumber % 2 === 0) {
+        const cycleIdx = ((next.turn.turnNumber - 6) / 2) % 3;
+        const specs: Array<{
+          type: TechEmpireV1.Snapshot['activeEvents'][number]['type'];
+          title: string;
+          description: string;
+          terrainPref: TechEmpireV1.City['map']['tiles'][number]['terrain'];
+        }> = [
+          {
+            type: 'volcano',
+            title: 'Volcanic Ashfall Alert',
+            description: 'เถ้าถ่านภูเขาไฟพัดเข้าเขตอุตสาหกรรม — วางโดมกรองเถ้าภูเขาไฟเพื่อสกัดภัย',
+            terrainPref: 'industrial',
+          },
+          {
+            type: 'alien',
+            title: 'Orbital Tractor Beam',
+            description: 'สัญญาณเอเลี่ยนสแกนพื้นที่แคมปัส — วางเสา EMP กันเอเลี่ยนเพื่อรบกวนลำแสง',
+            terrainPref: 'land',
+          },
+          {
+            type: 'tsunami',
+            title: 'Andaman Coastal Surge',
+            description: 'คลื่นสูงซัดแนวชายฝั่งด้านตะวันออก — วางกำแพงกันสึนามิเพื่อป้องกันเมือง',
+            terrainPref: 'coast',
+          },
+        ];
+        const pick = specs[cycleIdx];
+        const targetTile =
+          next.city.map.tiles.find((t) => t.terrain === pick.terrainPref) ?? next.city.map.tiles[0];
+        if (targetTile) {
+          next.activeEvents.push({
+            eventId: `ev-${pick.type}-t${next.turn.turnNumber}`,
+            type: pick.type,
+            severity: 2,
+            title: pick.title,
+            description: pick.description,
+            affectedTiles: [{ x: targetTile.x, y: targetTile.y }],
+            affectedBuildingIds: [],
+            remainingTurns: 2,
+            readinessScore: 72,
+          });
+          get().pushToast(`ALERT: ${pick.title}`, pick.description, 'warning');
+        }
       }
-      next.leaderboard.sort((a, b) => b.totalScore - a.totalScore);
-      next.leaderboard.forEach((row, index) => {
-        row.rank = index + 1;
-      });
+
+      const { valuation, totalScore } = syncSandboxScore(next);
 
       next.history.push({
         turnNumber: next.turn.turnNumber,
@@ -1292,6 +1347,54 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
       });
     },
 
+    upgradeBuildingLocal: (buildingId) => {
+      const { sessionMode, state, actionLog } = get();
+      if (sessionMode !== 'sandbox' || !('city' in state)) return;
+      const target = state.city.buildings.find((b) => b.buildingId === buildingId);
+      if (!target || target.status !== 'active' || target.level >= 3) return;
+      const upgradeCost = target.level * 120;
+      if (state.turn.actionPointsRemaining < 1) {
+        playPixelSfx('error', get().sfxEnabled);
+        get().pushToast('อัปเกรดไม่ได้', 'AP ไม่พอในเทิร์นนี้', 'error');
+        return;
+      }
+      if (state.city.company.resources.money < upgradeCost) {
+        playPixelSfx('error', get().sfxEnabled);
+        get().pushToast('เงินทุนไม่พอ', `ต้องใช้ ${upgradeCost}G สำหรับอัปเกรด`, 'error');
+        return;
+      }
+
+      const next = structuredClone(state);
+      const b = next.city.buildings.find((item) => item.buildingId === buildingId);
+      if (!b) return;
+      next.city.company.resources.money -= upgradeCost;
+      next.turn.actionPointsRemaining -= 1;
+      b.level += 1;
+      for (const key of Object.keys(b.outputPerTurn) as Array<
+        keyof TechEmpireV1.ResourceBalances
+      >) {
+        const val = b.outputPerTurn[key];
+        if (typeof val === 'number' && val > 0) {
+          b.outputPerTurn[key] = Math.max(val + 1, Math.round(val * 1.5));
+        }
+      }
+      next.lastSequence += 1;
+      syncSandboxScore(next);
+
+      const validated = TechEmpireV1.Snapshot.parse(next);
+      playPixelSfx('endTurn', get().sfxEnabled);
+      get().pushFloatingText(b.x, b.y, `UPGRADED Lv.${b.level}!`, 'emerald');
+      get().pushToast(
+        `อัปเกรดสู่ Lv.${b.level}`,
+        `${BUILDING_META[b.type].labelTh} ผลผลิตเพิ่มขึ้น +50% (-${upgradeCost}G)`,
+        'success',
+      );
+      set({
+        state: validated,
+        actionLog: appendLog(actionLog, `UPGRADE ${b.buildingId} → Lv.${b.level} (-${upgradeCost}G)`),
+      });
+    },
+
     toggleBuildingPauseLocal: (buildingId) => {
       const { sessionMode, state, actionLog } = get();
       if (sessionMode !== 'sandbox' || !('city' in state)) return;
@@ -1355,6 +1458,7 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
 
       next.activeEvents = remainingEvents;
       next.lastSequence += 1;
+      syncSandboxScore(next);
       const validated = TechEmpireV1.Snapshot.parse(next);
       set({
         state: validated,

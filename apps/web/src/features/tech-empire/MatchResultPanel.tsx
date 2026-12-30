@@ -2,6 +2,7 @@ import type { TechEmpireV1 } from '@1coe/shared';
 import { Award, TrendingUp, Trophy } from 'lucide-react';
 import {
   CartesianGrid,
+  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -136,10 +137,11 @@ export function MatchResultPanel({ snapshot }: MatchResultPanelProps) {
                 <XAxis dataKey="turnNumber" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
+                <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                 <Line
                   type="monotone"
                   dataKey="totalScore"
-                  name="Score"
+                  name="คะแนนรวม (Score)"
                   stroke="#4F46E5"
                   strokeWidth={2.5}
                   dot={{ r: 3 }}
@@ -147,7 +149,7 @@ export function MatchResultPanel({ snapshot }: MatchResultPanelProps) {
                 <Line
                   type="monotone"
                   dataKey="researchPoints"
-                  name="RP"
+                  name="แต้มวิจัย (RP)"
                   stroke="#06B6D4"
                   strokeWidth={2.5}
                   dot={{ r: 3 }}

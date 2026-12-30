@@ -1,6 +1,7 @@
 import type { TechEmpireV1 } from '@1coe/shared';
 import {
   AlertTriangle,
+  ArrowUpCircle,
   Building2,
   Coffee,
   Crosshair,
@@ -36,6 +37,7 @@ import { HudBar } from './HudBar';
 import { LobbyPreview } from './LobbyPreview';
 import { MarketPanel } from './MarketPanel';
 import { MatchResultPanel } from './MatchResultPanel';
+import { MissionTracker } from './MissionTracker';
 import './pixel-tech-ui.css';
 import { playPixelSfx } from './pixelAudio';
 import {
@@ -123,6 +125,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
   const focusTarget = useTechEmpireStore((s) => s.focusTarget);
   const dismissToast = useTechEmpireStore((s) => s.dismissToast);
   const repairBuildingLocal = useTechEmpireStore((s) => s.repairBuildingLocal);
+  const upgradeBuildingLocal = useTechEmpireStore((s) => s.upgradeBuildingLocal);
   const toggleBuildingPauseLocal = useTechEmpireStore((s) => s.toggleBuildingPauseLocal);
 
   const amenities = useCampusLivingStore((s) => s.amenities);
@@ -520,6 +523,9 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                 {/* Full-Width Map Canvas */}
                 <CityGridCanvas snapshot={snapshot} />
 
+                {/* Compact Collapsible Onboarding & Daily Missions Widget */}
+                <MissionTracker snapshot={snapshot} />
+
                 {/* Contextual Right Inspector Overlay (ONLY visible when an entity is selected) */}
                 {hasInspectorSelection && (
                   <aside className="pt-panel pt-notch absolute top-14 right-3 z-45 max-h-[calc(100%-8rem)] w-80 max-w-[calc(100%-1.5rem)] overflow-y-auto bg-white p-3.5">
@@ -814,6 +820,22 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
 
                         <div className="flex flex-wrap gap-2">
                           {sessionMode === 'sandbox' &&
+                            selectedBuilding.status === 'active' &&
+                            selectedBuilding.level < 3 && (
+                              <button
+                                type="button"
+                                onClick={() => upgradeBuildingLocal(selectedBuilding.buildingId)}
+                                className="pt-btn inline-flex w-full items-center justify-center gap-1.5 bg-[#1D4ED8] px-3 py-1.5 text-xs font-black text-white"
+                              >
+                                <ArrowUpCircle className="h-3.5 w-3.5" />
+                                <span>
+                                  อัปเกรดสู่ Lv.{selectedBuilding.level + 1} (
+                                  {selectedBuilding.level * 120}G · 1 AP)
+                                </span>
+                              </button>
+                            )}
+
+                          {sessionMode === 'sandbox' &&
                             (selectedBuilding.status === 'active' ||
                               selectedBuilding.status === 'paused') && (
                               <button
@@ -1009,9 +1031,9 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
         </div>
       )}
 
-      {/* Pixel-Tech Terminal Toast Stack */}
+      {/* Pixel-Tech Terminal Toast Stack (positioned cleanly above Build Dock) */}
       {toasts.length > 0 && (
-        <div className="fixed right-3 bottom-16 z-50 flex w-72 flex-col gap-1.5 lg:bottom-4">
+        <div className="fixed right-3 bottom-40 z-50 flex w-72 flex-col gap-1.5">
           {toasts.map((toast) => {
             const stripColor =
               toast.tone === 'error'
