@@ -73,6 +73,7 @@ const EMPLOYEE_STATE_LABEL: Record<TechEmpireV1.Employee['state'], string> = {
 const BASE_TILE_PX = 96;
 
 export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
+  const sessionMode = useTechEmpireStore((s) => s.sessionMode);
   const selectedTile = useTechEmpireStore((s) => s.selectedTile);
   const selectedBuildingId = useTechEmpireStore((s) => s.selectedBuildingId);
   const selectedEmployeeId = useTechEmpireStore((s) => s.selectedEmployeeId);
@@ -82,7 +83,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
   const selectTile = useTechEmpireStore((s) => s.selectTile);
   const selectBuilding = useTechEmpireStore((s) => s.selectBuilding);
   const selectEmployee = useTechEmpireStore((s) => s.selectEmployee);
-  const placeBuildingLocal = useTechEmpireStore((s) => s.placeBuildingLocal);
+  const placeBuilding = useTechEmpireStore((s) => s.placeBuilding);
   const expandMapLocal = useTechEmpireStore((s) => s.expandMapLocal);
   const setZoom = useTechEmpireStore((s) => s.setZoom);
   const toggleCoords = useTechEmpireStore((s) => s.toggleCoords);
@@ -221,26 +222,30 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            disabled={!canAffordExpand || map.width >= MAP_MAX_WIDTH}
-            onClick={() => expandMapLocal('right')}
-            title={`ซื้อที่ดินขยายด้านขวา +1 คอลัมน์ (${expandCost}G · 1 AP)`}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-2 py-1 text-[11px] font-bold text-[#166534] transition hover:bg-[#DCFCE7] disabled:opacity-45"
-          >
-            <ArrowRightToLine className="h-3.5 w-3.5" />
-            <span>ขยายขวา ({expandCost}G)</span>
-          </button>
-          <button
-            type="button"
-            disabled={!canAffordExpand || map.height >= MAP_MAX_HEIGHT}
-            onClick={() => expandMapLocal('down')}
-            title={`ซื้อที่ดินขยายด้านล่าง +1 แถว (${expandCost}G · 1 AP)`}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-2 py-1 text-[11px] font-bold text-[#166534] transition hover:bg-[#DCFCE7] disabled:opacity-45"
-          >
-            <ArrowDownToLine className="h-3.5 w-3.5" />
-            <span>ขยายล่าง ({expandCost}G)</span>
-          </button>
+          {sessionMode === 'sandbox' && (
+            <>
+              <button
+                type="button"
+                disabled={!canAffordExpand || map.width >= MAP_MAX_WIDTH}
+                onClick={() => expandMapLocal('right')}
+                title={`ซื้อที่ดินขยายด้านขวา +1 คอลัมน์ (${expandCost}G · 1 AP)`}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-2 py-1 text-[11px] font-bold text-[#166534] transition hover:bg-[#DCFCE7] disabled:opacity-45"
+              >
+                <ArrowRightToLine className="h-3.5 w-3.5" />
+                <span>ขยายขวา ({expandCost}G)</span>
+              </button>
+              <button
+                type="button"
+                disabled={!canAffordExpand || map.height >= MAP_MAX_HEIGHT}
+                onClick={() => expandMapLocal('down')}
+                title={`ซื้อที่ดินขยายด้านล่าง +1 แถว (${expandCost}G · 1 AP)`}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-2 py-1 text-[11px] font-bold text-[#166534] transition hover:bg-[#DCFCE7] disabled:opacity-45"
+              >
+                <ArrowDownToLine className="h-3.5 w-3.5" />
+                <span>ขยายล่าง ({expandCost}G)</span>
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={toggleCoords}
@@ -301,7 +306,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   onMouseEnter={() => setHoveredTile({ x, y })}
                   onClick={() => {
                     if (buildTool) {
-                      placeBuildingLocal(x, y);
+                      void placeBuilding(x, y);
                     } else {
                       selectTile(x, y);
                     }
@@ -362,7 +367,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 onClick={(e) => {
                   e.stopPropagation();
                   if (buildTool) {
-                    placeBuildingLocal(building.x, building.y);
+                    void placeBuilding(building.x, building.y);
                   } else {
                     selectBuilding(building.buildingId);
                   }

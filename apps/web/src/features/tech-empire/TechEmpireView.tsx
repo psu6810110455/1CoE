@@ -3,30 +3,49 @@ import {
   AlertTriangle,
   ArrowLeft,
   Building2,
-  CheckCircle2,
   FlaskConical,
+  LogOut,
+  Map as MapIcon,
+  Radio,
+  RefreshCw,
   RotateCcw,
   ShieldAlert,
+  Store,
   Trophy,
   UserCheck,
   Users,
+  WifiOff,
 } from 'lucide-react';
+import { useState } from 'react';
 import { BuildPalette } from './BuildPalette';
 import { CityGridCanvas } from './CityGridCanvas';
 import type { FixtureMode } from './fixtures';
 import { HudBar } from './HudBar';
 import { LobbyPreview } from './LobbyPreview';
+import { MarketPanel } from './MarketPanel';
+import { MatchResultPanel } from './MatchResultPanel';
 import { BuildingPixelSprite, NpcPixelSprite } from './PixelSprites';
+import { ResearchPanel } from './ResearchPanel';
+import { RoomPortal } from './RoomPortal';
 import { BUILDING_META, useTechEmpireStore } from './store';
 
 interface TechEmpireViewProps {
   onOpenLegacyGame: () => void;
 }
 
+type WorkspaceTab = 'city' | 'research' | 'market' | 'score';
+
 const FIXTURE_TABS: { id: FixtureMode; label: string }[] = [
   { id: 'campus', label: 'Rich Campus (6×5)' },
-  { id: 'starter', label: 'M2 Fixture (game-state.json)' },
-  { id: 'lobby', label: 'Lobby (lobby.json)' },
+  { id: 'starter', label: 'M2 Fixture' },
+  { id: 'lobby', label: 'Lobby' },
+];
+
+const WORKSPACE_TABS: { id: WorkspaceTab; label: string; icon: typeof MapIcon }[] = [
+  { id: 'city', label: 'เมือง 2D & การผลิต', icon: MapIcon },
+  { id: 'research', label: 'วิจัย (Research)', icon: FlaskConical },
+  { id: 'market', label: 'ตลาดกลาง (Market)', icon: Store },
+  { id: 'score', label: 'คะแนน & กราฟ', icon: Trophy },
 ];
 
 const EMPLOYEE_STATE_BADGE: Record<TechEmpireV1.Employee['state'], { label: string; cls: string }> =
@@ -54,25 +73,41 @@ function StatMeter({ label, value, color }: { label: string; value: number; colo
   );
 }
 
+function isSnapshotState(value: TechEmpireV1.State | null): value is TechEmpireV1.Snapshot {
+  return value !== null && 'city' in value;
+}
+
 export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
+  const sessionMode = useTechEmpireStore((s) => s.sessionMode);
   const fixtureMode = useTechEmpireStore((s) => s.fixtureMode);
   const state = useTechEmpireStore((s) => s.state);
+  const liveState = useTechEmpireStore((s) => s.liveState);
+  const connectionState = useTechEmpireStore((s) => s.connectionState);
   const selectedBuildingId = useTechEmpireStore((s) => s.selectedBuildingId);
   const selectedEmployeeId = useTechEmpireStore((s) => s.selectedEmployeeId);
   const notice = useTechEmpireStore((s) => s.notice);
   const actionLog = useTechEmpireStore((s) => s.actionLog);
+  const setSessionMode = useTechEmpireStore((s) => s.setSessionMode);
   const loadFixture = useTechEmpireStore((s) => s.loadFixture);
   const resetFixture = useTechEmpireStore((s) => s.resetFixture);
+  const refreshLiveState = useTechEmpireStore((s) => s.refreshLiveState);
+  const leaveLiveRoom = useTechEmpireStore((s) => s.leaveLiveRoom);
   const selectBuilding = useTechEmpireStore((s) => s.selectBuilding);
   const selectEmployee = useTechEmpireStore((s) => s.selectEmployee);
   const repairBuildingLocal = useTechEmpireStore((s) => s.repairBuildingLocal);
 
-  const isSnapshot = 'city' in state;
-  const selectedBuilding = isSnapshot
-    ? state.city.buildings.find((b) => b.buildingId === selectedBuildingId)
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('city');
+
+  const showRoomPortal = sessionMode === 'live' && liveState === null;
+  const activeState = sessionMode === 'live' ? liveState : state;
+  const snapshot = isSnapshotState(activeState) ? activeState : null;
+  const lobby: TechEmpireV1.Lobby | null =
+    activeState !== null && !isSnapshotState(activeState) ? activeState : null;
+  const selectedBuilding = snapshot
+    ? snapshot.city.buildings.find((b) => b.buildingId === selectedBuildingId)
     : undefined;
-  const selectedEmployee = isSnapshot
-    ? state.city.employees.find((e) => e.employeeId === selectedEmployeeId)
+  const selectedEmployee = snapshot
+    ? snapshot.city.employees.find((e) => e.employeeId === selectedEmployeeId)
     : undefined;
 
   return (
@@ -80,43 +115,108 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
       {/* Top Bar */}
       <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-2.5 py-1 text-xs font-extrabold tracking-tight text-white">
               1CoE: TECH EMPIRE
             </span>
-            <span className="hidden items-center gap-1 rounded-full border border-[#86EFAC] bg-[#DCFCE7] px-2 py-0.5 text-[11px] font-semibold text-[#166534] sm:inline-flex">
-              <CheckCircle2 className="h-3 w-3" />
-              A-001 · TechEmpireV1 Zod OK
-            </span>
+
+            {/* Live vs Sandbox Switcher */}
+            <div className="flex items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
+              <button
+                type="button"
+                onClick={() => setSessionMode('live')}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  sessionMode === 'live'
+                    ? 'bg-[#1D4ED8] text-white shadow-2xs'
+                    : 'text-[#64748B] hover:text-[#1D4ED8]'
+                }`}
+              >
+                <Radio className="h-3 w-3" />
+                <span>Live Room (A-002)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSessionMode('sandbox')}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  sessionMode === 'sandbox'
+                    ? 'bg-[#0F2942] text-white shadow-2xs'
+                    : 'text-[#64748B] hover:text-[#0F2942]'
+                }`}
+              >
+                Fixture Sandbox
+              </button>
+            </div>
+
+            {sessionMode === 'live' && liveState && (
+              <span
+                className={`hidden items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold sm:inline-flex ${
+                  connectionState === 'connected'
+                    ? 'border-[#86EFAC] bg-[#DCFCE7] text-[#166534]'
+                    : 'border-[#FCD34D] bg-[#FEF3C7] text-[#92400E]'
+                }`}
+              >
+                {connectionState === 'connected' ? (
+                  <Radio className="h-3 w-3" />
+                ) : (
+                  <WifiOff className="h-3 w-3" />
+                )}
+                <span>{connectionState}</span>
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <div className="flex items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1">
-              {FIXTURE_TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => loadFixture(tab.id)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                    fixtureMode === tab.id
-                      ? 'bg-[#1D4ED8] text-white shadow-2xs'
-                      : 'text-[#64748B] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            {sessionMode === 'sandbox' ? (
+              <>
+                <div className="flex items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1">
+                  {FIXTURE_TABS.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => loadFixture(tab.id)}
+                      className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+                        fixtureMode === tab.id
+                          ? 'bg-[#1D4ED8] text-white shadow-2xs'
+                          : 'text-[#64748B] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
 
-            <button
-              type="button"
-              onClick={resetFixture}
-              title="รีเซ็ต Fixture"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#475569] transition hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">รีเซ็ต</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={resetFixture}
+                  title="รีเซ็ต Fixture"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#475569] transition hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">รีเซ็ต</span>
+                </button>
+              </>
+            ) : (
+              liveState && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void refreshLiveState()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#475569] hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">ซิงก์</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={leaveLiveRoom}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] px-2.5 py-1.5 text-xs font-semibold text-[#991B1B] hover:bg-[#FEE2E2]"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">ออกห้อง</span>
+                  </button>
+                </>
+              )
+            )}
 
             <button
               type="button"
@@ -142,47 +242,86 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
             }`}
           >
             <span>{notice.text}</span>
-            <span className="font-mono-num shrink-0 text-[10px] opacity-75">Fixture Sandbox</span>
+            <span className="font-mono-num shrink-0 text-[10px] opacity-75">
+              {sessionMode === 'live' ? 'Live Server' : 'Fixture Sandbox'}
+            </span>
           </div>
         )}
 
-        {!isSnapshot ? (
-          <LobbyPreview lobby={state} />
-        ) : (
+        {showRoomPortal ? (
+          <RoomPortal />
+        ) : lobby ? (
+          <LobbyPreview lobby={lobby} />
+        ) : snapshot ? (
           <>
-            <HudBar snapshot={state} />
+            <HudBar snapshot={snapshot} />
 
             {/* Active Disaster Alert Banner */}
-            {state.activeEvents.length > 0 && (
+            {snapshot.activeEvents.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-2.5">
                 <div className="flex items-center gap-2.5">
                   <ShieldAlert className="h-5 w-5 shrink-0 text-[#DC2626]" />
                   <div>
                     <div className="text-xs font-bold text-[#991B1B]">
-                      {state.activeEvents[0].title} (Severity {state.activeEvents[0].severity}/5 ·
-                      เหลือ {state.activeEvents[0].remainingTurns} เทิร์น)
+                      {snapshot.activeEvents[0].title} (Severity{' '}
+                      {snapshot.activeEvents[0].severity}/5 · เหลือ{' '}
+                      {snapshot.activeEvents[0].remainingTurns} เทิร์น)
                     </div>
                     <div className="text-[11px] text-[#7F1D1D]">
-                      {state.activeEvents[0].description}
+                      {snapshot.activeEvents[0].description}
                     </div>
                   </div>
                 </div>
                 <span className="font-mono-num rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#991B1B]">
-                  Readiness {state.activeEvents[0].readinessScore}%
+                  Readiness {snapshot.activeEvents[0].readinessScore}%
                 </span>
               </div>
             )}
 
-            {/* Main Grid + Inspector */}
+            {/* Match Finished Banner / Results */}
+            {snapshot.room.status === 'finished' && (
+              <MatchResultPanel snapshot={snapshot} />
+            )}
+
+            {/* Workspace Sub-Navigation */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {WORKSPACE_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const active = workspaceTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setWorkspaceTab(tab.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                      active
+                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white shadow-xs'
+                        : 'border-[#E2E8F0] bg-white text-[#475569] hover:border-[#BFDBFE] hover:text-[#1D4ED8]'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Main Grid / Panels + Right Inspector */}
             <div className="grid gap-4 lg:grid-cols-12">
               <div className="space-y-4 lg:col-span-8">
-                <CityGridCanvas snapshot={state} />
-                <BuildPalette snapshot={state} />
+                {workspaceTab === 'city' && (
+                  <>
+                    <CityGridCanvas snapshot={snapshot} />
+                    <BuildPalette snapshot={snapshot} />
+                  </>
+                )}
+                {workspaceTab === 'research' && <ResearchPanel snapshot={snapshot} />}
+                {workspaceTab === 'market' && <MarketPanel snapshot={snapshot} />}
+                {workspaceTab === 'score' && <MatchResultPanel snapshot={snapshot} />}
               </div>
 
               {/* Right Column: Inspector + Employees + Leaderboard */}
               <aside className="space-y-4 lg:col-span-4">
-                {/* Selection Inspector */}
                 <div className="rounded-2xl border border-[#DBEAFE] bg-white p-4 shadow-sm">
                   <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#1D4ED8]">
                     {selectedEmployee ? (
@@ -296,13 +435,15 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                             <AlertTriangle className="h-4 w-4 shrink-0" />
                             <span>เสียหาย (ค่าซ่อม {selectedBuilding.repairCost ?? 60}G)</span>
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => repairBuildingLocal(selectedBuilding.buildingId)}
-                            className="rounded-md bg-[#DC2626] px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-[#B91C1C]"
-                          >
-                            ซ่อมแซม
-                          </button>
+                          {sessionMode === 'sandbox' && (
+                            <button
+                              type="button"
+                              onClick={() => repairBuildingLocal(selectedBuilding.buildingId)}
+                              className="rounded-md bg-[#DC2626] px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-[#B91C1C]"
+                            >
+                              ซ่อมแซม
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -318,15 +459,15 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                   <div className="flex items-center justify-between">
                     <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#0F2942]">
                       <Users className="h-4 w-4 text-[#1D4ED8]" />
-                      <span>พนักงานบนแผนที่ ({state.city.employees.length})</span>
+                      <span>พนักงานบนแผนที่ ({snapshot.city.employees.length})</span>
                     </h3>
                     <span className="font-mono-num text-[10px] text-[#64748B]">
-                      Idle {state.city.company.resources.workforceIdle}
+                      Idle {snapshot.city.company.resources.workforceIdle}
                     </span>
                   </div>
 
                   <div className="mt-2.5 space-y-1.5">
-                    {state.city.employees.map((emp, idx) => {
+                    {snapshot.city.employees.map((emp, idx) => {
                       const active = selectedEmployeeId === emp.employeeId;
                       return (
                         <button
@@ -366,25 +507,25 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                   </div>
                 </div>
 
-                {/* Research & Leaderboard Compact Card */}
+                {/* Compact Leaderboard & Activity Log */}
                 <div className="rounded-2xl border border-[#DBEAFE] bg-white p-4 shadow-sm">
                   <div className="flex items-center justify-between">
                     <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#0F2942]">
                       <Trophy className="h-4 w-4 text-[#D97706]" />
                       <span>อันดับในห้อง</span>
                     </h3>
-                    {state.city.research.activeResearch && (
+                    {snapshot.city.research.activeResearch && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#F5F3FF] px-2 py-0.5 text-[10px] font-bold text-[#7C3AED]">
                         <FlaskConical className="h-3 w-3" />
-                        {state.city.research.activeResearch.techId}{' '}
-                        {state.city.research.activeResearch.progress}%
+                        {snapshot.city.research.activeResearch.techId}{' '}
+                        {snapshot.city.research.activeResearch.progress}%
                       </span>
                     )}
                   </div>
 
                   <div className="mt-2.5 space-y-1.5">
-                    {state.leaderboard.map((row) => {
-                      const isSelf = row.playerId === state.self.playerId;
+                    {snapshot.leaderboard.map((row) => {
+                      const isSelf = row.playerId === snapshot.self.playerId;
                       return (
                         <div
                           key={row.playerId}
@@ -416,21 +557,20 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                     })}
                   </div>
 
-                  {/* Quick Buildings Jump */}
                   <div className="mt-3 border-t border-[#E2E8F0] pt-3">
                     <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
                       Activity Log
                     </div>
                     <ul className="space-y-1 text-[11px] text-[#475569]">
-                      {actionLog.slice(0, 4).map((line, index) => (
+                      {actionLog.slice(0, 5).map((line, index) => (
                         <li key={`${line}-${index}`} className="font-mono-num truncate">
                           • {line}
                         </li>
                       ))}
                     </ul>
-                    {state.city.buildings.length > 0 && (
+                    {snapshot.city.buildings.length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-1">
-                        {state.city.buildings.map((b) => (
+                        {snapshot.city.buildings.map((b) => (
                           <button
                             key={b.buildingId}
                             type="button"
@@ -447,7 +587,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
               </aside>
             </div>
           </>
-        )}
+        ) : null}
       </main>
     </div>
   );
