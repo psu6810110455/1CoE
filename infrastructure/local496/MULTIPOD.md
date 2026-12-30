@@ -47,3 +47,4 @@ Separate local Edge smoke test with memory storage used a host and a guest in in
 
 **Follow-up for #16.** A failed cluster socket lookup currently returns false. The disconnect path can then set a player to reconnecting or offline even if another Pod still has a socket. Test a Redis interruption during cross-Pod reconnect and distinguish lookup failure from confirmed absence before persisting offline status.
 [Architecture and FinOps](architecture-finops.md) · [Offline performance dashboard](performance-dashboard.html)
+For the separate Service and autoscaling exercise, see [HPA evidence and reproduction](SERVICE-HPA.md).

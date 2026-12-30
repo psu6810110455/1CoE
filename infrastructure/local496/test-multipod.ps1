@@ -1,4 +1,4 @@
-param([switch]$Load,[string]$Image='coe-local:ccd667a')
+param([switch]$Load,[switch]$ServiceHpa,[string]$Image='coe-local:ccd667a')
 $ErrorActionPreference='Stop'
 $ns='coe-db-'+[guid]::NewGuid().ToString('N').Substring(0,10)
 function Invoke-LocalData {
@@ -33,6 +33,7 @@ try {
   $manifest | kubectl --context=docker-desktop -n $ns apply -f -
   if($LASTEXITCODE){throw 'Deployment failed'}
   Invoke-LocalData rollout status deployment/arena --timeout=100s
+  if($ServiceHpa){ & "$PSScriptRoot/service-hpa.ps1" -Image $Image; return }
   Invoke-LocalData scale deployment/arena --replicas=3
   Invoke-LocalData rollout status deployment/arena --timeout=100s
   $pods=@(Invoke-LocalData get pods -l app=arena -o name)
