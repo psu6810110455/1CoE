@@ -9,19 +9,23 @@ import {
   Gauge,
   Grid3X3,
   Hammer,
+  HelpCircle,
+  Maximize2,
   MessageSquare,
   Moon,
   PauseCircle,
   SkipForward,
+  SlidersHorizontal,
   Sun,
   Sunset,
   Volume2,
   VolumeX,
   Wrench,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type MouseEvent as ReactMouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AMENITY_META,
   checkAmenityPlacement,
@@ -77,7 +81,7 @@ const STATUS_BADGE: Record<
   paused: {
     label: 'PAUSED',
     icon: PauseCircle,
-    cls: 'bg-[#F1F5F9] text-[#475569] border-[#64748B]',
+    cls: 'bg-[#F1F5F9] text-[#475569] border-[#94A3B8]',
   },
   damaged: {
     label: 'DAMAGED',
@@ -95,11 +99,23 @@ const FLOAT_TONE_CLS: Record<FloatingFeedback['tone'], string> = {
   amber: 'bg-[#F59E0B] text-[#0F2942] border-[#0F2942]',
   cyan: 'bg-[#06B6D4] text-white border-[#0F2942]',
   emerald: 'bg-[#10B981] text-white border-[#0F2942]',
-  indigo: 'bg-[#4F46E5] text-white border-[#0F2942]',
+  indigo: 'bg-[#1D4ED8] text-white border-[#0F2942]',
   rose: 'bg-[#EF4444] text-white border-[#0F2942]',
 };
 
 const BASE_TILE_PX = 96;
+
+function formatShortPlacementError(reason?: string): string {
+  if (!reason) return 'วางไม่ได้';
+  if (reason.includes('AP')) return 'AP ไม่พอ';
+  if (reason.includes('เงินทุน') || reason.includes('INSUFFICIENT_RESOURCES')) return 'เงินไม่พอ';
+  if (reason.includes('TILE_OCCUPIED') || reason.includes('อาคารตั้งอยู่') || reason.includes('ร้านค้า')) {
+    return 'ทับอาคารอื่น';
+  }
+  if (reason.includes('พื้นที่') || reason.includes('land')) return 'ต้องวางบนพื้นดิน';
+  if (reason.includes('ขอบเขต')) return 'เกินขอบแผนที่';
+  return reason;
+}
 
 export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
   const sessionMode = useTechEmpireStore((s) => s.sessionMode);
@@ -118,6 +134,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
   const selectTile = useTechEmpireStore((s) => s.selectTile);
   const selectBuilding = useTechEmpireStore((s) => s.selectBuilding);
   const selectEmployee = useTechEmpireStore((s) => s.selectEmployee);
+  const setBuildTool = useTechEmpireStore((s) => s.setBuildTool);
   const placeBuilding = useTechEmpireStore((s) => s.placeBuilding);
   const expandMapLocal = useTechEmpireStore((s) => s.expandMapLocal);
   const setZoom = useTechEmpireStore((s) => s.setZoom);
@@ -139,6 +156,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
   const moraleBoostUntil = useCampusLivingStore((s) => s.moraleBoostUntil);
 
   const syncSnapshot = useCampusLivingStore((s) => s.syncSnapshot);
+  const setAmenityBuildTool = useCampusLivingStore((s) => s.setAmenityBuildTool);
   const selectAmenity = useCampusLivingStore((s) => s.selectAmenity);
   const selectVehicle = useCampusLivingStore((s) => s.selectVehicle);
   const placeAmenity = useCampusLivingStore((s) => s.placeAmenity);
@@ -148,15 +166,29 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
   const stepSimulation = useCampusLivingStore((s) => s.stepSimulation);
 
   const [hoveredTile, setHoveredTile] = useState<{ x: number; y: number } | null>(null);
+  const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [spacePressed, setSpacePressed] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    startX: number;
+    startY: number;
+    scrollLeft: number;
+    scrollTop: number;
+  }>({ active: false, moved: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 });
+  const suppressNextClickRef = useRef(false);
+
   const prevTurnRef = useRef<number>(snapshot.turn.turnNumber);
   const prevRoomRef = useRef<string>(snapshot.room.roomCode);
 
-  // Sync map amenities & initial NPC routines
   useEffect(() => {
     syncSnapshot(snapshot);
   }, [snapshot, syncSnapshot]);
 
-  // Trigger Day -> Dusk -> Night -> Dawn cycle when turn advances
   useEffect(() => {
     if (prevRoomRef.current !== snapshot.room.roomCode) {
       prevRoomRef.current = snapshot.room.roomCode;
@@ -172,13 +204,100 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
     }
   }, [snapshot, triggerDayNightTransition]);
 
-  // Lightweight 1.1s simulation tick for NPC micro-breaks (only re-renders on phase change)
   useEffect(() => {
     const timer = window.setInterval(() => {
       stepSimulation(snapshot);
     }, 1100);
     return () => window.clearInterval(timer);
   }, [snapshot, stepSimulation]);
+
+  // Track Spacebar for Space+Drag map panning (ignore when typing in inputs)
+  useEffect(() => {
+    const isTyping = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      return Boolean(
+        el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable),
+      );
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !isTyping(e.target)) {
+        setSpacePressed(true);
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        setSpacePressed(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
+
+  const handleFitCenter = useCallback(() => {
+    playPixelSfx('click', sfxEnabled);
+    setZoom(1);
+    window.requestAnimationFrame(() => {
+      const el = viewportRef.current;
+      if (!el) return;
+      el.scrollTo({
+        left: Math.max(0, (el.scrollWidth - el.clientWidth) / 2),
+        top: Math.max(0, (el.scrollHeight - el.clientHeight) / 2),
+        behavior: 'smooth',
+      });
+    });
+  }, [setZoom, sfxEnabled]);
+
+  const handleViewportMouseDown = (e: ReactMouseEvent<HTMLDivElement>) => {
+    const isMiddleClick = e.button === 1;
+    const isLeftPan = e.button === 0 && (spacePressed || (!buildTool && !amenityBuildTool));
+    if (!isMiddleClick && !isLeftPan) return;
+
+    const el = viewportRef.current;
+    if (!el) return;
+    if (isMiddleClick || spacePressed) {
+      e.preventDefault();
+    }
+    dragStateRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      scrollLeft: el.scrollLeft,
+      scrollTop: el.scrollTop,
+    };
+  };
+
+  const handleViewportMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
+    const st = dragStateRef.current;
+    if (!st.active) return;
+    const dx = e.clientX - st.startX;
+    const dy = e.clientY - st.startY;
+    if (!st.moved && Math.hypot(dx, dy) > 5) {
+      st.moved = true;
+      setIsDragging(true);
+    }
+    if (st.moved && viewportRef.current) {
+      viewportRef.current.scrollLeft = st.scrollLeft - dx;
+      viewportRef.current.scrollTop = st.scrollTop - dy;
+    }
+  };
+
+  const handleViewportMouseUp = () => {
+    const st = dragStateRef.current;
+    if (st.active && st.moved) {
+      suppressNextClickRef.current = true;
+      window.setTimeout(() => {
+        suppressNextClickRef.current = false;
+      }, 60);
+    }
+    st.active = false;
+    st.moved = false;
+    setIsDragging(false);
+  };
 
   const { map, buildings, employees } = snapshot.city;
   const tileSize = Math.round(BASE_TILE_PX * zoom);
@@ -278,155 +397,28 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
               : 'pt-time-day';
 
   const moraleActive = moraleBoostUntil > Date.now();
+  const isPlacing = buildTool !== null || amenityBuildTool !== null;
+  const activePlacementLabel = buildTool
+    ? `${BUILDING_META[buildTool].labelTh} (${TechEmpireV1.buildingCatalog[buildTool].footprint.w}×${TechEmpireV1.buildingCatalog[buildTool].footprint.h})`
+    : amenityBuildTool
+      ? `${AMENITY_META[amenityBuildTool].labelTh} (1×1)`
+      : null;
 
   return (
-    <div className="pt-panel pt-notch bg-white">
-      {/* Pixel-Tech Map Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#0F2942] bg-[#F1F5F9] px-3.5 py-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono-num text-xs font-black tracking-wide text-[#0F2942]">
-            CAMPUS GRID ({map.width}×{map.height})
-          </span>
-          <span className="font-mono-num border border-[#0F2942] bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#4F46E5]">
-            {buildings.length} BLDG · {amenities.length} SHOP · {employees.length} NPC
-          </span>
-          {buildTool && (
-            <span className="border border-[#0F2942] bg-[#06B6D4] px-2 py-0.5 text-[10px] font-black text-white">
-              วาง {BUILDING_META[buildTool].labelTh}
-            </span>
-          )}
-          {amenityBuildTool && (
-            <span className="border border-[#0F2942] bg-[#D97706] px-2 py-0.5 text-[10px] font-black text-white">
-              วาง {AMENITY_META[amenityBuildTool].labelTh}
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {sessionMode === 'sandbox' && (
-            <>
-              <button
-                type="button"
-                disabled={!canAffordExpand || map.width >= MAP_MAX_WIDTH}
-                onClick={() => expandMapLocal('right')}
-                title={`ซื้อที่ดินขยายด้านขวา +1 คอลัมน์ (${expandCost}G · 1 AP)`}
-                className="pt-btn-sm inline-flex items-center gap-1 bg-[#ECFDF5] px-2 py-1 text-[10px] font-extrabold text-[#047857] disabled:opacity-45"
-              >
-                <ArrowRightToLine className="h-3 w-3" />
-                <span>ขยายขวา ({expandCost}G)</span>
-              </button>
-              <button
-                type="button"
-                disabled={!canAffordExpand || map.height >= MAP_MAX_HEIGHT}
-                onClick={() => expandMapLocal('down')}
-                title={`ซื้อที่ดินขยายด้านล่าง +1 แถว (${expandCost}G · 1 AP)`}
-                className="pt-btn-sm inline-flex items-center gap-1 bg-[#ECFDF5] px-2 py-1 text-[10px] font-extrabold text-[#047857] disabled:opacity-45"
-              >
-                <ArrowDownToLine className="h-3 w-3" />
-                <span>ขยายล่าง ({expandCost}G)</span>
-              </button>
-            </>
-          )}
-
-          {/* Day Transition Speed (1x / Fast) */}
-          <button
-            type="button"
-            onClick={() => {
-              playPixelSfx('click', sfxEnabled);
-              toggleTransitionSpeed();
-            }}
-            title="ความเร็วอนิเมชันข้ามวัน (1x / Fast)"
-            className={`pt-btn-sm inline-flex items-center gap-1 px-2 py-1 font-mono-num text-[10px] font-extrabold ${
-              transitionSpeed === 'fast'
-                ? 'bg-[#F59E0B] text-[#0F2942]'
-                : 'bg-white text-[#475569]'
-            }`}
-          >
-            <Gauge className="h-3 w-3" />
-            <span>{transitionSpeed === 'fast' ? 'FAST' : '1x'}</span>
-          </button>
-
-          {/* Emote Bubbles Toggle */}
-          <button
-            type="button"
-            onClick={toggleEmotes}
-            title="สลับแสดง/ซ่อน Emote Bubbles ของพนักงาน"
-            className={`pt-btn-sm inline-flex items-center gap-1 px-2 py-1 text-[10px] font-extrabold ${
-              showEmotes ? 'bg-[#4F46E5] text-white' : 'bg-white text-[#475569]'
-            }`}
-          >
-            <MessageSquare className="h-3 w-3" />
-            <span className="hidden sm:inline">Emote</span>
-          </button>
-
-          {/* Day/Evening/Night Preview Toggle */}
-          <button
-            type="button"
-            onClick={cycleTimeOfDay}
-            title="ทดสอบสลับแสง กลางวัน / เย็น / กลางคืน"
-            className="pt-btn-sm inline-flex items-center gap-1 bg-white px-2 py-1 text-[10px] font-extrabold text-[#0F2942]"
-          >
-            <TimeIcon className="h-3 w-3 text-[#F59E0B]" />
-            <span className="hidden uppercase sm:inline">{timeOfDay}</span>
-          </button>
-
-          {/* Web Audio 8-Bit SFX Toggle */}
-          <button
-            type="button"
-            onClick={toggleSfx}
-            title="เปิด/ปิดเสียงบี๊บ 8-bit Pixel SFX"
-            className={`pt-btn-sm inline-flex items-center gap-1 px-2 py-1 text-[10px] font-extrabold ${
-              sfxEnabled ? 'bg-[#10B981] text-white' : 'bg-white text-[#64748B]'
-            }`}
-          >
-            {sfxEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
-            <span className="hidden sm:inline">SFX</span>
-          </button>
-
-          {/* Coords Toggle */}
-          <button
-            type="button"
-            onClick={toggleCoords}
-            className={`pt-btn-sm inline-flex items-center gap-1 px-2 py-1 text-[10px] font-extrabold ${
-              showCoords ? 'bg-[#0F2942] text-[#67E8F9]' : 'bg-white text-[#475569]'
-            }`}
-          >
-            <Grid3X3 className="h-3 w-3" />
-            <span className="hidden sm:inline">พิกัด</span>
-          </button>
-
-          {/* Zoom Controls */}
-          <button
-            type="button"
-            onClick={() => {
-              playPixelSfx('click', sfxEnabled);
-              setZoom(zoom - 0.15);
-            }}
-            aria-label="Zoom out"
-            className="pt-btn-sm bg-white p-1 text-[#0F2942]"
-          >
-            <ZoomOut className="h-3.5 w-3.5" />
-          </button>
-          <span className="font-mono-num w-9 text-center text-[10px] font-black text-[#0F2942]">
-            {Math.round(zoom * 100)}%
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              playPixelSfx('click', sfxEnabled);
-              setZoom(zoom + 0.15);
-            }}
-            aria-label="Zoom in"
-            className="pt-btn-sm bg-white p-1 text-[#0F2942]"
-          >
-            <ZoomIn className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
-
-      {/* Day/Night Transition Control Strip (with Skip & Speed for Multiplayer) */}
+    <div
+      className="pt-panel relative flex flex-1 flex-col overflow-hidden bg-[#E2E8F0]/55"
+      onContextMenu={(e) => {
+        if (isPlacing) {
+          e.preventDefault();
+          playPixelSfx('click', sfxEnabled);
+          setBuildTool(null);
+          setAmenityBuildTool(null);
+        }
+      }}
+    >
+      {/* Day/Night Transition Control Strip (only during transition) */}
       {dayPhase !== 'day' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#0F2942] bg-[#0F2942] px-3.5 py-2 text-white">
+        <div className="z-30 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#0F2942] bg-[#0F2942] px-3.5 py-1.5 text-white">
           <div className="flex items-center gap-2 text-xs font-black">
             {dayPhase === 'dusk_commute' && (
               <>
@@ -459,7 +451,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             <button
               type="button"
               onClick={toggleTransitionSpeed}
-              className="pt-btn-sm inline-flex items-center gap-1 bg-[#1E293B] px-2 py-0.5 font-mono-num text-[10px] font-black text-[#FACC15]"
+              className="pt-btn-sm inline-flex items-center gap-1 border-[#334155] bg-[#1E293B] px-2 py-0.5 font-mono-num text-[10px] font-black text-[#FACC15]"
             >
               <FastForward className="h-3 w-3" />
               <span>{transitionSpeed === 'fast' ? 'FAST' : '1x'}</span>
@@ -470,7 +462,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 playPixelSfx('click', sfxEnabled);
                 skipNightTransition(snapshot);
               }}
-              className="pt-btn-sm inline-flex items-center gap-1 bg-[#06B6D4] px-2.5 py-0.5 text-[10px] font-black text-[#0F2942]"
+              className="pt-btn-sm inline-flex items-center gap-1 border-[#06B6D4] bg-[#06B6D4] px-2.5 py-0.5 text-[10px] font-black text-[#0F2942]"
             >
               <SkipForward className="h-3 w-3" />
               <span>ข้าม (Skip)</span>
@@ -479,15 +471,287 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
         </div>
       )}
 
-      {/* Scrollable 2D Grid Viewport */}
-      <div className="pt-panel-grid overflow-auto bg-[#E2E8F0]/60 p-3 sm:p-5">
+      {/* Placement Mode Floating Pill (Top-Center) */}
+      {activePlacementLabel && (
+        <div className="pointer-events-auto absolute top-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 border-2 border-[#0F2942] bg-[#0F2942] px-3 py-1.5 text-[11px] font-bold text-white shadow-[2px_2px_0_#06B6D4]">
+          <Hammer className="h-3.5 w-3.5 shrink-0 text-[#67E8F9]" />
+          <span className="whitespace-nowrap">
+            กำลังวาง: <strong className="text-[#67E8F9]">{activePlacementLabel}</strong> ·
+            คลิกเพื่อวาง · คลิกขวาหรือ ESC เพื่อยกเลิก
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              playPixelSfx('click', sfxEnabled);
+              setBuildTool(null);
+              setAmenityBuildTool(null);
+            }}
+            aria-label="ยกเลิกโหมดวาง"
+            className="ml-1 text-[#94A3B8] hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Floating Control Group 1 (Top-Right): Single View Options Popover */}
+      <div className="absolute top-3 right-3 z-40">
+        <button
+          type="button"
+          onClick={() => {
+            playPixelSfx('click', sfxEnabled);
+            setViewOptionsOpen((v) => !v);
+            setShortcutsOpen(false);
+          }}
+          title="ตัวเลือกมุมมองแผนที่ & คีย์ลัด"
+          className={`pt-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-black ${
+            viewOptionsOpen ? 'bg-[#0F2942] text-[#67E8F9]' : 'bg-white text-[#0F2942]'
+          }`}
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">มุมมอง</span>
+        </button>
+
+        {viewOptionsOpen && (
+          <div className="pt-panel absolute top-full right-0 mt-1.5 w-60 bg-white p-3 text-xs">
+            <div className="mb-2 flex items-center justify-between border-b border-[#E2E8F0] pb-1.5">
+              <span className="font-mono-num text-[10px] font-black text-[#475569]">
+                VIEW OPTIONS · {map.width}×{map.height}
+              </span>
+              <button
+                type="button"
+                onClick={() => setViewOptionsOpen(false)}
+                aria-label="ปิดตัวเลือกมุมมอง"
+                className="text-[#94A3B8] hover:text-[#0F2942]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={toggleEmotes}
+                className="flex w-full items-center justify-between border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 font-bold text-[#0F2942] hover:bg-white"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <MessageSquare className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                  <span>Emote Bubbles</span>
+                </span>
+                <span
+                  className={`font-mono-num text-[10px] font-black ${
+                    showEmotes ? 'text-[#10B981]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  {showEmotes ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playPixelSfx('click', sfxEnabled);
+                  toggleTransitionSpeed();
+                }}
+                className="flex w-full items-center justify-between border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 font-bold text-[#0F2942] hover:bg-white"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Gauge className="h-3.5 w-3.5 text-[#F59E0B]" />
+                  <span>ความเร็วเปลี่ยนวัน</span>
+                </span>
+                <span className="font-mono-num text-[10px] font-black text-[#1D4ED8]">
+                  {transitionSpeed === 'fast' ? 'FAST' : '1x'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playPixelSfx('click', sfxEnabled);
+                  cycleTimeOfDay();
+                }}
+                className="flex w-full items-center justify-between border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 font-bold text-[#0F2942] hover:bg-white"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <TimeIcon className="h-3.5 w-3.5 text-[#F59E0B]" />
+                  <span>Preview แสงเวลา</span>
+                </span>
+                <span className="font-mono-num text-[10px] font-black uppercase text-[#0F2942]">
+                  {timeOfDay}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleSfx}
+                className="flex w-full items-center justify-between border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 font-bold text-[#0F2942] hover:bg-white"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  {sfxEnabled ? (
+                    <Volume2 className="h-3.5 w-3.5 text-[#10B981]" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5 text-[#94A3B8]" />
+                  )}
+                  <span>เสียง 8-Bit SFX</span>
+                </span>
+                <span
+                  className={`font-mono-num text-[10px] font-black ${
+                    sfxEnabled ? 'text-[#10B981]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  {sfxEnabled ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleCoords}
+                className="flex w-full items-center justify-between border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 font-bold text-[#0F2942] hover:bg-white"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Grid3X3 className="h-3.5 w-3.5 text-[#475569]" />
+                  <span>แสดงพิกัดช่อง (x,y)</span>
+                </span>
+                <span
+                  className={`font-mono-num text-[10px] font-black ${
+                    showCoords ? 'text-[#10B981]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  {showCoords ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              {sessionMode === 'sandbox' && (
+                <div className="grid grid-cols-2 gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    disabled={!canAffordExpand || map.width >= MAP_MAX_WIDTH}
+                    onClick={() => expandMapLocal('right')}
+                    className="pt-btn-sm inline-flex items-center justify-center gap-1 bg-[#ECFDF5] px-2 py-1 text-[10px] font-extrabold text-[#047857] disabled:opacity-45"
+                  >
+                    <ArrowRightToLine className="h-3 w-3" />
+                    <span>+ขวา ({expandCost}G)</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canAffordExpand || map.height >= MAP_MAX_HEIGHT}
+                    onClick={() => expandMapLocal('down')}
+                    className="pt-btn-sm inline-flex items-center justify-center gap-1 bg-[#ECFDF5] px-2 py-1 text-[10px] font-extrabold text-[#047857] disabled:opacity-45"
+                  >
+                    <ArrowDownToLine className="h-3 w-3" />
+                    <span>+ล่าง ({expandCost}G)</span>
+                  </button>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPixelSfx('click', sfxEnabled);
+                    setShortcutsOpen((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#1D4ED8] hover:underline"
+                >
+                  <HelpCircle className="h-3.5 w-3.5" />
+                  <span>คีย์ลัด (?)</span>
+                </button>
+                <a
+                  href="/assets/tech-empire/preview.html"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono-num text-[10px] font-bold text-[#475569] hover:text-[#0F2942] hover:underline"
+                >
+                  Workbench →
+                </a>
+              </div>
+
+              {shortcutsOpen && (
+                <div className="border border-[#E2E8F0] bg-[#F8FAFC] p-2 font-mono-num text-[10px] text-[#475569]">
+                  <div className="flex justify-between">
+                    <span>ESC / คลิกขวา</span>
+                    <strong className="text-[#0F2942]">ยกเลิก / ปิดแผง</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>B</span>
+                    <strong className="text-[#0F2942]">เปิด/พับคลังก่อสร้าง</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>+ / - / 0</span>
+                    <strong className="text-[#0F2942]">ซูม / รีเซ็ต 100%</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>ลากเมาส์ / Space</span>
+                    <strong className="text-[#0F2942]">เลื่อนแผนที่</strong>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Floating Control Group 2 (Bottom-Right): Compact Zoom + Fit Cluster */}
+      <div className="pt-panel absolute right-3 bottom-3 z-40 flex items-center bg-white">
+        <button
+          type="button"
+          onClick={() => {
+            playPixelSfx('click', sfxEnabled);
+            setZoom(zoom - 0.15);
+          }}
+          aria-label="Zoom out"
+          title="ซูมออก (-)"
+          className="px-2 py-1.5 text-[#0F2942] hover:bg-[#F8FAFC]"
+        >
+          <ZoomOut className="h-3.5 w-3.5" />
+        </button>
+        <span className="font-mono-num w-10 border-x border-[#E2E8F0] text-center text-[10px] font-black text-[#0F2942]">
+          {Math.round(zoom * 100)}%
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            playPixelSfx('click', sfxEnabled);
+            setZoom(zoom + 0.15);
+          }}
+          aria-label="Zoom in"
+          title="ซูมเข้า (+)"
+          className="px-2 py-1.5 text-[#0F2942] hover:bg-[#F8FAFC]"
+        >
+          <ZoomIn className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={handleFitCenter}
+          aria-label="Fit map"
+          title="จัดกึ่งกลางและรีเซ็ต 100% (0)"
+          className="inline-flex items-center gap-1 border-l border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 font-mono-num text-[10px] font-black text-[#1D4ED8] hover:bg-[#EFF6FF]"
+        >
+          <Maximize2 className="h-3 w-3" />
+          <span>Fit</span>
+        </button>
+      </div>
+
+      {/* Scrollable & Pannable 2D Map Viewport */}
+      <div
+        ref={viewportRef}
+        onMouseDown={handleViewportMouseDown}
+        onMouseMove={handleViewportMouseMove}
+        onMouseUp={handleViewportMouseUp}
+        onMouseLeave={() => {
+          handleViewportMouseUp();
+          setHoveredTile(null);
+        }}
+        className={`pt-panel-grid flex-1 overflow-auto p-4 sm:p-6 ${
+          isDragging ? 'cursor-grabbing select-none' : spacePressed ? 'cursor-grab' : ''
+        }`}
+      >
         <div
-          className="relative mx-auto overflow-hidden border-[3px] border-[#0F2942] bg-[#BBF7D0] shadow-[4px_4px_0_#0F2942]"
+          className="relative mx-auto overflow-hidden border-2 border-[#0F2942] bg-[#BBF7D0] shadow-[3px_3px_0_#0F2942]"
           style={{
             width: map.width * tileSize,
             height: map.height * tileSize,
           }}
-          onMouseLeave={() => setHoveredTile(null)}
         >
           {/* Layer 1: 64x64 Seamless Terrain Tile Layer */}
           {Array.from({ length: map.height }).map((_, y) =>
@@ -504,6 +768,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   type="button"
                   onMouseEnter={() => setHoveredTile({ x, y })}
                   onClick={() => {
+                    if (suppressNextClickRef.current) return;
                     if (buildTool) {
                       void placeBuilding(x, y);
                     } else if (amenityBuildTool) {
@@ -524,7 +789,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   className={`absolute overflow-hidden p-0 transition-shadow ${
                     isSelected
                       ? 'z-5 ring-2 ring-[#06B6D4] ring-inset'
-                      : 'hover:ring-1 hover:ring-[#0F2942]/60 hover:ring-inset'
+                      : 'hover:ring-1 hover:ring-[#0F2942]/45 hover:ring-inset'
                   }`}
                 >
                   <TerrainPixelSprite
@@ -550,7 +815,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             }),
           )}
 
-          {/* Layer 1.5: Deterministic Ambient Props (Streetlights, Trees, Benches, Bus Stops, Boats) */}
+          {/* Layer 1.5: Deterministic Ambient Props */}
           {mapProps.map((prop) => {
             const spec = getPropSprite(prop.type);
             const ratio = (spec.frameWidth ?? 32) / 64;
@@ -600,6 +865,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (suppressNextClickRef.current) return;
                   if (buildTool) {
                     void placeBuilding(building.x, building.y);
                   } else if (amenityBuildTool) {
@@ -617,7 +883,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   width: building.footprint.w * tileSize,
                   height: building.footprint.h * tileSize,
                 }}
-                className={`group absolute z-10 flex flex-col items-center justify-center p-0.5 transition-transform hover:scale-[1.03] ${
+                className={`pt-map-entity group absolute z-10 flex flex-col items-center justify-center p-0.5 ${
                   isSelected ? 'ring-2 ring-[#06B6D4] ring-offset-1' : ''
                 } ${isFocused ? 'pt-focus-ping z-25' : ''} ${
                   effectiveIsNight && building.status === 'active' ? 'pt-night-building-glow' : ''
@@ -632,25 +898,27 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 />
 
                 <div className="pointer-events-none absolute top-1 right-1 left-1 flex items-center justify-between gap-1">
-                  <span className="font-mono-num border border-[#0F2942] bg-[#0F2942] px-1 text-[8px] font-black text-[#67E8F9]">
+                  <span className="font-mono-num bg-[#0F2942]/90 px-1 text-[8px] font-black text-[#67E8F9]">
                     L{building.level}
                   </span>
-                  <span
-                    className={`inline-flex items-center gap-0.5 border px-1 font-mono-num text-[8px] font-black ${statusCfg.cls}`}
-                  >
-                    <StatusIcon className="h-2.5 w-2.5" />
-                    <span>{statusCfg.label}</span>
-                  </span>
+                  {building.status !== 'active' && (
+                    <span
+                      className={`inline-flex items-center gap-0.5 border px-1 font-mono-num text-[8px] font-black ${statusCfg.cls}`}
+                    >
+                      <StatusIcon className="h-2.5 w-2.5" />
+                      <span>{statusCfg.label}</span>
+                    </span>
+                  )}
                 </div>
 
-                <span className="pointer-events-none absolute bottom-1 max-w-[90%] truncate border border-[#0F2942] bg-[#0F2942]/90 px-1.5 text-[9px] font-extrabold text-white">
+                <span className="pointer-events-none absolute bottom-1 max-w-[90%] truncate bg-[#0F2942]/88 px-1.5 text-[9px] font-bold text-white">
                   {meta.labelTh}
                 </span>
               </button>
             );
           })}
 
-          {/* Layer 2.5: Living Campus Amenity Venues (Cafe, Restaurant, Tech Mart, Lounge Park) */}
+          {/* Layer 2.5: Living Campus Amenity Venues */}
           {amenities.map((venue) => {
             const meta = AMENITY_META[venue.type];
             const isSelected = selectedAmenityId === venue.id;
@@ -663,6 +931,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (suppressNextClickRef.current) return;
                   if (buildTool) {
                     void placeBuilding(venue.x, venue.y);
                   } else {
@@ -676,8 +945,8 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   width: tileSize,
                   height: tileSize,
                 }}
-                className={`group absolute z-12 flex flex-col items-center justify-center p-0.5 transition-transform hover:scale-[1.04] ${
-                  isSelected ? 'ring-2 ring-[#F59E0B] ring-offset-1' : ''
+                className={`pt-map-entity group absolute z-12 flex flex-col items-center justify-center p-0.5 ${
+                  isSelected ? 'ring-2 ring-[#06B6D4] ring-offset-1' : ''
                 } ${effectiveIsNight ? 'pt-night-lamp-glow' : ''}`}
               >
                 <AmenityPixelSprite
@@ -688,19 +957,19 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 />
 
                 {visitors > 0 && (
-                  <span className="font-mono-num pointer-events-none absolute top-1 right-1 border border-[#0F2942] bg-[#F59E0B] px-1 text-[8px] font-black text-[#0F2942]">
+                  <span className="font-mono-num pointer-events-none absolute top-1 right-1 bg-[#F59E0B] px-1 text-[8px] font-black text-[#0F2942]">
                     {visitors} พักเบรก
                   </span>
                 )}
 
-                <span className="pointer-events-none absolute bottom-1 max-w-[92%] truncate border border-[#0F2942] bg-[#FFFBEB] px-1.5 text-[9px] font-black text-[#0F2942]">
+                <span className="pointer-events-none absolute bottom-1 max-w-[92%] truncate border border-[#0F2942]/30 bg-white/95 px-1.5 text-[9px] font-extrabold text-[#0F2942]">
                   {meta.labelTh}
                 </span>
               </button>
             );
           })}
 
-          {/* Build Placement Footprint Preview Ghost (Buildings & Amenities) */}
+          {/* Build Placement Footprint Preview Ghost with Explicit Reason */}
           {hoverPlacement && (
             <div
               style={{
@@ -720,17 +989,25 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   type={hoverPlacement.type}
                   status="active"
                   animated={false}
-                  className="h-[80%] w-[85%] opacity-85"
+                  className="h-[75%] w-[82%] opacity-85"
                 />
               ) : (
                 <AmenityPixelSprite
                   type={hoverPlacement.type}
                   animated={false}
-                  className="h-[80%] w-[80%] opacity-90"
+                  className="h-[75%] w-[75%] opacity-90"
                 />
               )}
-              <span className="border border-[#0F2942] bg-white px-1.5 py-0.5 text-[10px] font-black">
-                {hoverPlacement.valid ? 'วางที่นี่ได้' : 'วางไม่ได้'}
+              <span
+                className={`border px-1.5 py-0.5 text-[10px] font-black ${
+                  hoverPlacement.valid
+                    ? 'border-[#10B981] bg-white text-[#047857]'
+                    : 'border-[#EF4444] bg-[#FEF2F2] text-[#B91C1C]'
+                }`}
+              >
+                {hoverPlacement.valid
+                  ? 'วางที่นี่ได้'
+                  : formatShortPlacementError(hoverPlacement.reason)}
               </span>
             </div>
           )}
@@ -779,6 +1056,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 title={`${employee.name} — ${routine?.statusText ?? employee.state}`}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (suppressNextClickRef.current) return;
                   playPixelSfx('click', sfxEnabled);
                   selectAmenity(null);
                   selectVehicle(null);
@@ -788,7 +1066,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   left: leftPx,
                   top: topPx,
                 }}
-                className={`absolute z-30 -translate-x-1/2 -translate-y-1/2 p-0.5 transition-all duration-1000 ease-in-out hover:scale-115 ${
+                className={`pt-map-entity absolute z-30 -translate-x-1/2 -translate-y-1/2 p-0.5 transition-all duration-1000 ease-in-out ${
                   isSelected ? 'bg-[#06B6D4]/25 ring-2 ring-[#06B6D4]' : ''
                 } ${isFocused ? 'pt-focus-ping z-35' : ''} ${
                   dayPhase === 'night' ? 'opacity-80' : ''
@@ -799,7 +1077,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                     {showEmotes && activeEmote && (
                       <EmotePixelSprite type={activeEmote} sizePx={18} />
                     )}
-                    <span className="border border-[#0F2942] bg-[#0F2942] px-1 font-mono-num text-[8px] font-extrabold whitespace-nowrap text-[#F59E0B]">
+                    <span className="bg-[#0F2942]/90 px-1 font-mono-num text-[8px] font-bold whitespace-nowrap text-[#F8FAFC]">
                       {employee.name}
                     </span>
                   </div>
@@ -814,7 +1092,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             );
           })}
 
-          {/* Layer 3.5: Commute Vehicles on Road Tiles (Clickable with Tooltip) */}
+          {/* Layer 3.5: Commute Vehicles on Road Tiles */}
           {vehicles.map((veh) => {
             const isSelected = selectedVehicleId === veh.id;
             return (
@@ -834,7 +1112,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                     selectVehicle(isSelected ? null : veh.id);
                   }}
                   title={`${veh.labelTh} — ${veh.statusTh}`}
-                  className="relative flex flex-col items-center hover:scale-110"
+                  className="pt-map-entity relative flex flex-col items-center"
                 >
                   <VehiclePixelSprite
                     type={veh.type}
@@ -855,22 +1133,22 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             );
           })}
 
-          {/* Layer 4: Ambient Lighting Overlay (Day / Dusk / Night / Dawn) */}
+          {/* Layer 4: Ambient Lighting Overlay */}
           <div
             className={`pointer-events-none absolute inset-0 z-35 transition-colors duration-700 ${timeOverlayCls}`}
           />
 
-          {/* Layer 4.2: Drifting Pixel Cloud Shadows (Daytime Only, Pointer-Events-None) */}
+          {/* Layer 4.2: Drifting Pixel Cloud Shadows (Daytime Only) */}
           {effectiveIsDay && (
             <div className="pointer-events-none absolute inset-0 z-36 overflow-hidden">
-              <div className="pt-cloud-drift absolute top-[12%] left-0 w-full opacity-55">
+              <div className="pt-cloud-drift absolute top-[12%] left-0 w-full opacity-50">
                 <PropPixelSprite
                   type="cloud_shadow"
                   widthPx={Math.round(tileSize * 1.9)}
                   heightPx={Math.round(tileSize * 0.95)}
                 />
               </div>
-              <div className="pt-cloud-drift-slow absolute top-[58%] left-0 w-full opacity-45">
+              <div className="pt-cloud-drift-slow absolute top-[58%] left-0 w-full opacity-40">
                 <PropPixelSprite
                   type="cloud_shadow"
                   widthPx={Math.round(tileSize * 1.6)}
@@ -894,25 +1172,6 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             </div>
           ))}
         </div>
-      </div>
-
-      {/* Footer Info Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#0F2942] bg-[#F1F5F9] px-3.5 py-2 font-mono-num text-[10px] font-bold text-[#475569]">
-        <div className="flex flex-wrap items-center gap-3">
-          <span>LIVING CAMPUS 60FPS</span>
-          <span>·</span>
-          <span>DAY/NIGHT COMMUTE</span>
-          <span>·</span>
-          <span>110 PIXEL ASSETS</span>
-        </div>
-        <a
-          href="/assets/tech-empire/preview.html"
-          target="_blank"
-          rel="noreferrer"
-          className="font-extrabold text-[#4F46E5] hover:underline"
-        >
-          OPEN ASSET WORKBENCH →
-        </a>
       </div>
     </div>
   );

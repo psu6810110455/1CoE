@@ -1,6 +1,6 @@
 import { TechEmpireV1 } from '@1coe/shared';
-import { AlertCircle, Coffee, Cpu, Factory, Hammer, Layers, Sparkles, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Building2, ChevronDown, ChevronUp, Coffee, Hammer, X } from 'lucide-react';
+import { useState } from 'react';
 import { AMENITY_META, useCampusLivingStore } from './campusLivingStore';
 import { playPixelSfx } from './pixelAudio';
 import { AmenityPixelSprite, BuildingPixelSprite } from './PixelSprites';
@@ -9,24 +9,19 @@ import { BUILDING_META, useTechEmpireStore } from './store';
 
 interface BuildPaletteProps {
   snapshot: TechEmpireV1.Snapshot;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
 }
 
-type BuildCategory = 'all' | 'core' | 'tech' | 'amenities';
+type DockTab = 'core' | 'amenities';
 
-const CATEGORY_TABS: { id: BuildCategory; label: string; icon: typeof Layers }[] = [
-  { id: 'all', label: 'ทั้งหมด (6)', icon: Layers },
-  { id: 'core', label: 'อาคารหลัก & พลังงาน', icon: Cpu },
-  { id: 'tech', label: 'วิจัย & อุตสาหกรรม', icon: Factory },
-  { id: 'amenities', label: 'ร้านค้า & พักผ่อน (4)', icon: Coffee },
-];
-
-const BUILDING_ITEMS: { type: TechEmpireV1.Building['type']; category: 'core' | 'tech' }[] = [
-  { type: 'office', category: 'core' },
-  { type: 'mine', category: 'core' },
-  { type: 'power_plant', category: 'core' },
-  { type: 'research_lab', category: 'tech' },
-  { type: 'factory', category: 'tech' },
-  { type: 'data_center', category: 'tech' },
+const CORE_BUILDINGS: TechEmpireV1.Building['type'][] = [
+  'office',
+  'mine',
+  'power_plant',
+  'research_lab',
+  'factory',
+  'data_center',
 ];
 
 const AMENITY_ITEMS: AmenityType[] = ['cafe', 'restaurant', 'tech_mart', 'lounge_park'];
@@ -51,7 +46,7 @@ function formatOutput(output: Partial<TechEmpireV1.ResourceBalances>): string {
     .join(', ');
 }
 
-export function BuildPalette({ snapshot }: BuildPaletteProps) {
+export function BuildPalette({ snapshot, collapsed, onToggleCollapse }: BuildPaletteProps) {
   const buildTool = useTechEmpireStore((s) => s.buildTool);
   const setBuildTool = useTechEmpireStore((s) => s.setBuildTool);
   const sfxEnabled = useTechEmpireStore((s) => s.sfxEnabled);
@@ -59,76 +54,76 @@ export function BuildPalette({ snapshot }: BuildPaletteProps) {
   const amenityBuildTool = useCampusLivingStore((s) => s.amenityBuildTool);
   const setAmenityBuildTool = useCampusLivingStore((s) => s.setAmenityBuildTool);
 
-  const [category, setCategory] = useState<BuildCategory>('all');
-
-  const hasActiveTool = buildTool !== null || amenityBuildTool !== null;
-
-  // Press ESC to cancel active building or amenity placement immediately
-  useEffect(() => {
-    if (!hasActiveTool) return undefined;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        playPixelSfx('click', sfxEnabled);
-        setBuildTool(null);
-        setAmenityBuildTool(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [hasActiveTool, setBuildTool, setAmenityBuildTool, sfxEnabled]);
+  const [tab, setTab] = useState<DockTab>('core');
+  const [hoveredDetail, setHoveredDetail] = useState<string | null>(null);
 
   const money = snapshot.city.company.resources.money;
   const ap = snapshot.turn.actionPointsRemaining;
-
-  const visibleItems =
-    category === 'all'
-      ? BUILDING_ITEMS
-      : category === 'amenities'
-        ? []
-        : BUILDING_ITEMS.filter((item) => item.category === category);
+  const hasActiveTool = buildTool !== null || amenityBuildTool !== null;
 
   return (
-    <div className="pt-panel pt-notch pt-panel-grid p-3.5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="pt-panel pt-notch relative bg-white">
+      {/* Slim Dock Header Bar (2 Clear Tabs + Hover Detail + Collapse Toggle) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] px-3 py-1.5">
         <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center border-2 border-[#0F2942] bg-[#06B6D4] text-white">
-            <Hammer className="h-4 w-4" />
-          </span>
-          <div>
-            <h3 className="text-xs font-black tracking-wide text-[#0F2942] uppercase sm:text-sm">
-              BUILD CATALOG · 64×64 PIXEL-TECH
-            </h3>
-            <p className="text-[10px] font-semibold text-[#475569]">
-              เลือกอาคารหรือร้านค้าพักผ่อนแล้วคลิกช่องว่างบนแผนที่ · กด ESC เพื่อยกเลิก
-            </p>
-          </div>
-        </div>
+          <button
+            type="button"
+            onClick={() => {
+              playPixelSfx('click', sfxEnabled);
+              onToggleCollapse();
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-black text-[#0F2942] hover:text-[#1D4ED8]"
+          >
+            <Hammer className="h-3.5 w-3.5 text-[#1D4ED8]" />
+            <span>คลังก่อสร้าง</span>
+            <span className="font-mono-num border border-[#E2E8F0] bg-[#F8FAFC] px-1 text-[9px] font-bold text-[#64748B]">
+              B
+            </span>
+          </button>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {CATEGORY_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = category === tab.id;
-            return (
+          {!collapsed && (
+            <div className="flex items-center gap-1 border-l border-[#E2E8F0] pl-2">
               <button
-                key={tab.id}
                 type="button"
                 onClick={() => {
                   playPixelSfx('click', sfxEnabled);
-                  setCategory(tab.id);
+                  setTab('core');
                 }}
                 className={`pt-btn-sm inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-extrabold ${
-                  active
-                    ? tab.id === 'amenities'
-                      ? 'bg-[#D97706] text-white'
-                      : 'bg-[#0F2942] text-[#67E8F9]'
-                    : 'bg-white text-[#475569] hover:bg-[#EFF6FF] hover:text-[#0F2942]'
+                  tab === 'core'
+                    ? 'border-[#0F2942] bg-[#0F2942] text-white'
+                    : 'bg-[#F8FAFC] text-[#475569] hover:text-[#0F2942]'
                 }`}
               >
-                <Icon className="h-3 w-3" />
-                <span>{tab.label}</span>
+                <Building2 className="h-3 w-3" />
+                <span>อาคารหลัก (6)</span>
               </button>
-            );
-          })}
+              <button
+                type="button"
+                onClick={() => {
+                  playPixelSfx('click', sfxEnabled);
+                  setTab('amenities');
+                }}
+                className={`pt-btn-sm inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-extrabold ${
+                  tab === 'amenities'
+                    ? 'border-[#0F2942] bg-[#0F2942] text-white'
+                    : 'bg-[#F8FAFC] text-[#475569] hover:text-[#0F2942]'
+                }`}
+              >
+                <Coffee className="h-3 w-3" />
+                <span>ร้านค้า &amp; พักผ่อน (4)</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Center/Right: Contextual Hover Detail Strip + Cancel + Collapse */}
+        <div className="flex items-center gap-2">
+          {!collapsed && hoveredDetail && (
+            <span className="hidden max-w-md truncate font-mono-num text-[11px] font-semibold text-[#475569] lg:inline">
+              {hoveredDetail}
+            </span>
+          )}
 
           {hasActiveTool && (
             <button
@@ -138,126 +133,143 @@ export function BuildPalette({ snapshot }: BuildPaletteProps) {
                 setBuildTool(null);
                 setAmenityBuildTool(null);
               }}
-              className="pt-btn-sm inline-flex items-center gap-1 bg-[#EF4444] px-2.5 py-1 text-[11px] font-black text-white"
+              className="pt-btn-sm inline-flex items-center gap-1 border-[#EF4444] bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-black text-[#B91C1C]"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3 w-3" />
               <span>ยกเลิก (ESC)</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              playPixelSfx('click', sfxEnabled);
+              onToggleCollapse();
+            }}
+            aria-label={collapsed ? 'กางคลังก่อสร้าง' : 'พับคลังก่อสร้าง'}
+            className="pt-btn-sm inline-flex items-center gap-1 bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-bold text-[#475569] hover:text-[#0F2942]"
+          >
+            {collapsed ? (
+              <>
+                <ChevronUp className="h-3.5 w-3.5" />
+                <span>เปิด</span>
+              </>
+            ) : (
+              <>
+                <ChevronDown className="h-3.5 w-3.5" />
+                <span>พับ</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 
-      {category === 'amenities' ? (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {AMENITY_ITEMS.map((type) => {
-            const meta = AMENITY_META[type];
-            const active = amenityBuildTool === type;
-            return (
-              <button
-                key={type}
-                type="button"
-                onClick={() => {
-                  playPixelSfx('click', sfxEnabled);
-                  setAmenityBuildTool(active ? null : type);
-                }}
-                className={`relative flex flex-col items-start border-2 p-2.5 text-left transition ${
-                  active
-                    ? 'pt-selected-cyan bg-[#ECFEFF]'
-                    : 'border-[#0F2942] bg-white shadow-[2px_2px_0_#0F2942] hover:-translate-y-0.5 hover:bg-[#FFFBEB]'
-                }`}
-              >
-                <span
-                  className="absolute top-0 right-0 left-0 h-1"
-                  style={{ backgroundColor: meta.accent }}
-                />
+      {/* Compact Cards Row */}
+      {!collapsed && (
+        <div
+          className="px-3 py-2.5"
+          onMouseLeave={() => setHoveredDetail(null)}
+        >
+          {tab === 'core' ? (
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {CORE_BUILDINGS.map((type) => {
+                const entry = TechEmpireV1.buildingCatalog[type];
+                const meta = BUILDING_META[type];
+                const lackMoney = money < entry.cost.money;
+                const lackAp = ap < 1;
+                const blockedReason = lackAp
+                  ? 'AP ไม่พอ'
+                  : lackMoney
+                    ? `ขาด ${entry.cost.money - money}G`
+                    : null;
+                const active = buildTool === type;
+                const detailLine = `${meta.labelTh}: ผลผลิต ${formatOutput(entry.outputPerTurn)} · Upkeep -${entry.upkeepPerTurn}G/วัน · ${meta.description}`;
 
-                <div className="mt-0.5 flex w-full items-center justify-between gap-1">
-                  <AmenityPixelSprite type={type} animated={false} className="h-9 w-9" />
-                  <span className="font-mono-num border border-[#0F2942] bg-[#FFFBEB] px-1 py-0.5 text-[10px] font-black text-[#B45309]">
-                    1×1
-                  </span>
-                </div>
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    title={detailLine}
+                    onMouseEnter={() => setHoveredDetail(detailLine)}
+                    onClick={() => {
+                      playPixelSfx(blockedReason ? 'error' : 'click', sfxEnabled);
+                      setAmenityBuildTool(null);
+                      setBuildTool(active ? null : type);
+                    }}
+                    className={`flex items-center gap-2 border p-2 text-left transition ${
+                      active
+                        ? 'pt-selected-cyan border-[#06B6D4] bg-[#ECFEFF]'
+                        : blockedReason
+                          ? 'border-[#E2E8F0] bg-[#F8FAFC] opacity-65'
+                          : 'border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#0F2942] hover:bg-white'
+                    }`}
+                  >
+                    <BuildingPixelSprite
+                      type={type}
+                      animated={false}
+                      className={entry.footprint.w > 1 ? 'h-8 w-14 shrink-0' : 'h-8 w-8 shrink-0'}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[11px] font-black text-[#0F2942]">
+                        {meta.labelTh}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 font-mono-num text-[10px]">
+                        <span
+                          className={`font-black ${
+                            blockedReason ? 'text-[#EF4444]' : 'text-[#1D4ED8]'
+                          }`}
+                        >
+                          {entry.cost.money}G
+                        </span>
+                        <span className="text-[#94A3B8]">·</span>
+                        <span className="font-bold text-[#64748B]">
+                          {entry.footprint.w}×{entry.footprint.h}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {AMENITY_ITEMS.map((type) => {
+                const meta = AMENITY_META[type];
+                const active = amenityBuildTool === type;
+                const detailLine = `${meta.labelTh}: ${meta.description} (วางบนพื้นดิน land · 0 AP)`;
 
-                <div className="mt-2 text-xs font-black text-[#0F2942]">{meta.labelTh}</div>
-                <div className="font-mono-num inline-flex items-center gap-1 text-[10px] font-black text-[#10B981]">
-                  <Sparkles className="h-2.5 w-2.5" />
-                  <span>LIVING CAMPUS · 0 AP</span>
-                </div>
-                <p className="mt-1 line-clamp-2 text-[10px] leading-snug font-medium text-[#475569]">
-                  {meta.description}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0 lg:grid-cols-6">
-          {visibleItems.map(({ type }) => {
-            const entry = TechEmpireV1.buildingCatalog[type];
-            const meta = BUILDING_META[type];
-            const lackMoney = money < entry.cost.money;
-            const lackAp = ap < 1;
-            const blockedReason = lackAp
-              ? 'AP ไม่พอ'
-              : lackMoney
-                ? `ขาด ${entry.cost.money - money}G`
-                : null;
-            const active = buildTool === type;
-
-            return (
-              <button
-                key={type}
-                type="button"
-                onClick={() => {
-                  playPixelSfx(blockedReason ? 'error' : 'click', sfxEnabled);
-                  setAmenityBuildTool(null);
-                  setBuildTool(active ? null : type);
-                }}
-                className={`relative flex min-w-[132px] shrink-0 flex-col items-start border-2 p-2.5 text-left transition sm:min-w-0 ${
-                  active
-                    ? 'pt-selected-cyan bg-[#ECFEFF]'
-                    : blockedReason
-                      ? 'border-[#94A3B8] bg-[#F8FAFC] opacity-75'
-                      : 'border-[#0F2942] bg-white shadow-[2px_2px_0_#0F2942] hover:-translate-y-0.5 hover:bg-[#F8FAFC]'
-                }`}
-              >
-                {/* Top Tech Category Accent Bar */}
-                <span
-                  className="absolute top-0 right-0 left-0 h-1"
-                  style={{ backgroundColor: meta.accent }}
-                />
-
-                <div className="mt-0.5 flex w-full items-center justify-between gap-1">
-                  <BuildingPixelSprite
-                    type={type}
-                    animated={false}
-                    className={entry.footprint.w > 1 ? 'h-8 w-16' : 'h-8 w-8'}
-                  />
-                  <span className="font-mono-num border border-[#0F2942] bg-[#F1F5F9] px-1 py-0.5 text-[10px] font-black text-[#0F2942]">
-                    {entry.footprint.w}×{entry.footprint.h}
-                  </span>
-                </div>
-
-                <div className="mt-2 text-xs font-black text-[#0F2942]">{meta.labelTh}</div>
-                <div className="font-mono-num text-[11px] font-black text-[#D97706]">
-                  {entry.cost.money}G · 1 AP
-                </div>
-                <div className="font-mono-num mt-0.5 text-[10px] font-bold text-[#10B981]">
-                  {formatOutput(entry.outputPerTurn)}
-                </div>
-                <div className="font-mono-num text-[10px] text-[#475569]">
-                  Upkeep -{entry.upkeepPerTurn}G/d
-                </div>
-
-                {blockedReason && (
-                  <div className="mt-1.5 inline-flex items-center gap-1 border border-[#EF4444] bg-[#FEF2F2] px-1.5 py-0.5 font-mono-num text-[9px] font-extrabold text-[#B91C1C]">
-                    <AlertCircle className="h-2.5 w-2.5" />
-                    <span>{blockedReason}</span>
-                  </div>
-                )}
-              </button>
-            );
-          })}
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    title={detailLine}
+                    onMouseEnter={() => setHoveredDetail(detailLine)}
+                    onClick={() => {
+                      playPixelSfx('click', sfxEnabled);
+                      setAmenityBuildTool(active ? null : type);
+                    }}
+                    className={`flex items-center gap-2.5 border p-2 text-left transition ${
+                      active
+                        ? 'pt-selected-cyan border-[#06B6D4] bg-[#ECFEFF]'
+                        : 'border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#0F2942] hover:bg-white'
+                    }`}
+                  >
+                    <AmenityPixelSprite type={type} animated={false} className="h-8 w-8 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[11px] font-black text-[#0F2942]">
+                        {meta.labelTh}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 font-mono-num text-[10px]">
+                        <span className="font-black text-[#10B981]">FREE</span>
+                        <span className="text-[#94A3B8]">·</span>
+                        <span className="font-bold text-[#64748B]">1×1</span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>

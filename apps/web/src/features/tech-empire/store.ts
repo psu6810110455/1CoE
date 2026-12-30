@@ -360,15 +360,12 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
     connectionState: 'disconnected',
     liveLoading: false,
     pendingAction: false,
-    selectedTile: { x: 0, y: 0 },
-    selectedBuildingId:
-      'city' in initialSandboxState
-        ? (initialSandboxState.city.buildings[0]?.buildingId ?? null)
-        : null,
+    selectedTile: null,
+    selectedBuildingId: null,
     selectedEmployeeId: null,
     buildTool: null,
     zoom: 1,
-    showCoords: true,
+    showCoords: false,
     showEmotes: true,
     timeOfDay: 'day',
     sfxEnabled: true,
@@ -397,9 +394,8 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
         set({
           sessionMode: 'sandbox',
           state: sandbox,
-          selectedTile: 'city' in sandbox ? { x: 0, y: 0 } : null,
-          selectedBuildingId:
-            'city' in sandbox ? (sandbox.city.buildings[0]?.buildingId ?? null) : null,
+          selectedTile: null,
+          selectedBuildingId: null,
           selectedEmployeeId: null,
           buildTool: null,
           notice: { kind: 'info', text: 'โหมด Fixture Sandbox (จำลองบนเครื่อง ไม่ส่งข้อมูลไปเซิร์ฟเวอร์)' },
@@ -419,8 +415,8 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
         sessionMode: 'sandbox',
         fixtureMode: mode,
         state: next,
-        selectedTile: 'city' in next ? { x: 0, y: 0 } : null,
-        selectedBuildingId: 'city' in next ? (next.city.buildings[0]?.buildingId ?? null) : null,
+        selectedTile: null,
+        selectedBuildingId: null,
         selectedEmployeeId: null,
         buildTool: null,
         notice: { kind: 'info', text: `สลับมาใช้ Fixture: ${label}` },

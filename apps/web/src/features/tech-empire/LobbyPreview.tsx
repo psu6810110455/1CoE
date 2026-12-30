@@ -56,46 +56,44 @@ export function LobbyPreview({ lobby, onOpenProjector }: LobbyPreviewProps) {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <div className="pt-panel pt-notch bg-white">
-        {/* Pixel-Tech Lobby Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#0F2942] bg-[#0F2942] p-5 text-white">
-          <div>
-            <span className="inline-flex items-center gap-1 border border-[#06B6D4] bg-[#06B6D4]/15 px-2.5 py-0.5 font-mono-num text-[10px] font-extrabold text-[#67E8F9]">
-              {sessionMode === 'live'
-                ? 'LIVE ROOM · CLASSROOM BATTLE'
-                : 'FIXTURE SANDBOX · lobby.json'}
+    <div className="mx-auto max-w-3xl">
+      <div className="pt-panel pt-notch relative bg-white">
+        {/* Clean CoE Lobby Header */}
+        <div className="flex flex-wrap items-center justify-between gap-5 border-b-2 border-[#0F2942] bg-[#0F2942] px-6 py-5 text-white">
+          <div className="min-w-0 flex-1">
+            <span className="inline-block border border-[#06B6D4]/60 bg-[#06B6D4]/15 px-2 py-0.5 font-mono-num text-[10px] font-bold text-[#67E8F9]">
+              {sessionMode === 'live' ? 'LIVE CLASSROOM LOBBY' : 'SANDBOX LOBBY'}
             </span>
-            <h2 className="mt-2 text-xl font-black tracking-tight text-white sm:text-2xl">
-              ห้องรอเริ่มเกม ({lobby.room.mode})
+            <h2 className="mt-2 text-xl font-black tracking-tight text-white">
+              ห้องรอเริ่มเกม · {lobby.room.roomCode}
             </h2>
-            <p className="font-mono-num mt-0.5 text-xs text-[#94A3B8]">
-              ID {lobby.room.roomId} · MAX {lobby.room.maxPlayers} · {lobby.room.maxTurns} DAYS (
-              {lobby.room.turnDurationSec}s/DAY)
+            <p className="font-mono-num mt-1 text-xs text-[#94A3B8]">
+              {lobby.room.mode} · สูงสุด {lobby.room.maxPlayers} คน · {lobby.room.maxTurns} วัน (
+              {lobby.room.turnDurationSec}s/วัน)
             </p>
 
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-3.5 flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => handleCopy('code')}
-                className="pt-btn-sm inline-flex items-center gap-1.5 bg-[#1E293B] px-3 py-1.5 font-mono-num text-xs font-bold text-white"
+                className="inline-flex items-center gap-1.5 border border-white/25 bg-[#1E293B] px-3 py-1.5 font-mono-num text-xs font-bold text-white hover:border-[#06B6D4]"
               >
                 {copied === 'code' ? (
                   <Check className="h-3.5 w-3.5 text-[#10B981]" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5 text-[#06B6D4]" />
+                  <Copy className="h-3.5 w-3.5 text-[#67E8F9]" />
                 )}
-                <span>CODE: {lobby.room.roomCode}</span>
+                <span>{copied === 'code' ? 'คัดลอกรหัสแล้ว' : `รหัส: ${lobby.room.roomCode}`}</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleCopy('link')}
-                className="pt-btn-sm inline-flex items-center gap-1.5 bg-[#1E293B] px-3 py-1.5 text-xs font-bold text-[#67E8F9]"
+                className="inline-flex items-center gap-1.5 border border-white/25 bg-[#1E293B] px-3 py-1.5 text-xs font-bold text-[#E2E8F0] hover:border-[#06B6D4]"
               >
                 {copied === 'link' ? (
                   <Check className="h-3.5 w-3.5 text-[#10B981]" />
                 ) : (
-                  <QrCode className="h-3.5 w-3.5" />
+                  <QrCode className="h-3.5 w-3.5 text-[#67E8F9]" />
                 )}
                 <span>{copied === 'link' ? 'คัดลอกลิงก์แล้ว' : 'คัดลอกลิงก์ชวนเพื่อน'}</span>
               </button>
@@ -106,37 +104,37 @@ export function LobbyPreview({ lobby, onOpenProjector }: LobbyPreviewProps) {
                     playPixelSfx('click', sfxEnabled);
                     onOpenProjector();
                   }}
-                  className="pt-btn-sm inline-flex items-center gap-1.5 bg-[#F59E0B] px-3 py-1.5 text-xs font-black text-[#0F2942]"
+                  className="inline-flex items-center gap-1.5 border border-[#F59E0B] bg-[#F59E0B] px-3 py-1.5 text-xs font-black text-[#0F2942]"
                 >
                   <Monitor className="h-3.5 w-3.5" />
-                  <span>จอโปรเจกเตอร์ (QR ใหญ่)</span>
+                  <span>จอโปรเจกเตอร์</span>
                 </button>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-3 border-2 border-[#06B6D4] bg-[#1E293B] p-3">
-            <QrCodeSvg value={joinUrl} size={92} className="rounded-none" />
+          <div className="flex items-center gap-3 border border-white/20 bg-[#1E293B] p-3">
+            <QrCodeSvg value={joinUrl} size={84} className="rounded-none" />
             <div className="text-left">
-              <div className="font-mono-num text-[10px] font-bold tracking-widest text-[#67E8F9]">
-                SCAN OR ENTER
+              <div className="font-mono-num text-[9px] font-bold tracking-widest text-[#94A3B8]">
+                ROOM CODE
               </div>
-              <div className="font-mono-num text-2xl font-black tracking-widest text-[#F59E0B]">
+              <div className="font-mono-num text-xl font-black tracking-widest text-[#F59E0B]">
                 {lobby.room.roomCode}
               </div>
-              <div className="mt-1 text-[10px] text-[#CBD5E1]">สแกนมือถือเข้าห้องทันที</div>
+              <div className="mt-0.5 text-[10px] text-[#CBD5E1]">สแกนเข้าห้องทันที</div>
             </div>
           </div>
         </div>
 
-        {/* Player Roster */}
-        <div className="pt-panel-grid p-5">
+        {/* Clean Tier-2 Player Roster */}
+        <div className="p-6">
           <div className="flex items-center justify-between text-xs font-black text-[#0F2942]">
             <span className="inline-flex items-center gap-1.5">
-              <Users className="h-4 w-4 text-[#4F46E5]" />
+              <Users className="h-4 w-4 text-[#1D4ED8]" />
               ผู้เล่นในห้อง ({lobby.players.length}/{lobby.room.maxPlayers})
             </span>
-            <span className="font-mono-num text-[11px] text-[#475569]">
+            <span className="font-mono-num text-[11px] font-semibold text-[#64748B]">
               SEQ #{lobby.lastSequence}
             </span>
           </div>
@@ -147,32 +145,30 @@ export function LobbyPreview({ lobby, onOpenProjector }: LobbyPreviewProps) {
               return (
                 <div
                   key={player.playerId}
-                  className={`flex flex-wrap items-center justify-between gap-2 border-2 p-3 ${
-                    isSelf
-                      ? 'border-[#06B6D4] bg-[#ECFEFF] shadow-[2px_2px_0_#0F2942]'
-                      : 'border-[#0F2942] bg-white shadow-[2px_2px_0_#0F2942]'
+                  className={`flex flex-wrap items-center justify-between gap-2 border px-3.5 py-2.5 ${
+                    isSelf ? 'border-[#06B6D4] bg-[#ECFEFF]/60' : 'border-[#E2E8F0] bg-[#F8FAFC]'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center border-2 border-[#0F2942] bg-[#4F46E5] font-mono-num font-black text-white">
+                    <div className="flex h-8 w-8 items-center justify-center bg-[#0F2942] font-mono-num text-xs font-black text-white">
                       {player.displayName.slice(0, 1).toUpperCase()}
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5 text-sm font-black text-[#0F2942]">
                         <span>{player.displayName}</span>
                         {player.isHost && (
-                          <span className="inline-flex items-center gap-0.5 border border-[#0F2942] bg-[#F59E0B] px-1.5 py-0.5 font-mono-num text-[10px] font-black text-[#0F2942]">
-                            <Crown className="h-3 w-3" />
+                          <span className="inline-flex items-center gap-0.5 bg-[#FEF3C7] px-1.5 py-0.5 font-mono-num text-[9px] font-black text-[#92400E]">
+                            <Crown className="h-2.5 w-2.5" />
                             HOST
                           </span>
                         )}
                         {isSelf && (
-                          <span className="border border-[#0F2942] bg-[#0F2942] px-1.5 py-0.5 font-mono-num text-[10px] font-black text-[#67E8F9]">
+                          <span className="bg-[#0F2942] px-1.5 py-0.5 font-mono-num text-[9px] font-black text-[#67E8F9]">
                             YOU
                           </span>
                         )}
                       </div>
-                      <div className="text-xs font-semibold text-[#475569]">
+                      <div className="text-xs text-[#475569]">
                         {player.companyName}
                         {player.specialization ? ` · สาย ${player.specialization}` : ''}
                       </div>
@@ -181,10 +177,10 @@ export function LobbyPreview({ lobby, onOpenProjector }: LobbyPreviewProps) {
 
                   <div className="flex items-center gap-2">
                     <span
-                      className={`inline-flex items-center gap-1 border border-[#0F2942] px-2 py-0.5 font-mono-num text-[10px] font-extrabold ${
+                      className={`inline-flex items-center gap-1 border px-2 py-0.5 font-mono-num text-[10px] font-bold ${
                         player.connectionStatus === 'online'
-                          ? 'bg-[#ECFDF5] text-[#047857]'
-                          : 'bg-[#FFFBEB] text-[#B45309]'
+                          ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]'
+                          : 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
                       }`}
                     >
                       {player.connectionStatus === 'online' ? (
@@ -196,10 +192,10 @@ export function LobbyPreview({ lobby, onOpenProjector }: LobbyPreviewProps) {
                     </span>
 
                     <span
-                      className={`inline-flex items-center gap-1 border-2 border-[#0F2942] px-2.5 py-0.5 font-mono-num text-[10px] font-black ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 font-mono-num text-[10px] font-black ${
                         player.isReady
                           ? 'bg-[#10B981] text-white'
-                          : 'bg-[#E2E8F0] text-[#475569]'
+                          : 'border border-[#CBD5E1] bg-white text-[#64748B]'
                       }`}
                     >
                       {player.isReady ? (
@@ -215,7 +211,8 @@ export function LobbyPreview({ lobby, onOpenProjector }: LobbyPreviewProps) {
             })}
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t-2 border-[#0F2942] pt-4">
+          {/* Primary vs Secondary Action Footer */}
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-4">
             {sessionMode === 'live' ? (
               <div className="flex items-center gap-2">
                 <button
@@ -224,7 +221,7 @@ export function LobbyPreview({ lobby, onOpenProjector }: LobbyPreviewProps) {
                     playPixelSfx('click', sfxEnabled);
                     void refreshLiveState();
                   }}
-                  className="pt-btn-sm inline-flex items-center gap-1 bg-white px-3 py-1.5 text-xs font-extrabold text-[#0F2942]"
+                  className="pt-btn-sm inline-flex items-center gap-1 bg-[#F8FAFC] px-3 py-1.5 text-xs font-bold text-[#0F2942]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   <span>ซิงก์ห้อง</span>
@@ -235,14 +232,16 @@ export function LobbyPreview({ lobby, onOpenProjector }: LobbyPreviewProps) {
                     playPixelSfx('click', sfxEnabled);
                     leaveLiveRoom();
                   }}
-                  className="pt-btn-sm inline-flex items-center gap-1 bg-[#EF4444] px-3 py-1.5 text-xs font-extrabold text-white"
+                  className="pt-btn-sm inline-flex items-center gap-1 border-[#FECACA] bg-[#FEF2F2] px-3 py-1.5 text-xs font-bold text-[#B91C1C]"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>ออกจากห้อง</span>
                 </button>
               </div>
             ) : (
-              <div />
+              <span className="text-xs text-[#64748B]">
+                พร้อมแล้วกดเริ่มเกมเพื่อเข้าสู่แผนที่เมือง 2D
+              </span>
             )}
 
             <div className="flex flex-wrap items-center gap-2.5">
@@ -253,9 +252,9 @@ export function LobbyPreview({ lobby, onOpenProjector }: LobbyPreviewProps) {
                   playPixelSfx('click', sfxEnabled);
                   void toggleReady();
                 }}
-                className="pt-btn bg-[#ECFEFF] px-4 py-2 text-xs font-black text-[#0F2942] disabled:opacity-45"
+                className="pt-btn-sm bg-white px-4 py-2 text-xs font-black text-[#0F2942] disabled:opacity-45"
               >
-                {selfPlayer?.isReady ? 'ยกเลิก Ready (SET_READY)' : 'พร้อมเริ่มเกม (SET_READY)'}
+                {selfPlayer?.isReady ? 'ยกเลิก Ready' : 'พร้อมเริ่มเกม'}
               </button>
               <button
                 type="button"
@@ -264,14 +263,10 @@ export function LobbyPreview({ lobby, onOpenProjector }: LobbyPreviewProps) {
                   playPixelSfx('build', sfxEnabled);
                   void startGame();
                 }}
-                className="pt-btn inline-flex items-center gap-1.5 bg-[#06B6D4] px-5 py-2 text-xs font-black text-white disabled:opacity-45"
+                className="pt-btn inline-flex items-center gap-1.5 bg-[#1D4ED8] px-5 py-2 text-xs font-black text-white hover:bg-[#1E40AF] disabled:opacity-45"
               >
                 <Play className="h-3.5 w-3.5" />
-                <span>
-                  {sessionMode === 'live'
-                    ? 'เริ่มเกมเลย (START_GAME)'
-                    : 'เริ่มเกม (START_GAME → M2 Fixture)'}
-                </span>
+                <span>{sessionMode === 'live' ? 'เริ่มเกมเลย' : 'เข้าสู่เมือง 2D'}</span>
               </button>
             </div>
           </div>
