@@ -223,7 +223,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
   useEffect(() => {
     const timer = window.setInterval(() => {
       stepSimulation(snapshot);
-    }, 1100);
+    }, 250);
     return () => window.clearInterval(timer);
   }, [snapshot, stepSimulation]);
 
@@ -1212,9 +1212,11 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                     ? 'happy'
                     : (routine?.emote ?? (employee.state === 'working' ? 'code' : null));
 
+            const moveMs = routine?.moveDurationMs ?? 650;
+
             return (
               <button
-                key={`${employee.employeeId}-${isFocused ? focusedTarget.nonce : '0'}`}
+                key={employee.employeeId}
                 type="button"
                 title={`${employee.name} — ${routine?.statusText ?? employee.state}`}
                 onClick={(e) => {
@@ -1227,13 +1229,16 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   selectEmployee(employee.employeeId);
                 }}
                 style={{
-                  left: leftPx,
-                  top: topPx,
+                  left: 0,
+                  top: 0,
+                  transform: `translate3d(${Math.round(leftPx)}px, ${Math.round(topPx)}px, 0) translate(-50%, -50%) scale(${isBoarded ? 0 : 1})`,
+                  transition: `transform ${moveMs}ms linear, opacity 260ms ease`,
+                  willChange: 'transform',
                 }}
-                className={`pt-map-entity absolute z-30 -translate-x-1/2 -translate-y-1/2 p-0.5 transition-all duration-1000 ease-in-out ${
+                className={`pt-map-entity absolute z-30 p-0.5 ${
                   isSelected ? 'bg-[#06B6D4]/25 ring-2 ring-[#06B6D4]' : ''
                 } ${isFocused ? 'pt-focus-ping z-35' : ''} ${
-                  isBoarded ? 'pointer-events-none scale-0 opacity-0' : dayPhase === 'night' ? 'opacity-80' : ''
+                  isBoarded ? 'pointer-events-none opacity-0' : dayPhase === 'night' ? 'opacity-80' : ''
                 }`}
               >
                 <div className="relative flex flex-col items-center">
@@ -1272,20 +1277,17 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
           {/* Layer 3.5: Commute Vehicles on Road Tiles (Brake Glow + Headlight Cone + Suspension Dip) */}
           {vehicles.map((veh) => {
             const isSelected = selectedVehicleId === veh.id;
-            const easingCls =
-              veh.easing === 'ease-in'
-                ? 'ease-in'
-                : veh.easing === 'ease-out'
-                  ? 'ease-out'
-                  : 'ease-linear';
             return (
               <div
                 key={veh.id}
                 style={{
-                  left: veh.x * tileSize,
-                  top: veh.y * tileSize,
+                  left: 0,
+                  top: 0,
+                  transform: `translate3d(${Math.round(veh.x * tileSize)}px, ${Math.round(veh.y * tileSize)}px, 0) translate(-50%, -50%)`,
+                  transition: `transform 950ms ${veh.easing === 'ease-in' ? 'ease-in' : veh.easing === 'ease-out' ? 'ease-out' : 'linear'}`,
+                  willChange: 'transform',
                 }}
-                className={`absolute z-32 -translate-x-1/2 -translate-y-1/2 transition-all duration-1000 ${easingCls}`}
+                className="absolute z-32"
               >
                 {/* Headlight Cone at Dusk / Dawn */}
                 {veh.headlights && (

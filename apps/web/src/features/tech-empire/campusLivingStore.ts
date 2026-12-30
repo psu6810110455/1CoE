@@ -95,6 +95,8 @@ export interface NpcLivingState {
     | 'dawn_arrive';
   x: number;
   y: number;
+  path: Array<{ x: number; y: number }>;
+  moveDurationMs: number;
   emote: EmoteType | null;
   actionState: NpcActionState;
   ridingScooter?: VehicleDirection | null;
@@ -546,6 +548,49 @@ function computeDirection(sx: number, sy: number, tx: number, ty: number): Vehic
   return dy >= 0 ? 'down' : 'up';
 }
 
+/** Build smooth orthogonal (L-shaped or road-corridor) waypoints so NPCs walk smoothly without warping. */
+function buildSmoothPath(
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  roads: Array<{ x: number; y: number }>,
+): Array<{ x: number; y: number }> {
+  const pts: Array<{ x: number; y: number }> = [];
+  const dist = Math.hypot(toX - fromX, toY - fromY);
+  if (dist < 0.08) return [{ x: toX, y: toY }];
+
+  // If moving across multiple tiles and a road exists, route via the road row/col cleanly
+  if (dist > 1.2 && roads.length > 0) {
+    const midY = roads[0].y + 0.5;
+    if (Math.abs(fromY - midY) > 0.25 && Math.abs(toX - fromX) > 0.5) {
+      pts.push({ x: fromX, y: midY });
+      pts.push({ x: toX, y: midY });
+      pts.push({ x: toX, y: toY });
+      return pts;
+    }
+  }
+
+  // Otherwise clean 2-step L-turn if moving both X and Y
+  if (Math.abs(toX - fromX) > 0.2 && Math.abs(toY - fromY) > 0.2) {
+    pts.push({ x: toX, y: fromY });
+  }
+  pts.push({ x: toX, y: toY });
+  return pts;
+}
+
+function stepDurationMs(
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  ridingScooter: boolean,
+): number {
+  const dist = Math.hypot(toX - fromX, toY - fromY);
+  const tilesPerSec = ridingScooter ? 2.5 : 1.35;
+  return Math.max(380, Math.min(2400, Math.round((dist / tilesPerSec) * 1000)));
+}
+
 function spawnCommuteVehicles(
   snapshot: TechEmpireV1.Snapshot,
   phase: 'dusk_commute' | 'dawn_arrive',
@@ -687,6 +732,8 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
           mode: 'work',
           x: anchor.x,
           y: anchor.y,
+          path: [],
+          moveDurationMs: 600,
           emote: emp.state === 'working' ? 'code' : emp.state === 'resting' ? 'coffee' : null,
           actionState: emp.state,
           ridingScooter: null,
@@ -794,15 +841,15 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
   },
 
   treatTeamAtAmenity: (amenityId, snapshot) => {
-    const { amenities, npcRoutines, parkedScooters } = get();
+    const { amenities, npcRoutines } = get();
     const venue = amenities.find((a) => a.id === amenityId);
     if (!venue) return;
 
     const meta = AMENITY_META[venue.type];
     const now = Date.now();
     const nextRoutines = { ...npcRoutines };
-    const nextScooters = [...parkedScooters];
 
+    const roads = snapshot.city.map.tiles.filter((t) => t.terrain === 'road');
     let invitedCount = 0;
     snapshot.city.employees.forEach((emp, idx) => {
       if (emp.state === 'evacuating') return;
@@ -811,28 +858,30 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
 
       if (invitedCount < 3) {
         invitedCount += 1;
-        const dist = Math.hypot(cur.x - (venue.x + 0.5), cur.y - (venue.y + 0.5));
-        if (dist > 2 && !nextScooters.some((s) => s.employeeId === emp.employeeId)) {
-          nextScooters.push({
-            id: `scooter-${emp.employeeId}`,
-            employeeId: emp.employeeId,
-            ownerName: emp.name,
-            venueLabel: meta.labelTh,
-            x: venue.x + 0.18,
-            y: venue.y + 0.78,
-          });
-        }
+        const targetX = venue.x + 0.32 + (idx % 3) * 0.2;
+        const targetY = venue.y + 0.68;
+        const dist = Math.hypot(cur.x - targetX, cur.y - targetY);
+        const useScooter = dist > 2;
+        const fullPath = buildSmoothPath(cur.x, cur.y, targetX, targetY, roads);
+        const firstStep = fullPath[0];
+        const dur = stepDurationMs(cur.x, cur.y, firstStep.x, firstStep.y, useScooter);
         nextRoutines[emp.employeeId] = {
           ...cur,
-          mode: 'break_at_venue',
+          mode: 'break_commute',
           venueId: venue.id,
-          x: venue.x + 0.32 + (idx % 3) * 0.2,
-          y: venue.y + 0.68,
+          x: firstStep.x,
+          y: firstStep.y,
+          path: fullPath.slice(1),
+          moveDurationMs: dur,
           emote: 'happy',
-          actionState: meta.breakAction,
-          ridingScooter: null,
-          statusText: `กำลังฉลองเบรกทีมที่ ${meta.labelTh}!`,
-          phaseEndsAt: now + 5400,
+          actionState: 'commuting',
+          ridingScooter: useScooter
+            ? computeDirection(cur.x, cur.y, firstStep.x, firstStep.y)
+            : null,
+          statusText: useScooter
+            ? `กำลังขี่ E-Scooter ไปฉลองเบรกที่ ${meta.labelTh}!`
+            : `กำลังเดินไปฉลองเบรกที่ ${meta.labelTh}!`,
+          phaseEndsAt: now + dur,
         };
       } else {
         nextRoutines[emp.employeeId] = {
@@ -851,7 +900,6 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
 
     set({
       npcRoutines: nextRoutines,
-      parkedScooters: nextScooters,
       moraleBoostUntil: now + 5400,
     });
   },
@@ -885,6 +933,8 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
         mode: 'dusk_commute',
         x: road ? road.x + 0.5 : anchor.x,
         y: road ? road.y + 0.5 : anchor.y,
+        path: [],
+        moveDurationMs: Math.round(520 * scale),
         emote: 'home',
         actionState: 'commuting',
         ridingScooter: null,
@@ -1014,6 +1064,8 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
                 mode: 'dawn_arrive',
                 x: anchor.x,
                 y: anchor.y,
+                path: [],
+                moveDurationMs: Math.round(800 * scale),
                 emote: 'happy',
                 actionState: 'commuting',
                 boarded: false,
@@ -1046,6 +1098,8 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
         mode: 'work',
         x: anchor.x,
         y: anchor.y,
+        path: [],
+        moveDurationMs: 650,
         emote: emp.state === 'working' ? 'code' : null,
         actionState: emp.state,
         ridingScooter: null,
@@ -1135,12 +1189,31 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
         return;
       }
 
+      // Advance along multi-step smooth path if waypoints remain
+      if (cur.path && cur.path.length > 0 && now >= cur.phaseEndsAt) {
+        const nextWp = cur.path[0];
+        const useScooter = Boolean(cur.ridingScooter);
+        const dur = stepDurationMs(cur.x, cur.y, nextWp.x, nextWp.y, useScooter);
+        dirty = true;
+        nextRoutines[emp.employeeId] = {
+          ...cur,
+          x: nextWp.x,
+          y: nextWp.y,
+          path: cur.path.slice(1),
+          moveDurationMs: dur,
+          ridingScooter: useScooter
+            ? computeDirection(cur.x, cur.y, nextWp.x, nextWp.y)
+            : null,
+          phaseEndsAt: now + dur,
+        };
+        return;
+      }
+
       if (cur.mode === 'break_commute' && now >= cur.phaseEndsAt) {
         const venue = state.amenities.find((a) => a.id === cur.venueId);
         dirty = true;
         if (venue) {
           const meta = AMENITY_META[venue.type];
-          // If arrived by scooter, park it beside the shop!
           if (cur.ridingScooter && !nextScooters.some((s) => s.employeeId === emp.employeeId)) {
             nextScooters = [
               ...nextScooters,
@@ -1157,8 +1230,8 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
           nextRoutines[emp.employeeId] = {
             ...cur,
             mode: 'break_at_venue',
-            x: venue.x + 0.52,
-            y: venue.y + 0.66,
+            path: [],
+            moveDurationMs: 450,
             emote: meta.breakEmote,
             actionState: meta.breakAction,
             ridingScooter: null,
@@ -1172,6 +1245,8 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
             venueId: undefined,
             x: anchor.x,
             y: anchor.y,
+            path: [],
+            moveDurationMs: 700,
             emote: 'code',
             actionState: 'working',
             ridingScooter: null,
@@ -1191,22 +1266,29 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
         }
         const returnAction: NpcActionState =
           venue?.type === 'tech_mart' ? 'carrying' : 'commuting';
+        const fullPath = buildSmoothPath(cur.x, cur.y, anchor.x, anchor.y, roads);
+        const firstStep = fullPath[0];
+        const dur = stepDurationMs(cur.x, cur.y, firstStep.x, firstStep.y, hadScooter);
         dirty = true;
         nextRoutines[emp.employeeId] = {
           ...cur,
           mode: 'break_return',
-          x: anchor.x,
-          y: anchor.y,
+          x: firstStep.x,
+          y: firstStep.y,
+          path: fullPath.slice(1),
+          moveDurationMs: dur,
           emote: 'happy',
           actionState: returnAction,
-          ridingScooter: hadScooter ? computeDirection(cur.x, cur.y, anchor.x, anchor.y) : null,
+          ridingScooter: hadScooter
+            ? computeDirection(cur.x, cur.y, firstStep.x, firstStep.y)
+            : null,
           statusText:
             venue?.type === 'tech_mart'
               ? 'ถือถุงขนมจาก Tech Mart กลับไปทำงานต่อ'
               : hadScooter
                 ? 'กำลังขี่สกู๊ตเตอร์กลับไปทำงานต่อ'
                 : 'พักเบรกเสร็จแล้ว กำลังเดินกลับไปทำงานต่อ',
-          phaseEndsAt: now + 2200,
+          phaseEndsAt: now + dur,
         };
         return;
       }
@@ -1217,8 +1299,8 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
           ...cur,
           mode: 'work',
           venueId: undefined,
-          x: anchor.x,
-          y: anchor.y,
+          path: [],
+          moveDurationMs: 500,
           emote: 'code',
           actionState: 'working',
           ridingScooter: null,
@@ -1235,6 +1317,7 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
         nextRoutines[emp.employeeId] = {
           ...cur,
           mode: 'work',
+          path: [],
           emote: emp.state === 'resting' ? 'coffee' : 'code',
           actionState: emp.state === 'resting' ? 'drinking' : 'working',
           ridingScooter: null,
@@ -1248,7 +1331,7 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
         return;
       }
 
-      // Start a new micro-break (walk if <= 2 tiles, ride scooter if > 2 tiles!)
+      // Start a new micro-break (smooth orthogonal path: walk if <= 2 tiles, ride scooter if > 2 tiles!)
       if (
         cur.mode === 'work' &&
         emp.state === 'working' &&
@@ -1258,18 +1341,13 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
       ) {
         const venue = state.amenities[(idx + Math.floor(now / 1000)) % state.amenities.length];
         const meta = AMENITY_META[venue.type];
-        const dist = Math.hypot(anchor.x - (venue.x + 0.5), anchor.y - (venue.y + 0.5));
+        const targetX = venue.x + 0.52;
+        const targetY = venue.y + 0.66;
+        const dist = Math.hypot(cur.x - targetX, cur.y - targetY);
         const useScooter = dist > 2;
-        const midRoad =
-          roads.length > 0
-            ? roads.reduce((best, r) => {
-                const dBest = Math.abs(best.x - venue.x) + Math.abs(best.y - venue.y);
-                const dCur = Math.abs(r.x - venue.x) + Math.abs(r.y - venue.y);
-                return dCur < dBest ? r : best;
-              })
-            : null;
-        const nextX = midRoad ? midRoad.x + 0.5 : (anchor.x + venue.x + 0.5) / 2;
-        const nextY = midRoad ? midRoad.y + 0.5 : (anchor.y + venue.y + 0.5) / 2;
+        const fullPath = buildSmoothPath(cur.x, cur.y, targetX, targetY, roads);
+        const firstStep = fullPath[0];
+        const dur = stepDurationMs(cur.x, cur.y, firstStep.x, firstStep.y, useScooter);
 
         activeBreakers += 1;
         dirty = true;
@@ -1277,20 +1355,24 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
           ...cur,
           mode: 'break_commute',
           venueId: venue.id,
-          x: nextX,
-          y: nextY,
+          x: firstStep.x,
+          y: firstStep.y,
+          path: fullPath.slice(1),
+          moveDurationMs: dur,
           emote: meta.breakEmote,
           actionState: 'commuting',
-          ridingScooter: useScooter ? computeDirection(cur.x, cur.y, nextX, nextY) : null,
+          ridingScooter: useScooter
+            ? computeDirection(cur.x, cur.y, firstStep.x, firstStep.y)
+            : null,
           statusText: useScooter
             ? `กำลังขี่ E-Scooter ไปพักเบรกที่ ${meta.labelTh}`
             : `กำลังเดินไปพักเบรกที่ ${meta.labelTh}`,
-          phaseEndsAt: now + 2000,
+          phaseEndsAt: now + dur,
         };
         return;
       }
 
-      // Active Work Patrol around building / road
+      // Active Work Patrol around building / road at constant natural walking speed
       if (cur.mode === 'work' && now >= (cur.nextPatrolAt ?? 0)) {
         const nextStep = ((cur.patrolStep ?? 0) + 1) % 4;
         const b =
@@ -1323,17 +1405,23 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
           patrolText = label;
         }
 
+        const fullPath = buildSmoothPath(cur.x, cur.y, targetX, targetY, roads);
+        const firstStep = fullPath[0];
+        const dur = stepDurationMs(cur.x, cur.y, firstStep.x, firstStep.y, false);
+
         dirty = true;
         nextRoutines[emp.employeeId] = {
           ...cur,
           mode: 'work_patrol',
-          x: targetX,
-          y: targetY,
+          x: firstStep.x,
+          y: firstStep.y,
+          path: fullPath.slice(1),
+          moveDurationMs: dur,
           emote: 'code',
           actionState: 'commuting',
           ridingScooter: null,
           statusText: patrolText,
-          phaseEndsAt: now + 1350,
+          phaseEndsAt: now + dur,
           patrolStep: nextStep,
         };
       }

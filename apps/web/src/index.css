@@ -97,14 +97,6 @@
   animation-iteration-count: infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-strip-4,
-  .animate-strip-2,
-  .animate-sprite-4 {
-    animation: none !important;
-  }
-}
-
 .game-bg-campus {
   background-color: #eff6ff;
   background-image:

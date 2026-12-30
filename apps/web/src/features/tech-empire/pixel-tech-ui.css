@@ -406,16 +406,7 @@
 @media (prefers-reduced-motion: reduce) {
   .pt-selected-cyan,
   .pt-end-turn-pulse,
-  .pt-float-text,
   .pt-focus-ping,
-  .pt-cloud-drift,
-  .pt-cloud-drift-slow,
-  .pt-wind-streak,
-  .pt-wind-leaf,
-  .pt-particle-rise,
-  .pt-firefly,
-  .pt-seagull-fly,
-  .pt-vehicle-dip,
   .pt-disaster-shake {
     animation: none !important;
   }
