@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { playPixelSfx } from './pixelAudio';
 import type {
   AmenityType,
+  DefenseType,
   EmoteType,
   NpcActionState,
   PropType,
@@ -22,6 +23,65 @@ export interface AmenityVenue {
   x: number;
   y: number;
 }
+
+export interface DefenseStructure {
+  id: string;
+  type: DefenseType;
+  x: number;
+  y: number;
+}
+
+export interface DefenseMeta {
+  type: DefenseType;
+  labelTh: string;
+  labelEn: string;
+  counters: TechEmpireV1.Snapshot['activeEvents'][number]['type'];
+  countersLabelTh: string;
+  costMoney: number;
+  readinessBonus: number;
+  allowedTerrains: Array<TechEmpireV1.City['map']['tiles'][number]['terrain']>;
+  accent: string;
+  description: string;
+}
+
+export const DEFENSE_META: Record<DefenseType, DefenseMeta> = {
+  tsunami_wall: {
+    type: 'tsunami_wall',
+    labelTh: 'กำแพงกันสึนามิ',
+    labelEn: 'Tsunami Seawall',
+    counters: 'tsunami',
+    countersLabelTh: 'ป้องกันสึนามิ / คลื่นซัดฝั่ง',
+    costMoney: 180,
+    readinessBonus: 25,
+    allowedTerrains: ['land', 'coast', 'hazard'],
+    accent: '#0284C7',
+    description: 'กำแพงคอนกรีตเสริมเหล็กและประตูกั้นคลื่น ลดความรุนแรงและสกัดสึนามิริมชายฝั่ง (+25% Readiness)',
+  },
+  volcano_shield: {
+    type: 'volcano_shield',
+    labelTh: 'โดมกรองเถ้าภูเขาไฟ',
+    labelEn: 'Volcano Ash Dome',
+    counters: 'volcano',
+    countersLabelTh: 'ป้องกันเถ้าภูเขาไฟ / ความร้อน',
+    costMoney: 220,
+    readinessBonus: 25,
+    allowedTerrains: ['land', 'industrial'],
+    accent: '#EA580C',
+    description: 'โดมกรองอากาศและระบายความร้อน ป้องกันเถ้าถ่านและสะเก็ดไฟภูเขาไฟ (+25% Readiness)',
+  },
+  alien_jammer: {
+    type: 'alien_jammer',
+    labelTh: 'เสา EMP กันเอเลี่ยน',
+    labelEn: 'EMP Alien Jammer',
+    counters: 'alien',
+    countersLabelTh: 'ป้องกันลำแสงเอเลี่ยน',
+    costMoney: 250,
+    readinessBonus: 25,
+    allowedTerrains: ['land', 'industrial'],
+    accent: '#10B981',
+    description: 'เสาปล่อยคลื่น EMP รบกวนลำแสง Tractor Beam ของเอเลี่ยน ปกป้องอาคารและพนักงาน (+25% Readiness)',
+  },
+};
 
 export interface AmenityMeta {
   type: AmenityType;
@@ -199,6 +259,45 @@ export function checkAmenityPlacement(
   }
   if (amenities.some((a) => a.x === x && a.y === y)) {
     return { valid: false, reason: 'มีร้านค้าหรือสวนตั้งอยู่แล้ว' };
+  }
+  return { valid: true };
+}
+
+export function checkDefensePlacement(
+  snapshot: TechEmpireV1.Snapshot,
+  amenities: AmenityVenue[],
+  defenses: DefenseStructure[],
+  type: DefenseType,
+  x: number,
+  y: number,
+): { valid: boolean; reason?: string } {
+  const meta = DEFENSE_META[type];
+  if (x < 0 || y < 0 || x >= snapshot.city.map.width || y >= snapshot.city.map.height) {
+    return { valid: false, reason: 'เกินขอบเขตแผนที่' };
+  }
+  const sessionMode = useTechEmpireStore.getState().sessionMode;
+  if (sessionMode === 'sandbox' && snapshot.city.company.resources.money < meta.costMoney) {
+    return { valid: false, reason: `เงินไม่พอ (ต้องใช้ ${meta.costMoney}G)` };
+  }
+  const tile = snapshot.city.map.tiles.find((t) => t.x === x && t.y === y);
+  if (!tile || !meta.allowedTerrains.includes(tile.terrain)) {
+    return {
+      valid: false,
+      reason:
+        type === 'tsunami_wall'
+          ? 'วางได้บนพื้นที่ land, coast หรือ hazard'
+          : 'วางได้บนพื้นที่ land หรือ industrial',
+    };
+  }
+  const occupied = getOccupiedBuildingTiles(snapshot);
+  if (occupied.has(`${x},${y}`)) {
+    return { valid: false, reason: 'มีอาคารหลักตั้งอยู่แล้ว' };
+  }
+  if (amenities.some((a) => a.x === x && a.y === y)) {
+    return { valid: false, reason: 'มีร้านค้าหรือสวนตั้งอยู่แล้ว' };
+  }
+  if (defenses.some((d) => d.x === x && d.y === y)) {
+    return { valid: false, reason: 'มีอุปกรณ์ป้องกันตั้งอยู่แล้ว' };
   }
   return { valid: true };
 }
@@ -640,8 +739,11 @@ function spawnCommuteVehicles(
 interface CampusLivingStore {
   mapSignature: string | null;
   amenities: AmenityVenue[];
+  defenses: DefenseStructure[];
   amenityBuildTool: AmenityType | null;
+  defenseBuildTool: DefenseType | null;
   selectedAmenityId: string | null;
+  selectedDefenseId: string | null;
   selectedVehicleId: string | null;
   selectedScooterId: string | null;
   dayPhase: DayCyclePhase;
@@ -656,11 +758,15 @@ interface CampusLivingStore {
 
   syncSnapshot: (snapshot: TechEmpireV1.Snapshot) => void;
   setAmenityBuildTool: (type: AmenityType | null) => void;
+  setDefenseBuildTool: (type: DefenseType | null) => void;
   selectAmenity: (amenityId: string | null) => void;
+  selectDefense: (defenseId: string | null) => void;
   selectVehicle: (vehicleId: string | null) => void;
   selectScooter: (scooterId: string | null) => void;
   placeAmenity: (snapshot: TechEmpireV1.Snapshot, x: number, y: number) => void;
+  placeDefense: (snapshot: TechEmpireV1.Snapshot, x: number, y: number) => void;
   removeAmenity: (amenityId: string) => void;
+  removeDefense: (defenseId: string) => void;
   treatTeamAtAmenity: (amenityId: string, snapshot: TechEmpireV1.Snapshot) => void;
   triggerDayNightTransition: (completedTurnNumber: number, snapshot: TechEmpireV1.Snapshot) => void;
   skipNightTransition: (snapshot: TechEmpireV1.Snapshot) => void;
@@ -687,8 +793,11 @@ function prefersReducedMotion(): boolean {
 export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
   mapSignature: null,
   amenities: [],
+  defenses: [],
   amenityBuildTool: null,
+  defenseBuildTool: null,
   selectedAmenityId: null,
+  selectedDefenseId: null,
   selectedVehicleId: null,
   selectedScooterId: null,
   dayPhase: 'day',
@@ -771,14 +880,48 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
     if (type !== null) {
       useTechEmpireStore.getState().setBuildTool(null);
     }
-    set({ amenityBuildTool: type, selectedVehicleId: null, selectedScooterId: null });
+    set({
+      amenityBuildTool: type,
+      defenseBuildTool: type !== null ? null : get().defenseBuildTool,
+      selectedVehicleId: null,
+      selectedScooterId: null,
+    });
+  },
+
+  setDefenseBuildTool: (type) => {
+    if (type !== null) {
+      useTechEmpireStore.getState().setBuildTool(null);
+    }
+    set({
+      defenseBuildTool: type,
+      amenityBuildTool: type !== null ? null : get().amenityBuildTool,
+      selectedVehicleId: null,
+      selectedScooterId: null,
+    });
   },
 
   selectAmenity: (amenityId) => {
     if (amenityId !== null) {
       useTechEmpireStore.setState({ selectedBuildingId: null, selectedEmployeeId: null });
     }
-    set({ selectedAmenityId: amenityId, selectedVehicleId: null, selectedScooterId: null });
+    set({
+      selectedAmenityId: amenityId,
+      selectedDefenseId: amenityId !== null ? null : get().selectedDefenseId,
+      selectedVehicleId: null,
+      selectedScooterId: null,
+    });
+  },
+
+  selectDefense: (defenseId) => {
+    if (defenseId !== null) {
+      useTechEmpireStore.setState({ selectedBuildingId: null, selectedEmployeeId: null });
+    }
+    set({
+      selectedDefenseId: defenseId,
+      selectedAmenityId: defenseId !== null ? null : get().selectedAmenityId,
+      selectedVehicleId: null,
+      selectedScooterId: null,
+    });
   },
 
   selectVehicle: (vehicleId) => {
@@ -837,6 +980,68 @@ export const useCampusLivingStore = create<CampusLivingStore>((set, get) => ({
     set({
       amenities: amenities.filter((a) => a.id !== amenityId),
       selectedAmenityId: selectedAmenityId === amenityId ? null : selectedAmenityId,
+    });
+  },
+
+  placeDefense: (snapshot, x, y) => {
+    const { defenseBuildTool, amenities, defenses } = get();
+    if (!defenseBuildTool) return;
+
+    const check = checkDefensePlacement(snapshot, amenities, defenses, defenseBuildTool, x, y);
+    const sfx = useTechEmpireStore.getState().sfxEnabled;
+    if (!check.valid) {
+      playPixelSfx('error', sfx);
+      useTechEmpireStore
+        .getState()
+        .pushToast('ติดตั้งอุปกรณ์ไม่ได้', check.reason ?? 'พื้นที่ไม่เหมาะสม', 'error');
+      return;
+    }
+
+    const meta = DEFENSE_META[defenseBuildTool];
+    const created: DefenseStructure = {
+      id: `defense-${defenseBuildTool}-${x}-${y}-${Date.now()}`,
+      type: defenseBuildTool,
+      x,
+      y,
+    };
+
+    const mitigated = useTechEmpireStore
+      .getState()
+      .applyDefenseMitigationLocal(meta.costMoney, meta.counters, meta.readinessBonus);
+
+    playPixelSfx(mitigated ? 'endTurn' : 'build', sfx);
+    useTechEmpireStore
+      .getState()
+      .pushFloatingText(x, y, mitigated ? 'สกัดภัยพิบัติสำเร็จ!' : `-${meta.costMoney}G · +${meta.readinessBonus}% READY`, mitigated ? 'emerald' : 'cyan');
+    useTechEmpireStore.getState().pushToast(
+      mitigated ? 'สกัดภัยพิบัติสำเร็จ!' : `ติดตั้ง ${meta.labelTh} แล้ว`,
+      mitigated
+        ? `${meta.labelTh} ยกระดับความพร้อมครบ 100% และหยุดเหตุการณ์ภัยพิบัติได้ทันที`
+        : `${meta.countersLabelTh} (+${meta.readinessBonus}% Readiness)`,
+      'success',
+    );
+
+    set({
+      defenses: [...defenses, created],
+      defenseBuildTool: null,
+      selectedDefenseId: created.id,
+      selectedAmenityId: null,
+    });
+  },
+
+  removeDefense: (defenseId) => {
+    const { defenses, selectedDefenseId } = get();
+    const target = defenses.find((d) => d.id === defenseId);
+    if (!target) return;
+
+    playPixelSfx('click', useTechEmpireStore.getState().sfxEnabled);
+    useTechEmpireStore
+      .getState()
+      .pushToast('รื้อถอนอุปกรณ์ป้องกัน', `ถอด ${DEFENSE_META[target.type].labelTh} ออกจากพื้นที่แล้ว`, 'info');
+
+    set({
+      defenses: defenses.filter((d) => d.id !== defenseId),
+      selectedDefenseId: selectedDefenseId === defenseId ? null : selectedDefenseId,
     });
   },
 

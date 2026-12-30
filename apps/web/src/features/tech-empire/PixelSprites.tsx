@@ -2,9 +2,11 @@ import type { TechEmpireV1 } from '@1coe/shared';
 import { type CSSProperties, useState } from 'react';
 import {
   type AmenityType,
+  type DefenseType,
   type EmoteType,
   getAmenitySprite,
   getBuildingSprite,
+  getDefenseSprite,
   getDisasterSpriteUrl,
   getEmoteSpriteUrl,
   getNpcRiderSpriteUrl,
@@ -217,6 +219,40 @@ export function AmenityPixelSprite({
   animDelayMs = 0,
 }: AmenitySpriteProps) {
   const { src, frames, durationMs } = getAmenitySprite(type);
+  const shouldAnimate = animated && frames > 1 && durationMs > 0;
+  return (
+    <div className={`${className} relative overflow-hidden select-none`}>
+      <img
+        src={src}
+        alt={type}
+        draggable={false}
+        className={`pixelated block h-full max-w-none select-none ${
+          shouldAnimate ? 'animate-strip-4' : ''
+        }`}
+        style={{
+          width: `${frames * 100}%`,
+          animationDuration: shouldAnimate ? `${durationMs}ms` : undefined,
+          animationDelay: shouldAnimate && animDelayMs !== 0 ? `${animDelayMs}ms` : undefined,
+        }}
+      />
+    </div>
+  );
+}
+
+interface DefenseSpriteProps {
+  type: DefenseType;
+  className?: string;
+  animated?: boolean;
+  animDelayMs?: number;
+}
+
+export function DefensePixelSprite({
+  type,
+  className = 'h-full w-full',
+  animated = true,
+  animDelayMs = 0,
+}: DefenseSpriteProps) {
+  const { src, frames, durationMs } = getDefenseSprite(type);
   const shouldAnimate = animated && frames > 1 && durationMs > 0;
   return (
     <div className={`${className} relative overflow-hidden select-none`}>

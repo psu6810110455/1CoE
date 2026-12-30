@@ -8,6 +8,7 @@ from pathlib import Path
 
 from gen_amenities import generate_all_amenities
 from gen_buildings import generate_all_buildings
+from gen_defenses import generate_all_defenses
 from gen_disasters import generate_all_disasters
 from gen_emotes import generate_all_emotes
 from gen_npcs import generate_all_npcs
@@ -38,10 +39,11 @@ def _card_html(rel: str, meta: dict) -> str:
 def write_preview_html(out_root: Path, manifest: dict) -> None:
     total_assets = sum(
         len(manifest[k])
-        for k in ("buildings", "amenities", "terrain", "vehicles", "props", "emotes", "npcs", "disasters")
+        for k in ("buildings", "amenities", "defenses", "terrain", "vehicles", "props", "emotes", "npcs", "disasters")
     )
     sections = [
         (f"Meadow Grass, Roads, Walkways, Coast & Edge Caps ({len(manifest['terrain'])})", "terrain"),
+        (f"Disaster Defenses — Seawall, Ash Dome & EMP Jammer ({len(manifest['defenses'])})", "defenses"),
         (f"Wind-Swaying Nature, Wildlife & Night Lighting Props ({len(manifest['props'])})", "props"),
         (f"NPC Actions — Work, Dining, Carrying, Sitting & Riders ({len(manifest['npcs'])})", "npcs"),
         (f"Buildings — 6 Types × 5 States ({len(manifest['buildings'])})", "buildings"),
@@ -165,6 +167,7 @@ def main() -> int:
 
     building_entries = generate_all_buildings(out_root / "buildings")
     amenity_entries = generate_all_amenities(out_root / "amenities")
+    defense_entries = generate_all_defenses(out_root / "defenses")
     terrain_entries = generate_all_terrain(out_root / "terrain")
     vehicle_entries = generate_all_vehicles(out_root / "vehicles")
     prop_entries = generate_all_props(out_root / "props")
@@ -177,6 +180,7 @@ def main() -> int:
         "tileSize": 64,
         "buildings": _index_entries(building_entries),
         "amenities": _index_entries(amenity_entries),
+        "defenses": _index_entries(defense_entries),
         "terrain": _index_entries(terrain_entries),
         "vehicles": _index_entries(vehicle_entries),
         "props": _index_entries(prop_entries),
@@ -200,9 +204,9 @@ def main() -> int:
 
     print(
         f"Generated {len(building_entries)} buildings, {len(amenity_entries)} amenities, "
-        f"{len(terrain_entries)} terrain, {len(vehicle_entries)} vehicles, "
-        f"{len(prop_entries)} props, {len(emote_entries)} emotes, "
-        f"{len(npc_entries)} npcs, {len(disaster_files)} disasters."
+        f"{len(defense_entries)} defenses, {len(terrain_entries)} terrain, "
+        f"{len(vehicle_entries)} vehicles, {len(prop_entries)} props, "
+        f"{len(emote_entries)} emotes, {len(npc_entries)} npcs, {len(disaster_files)} disasters."
     )
     ok = run_qa(out_root)
     return 0 if ok else 1

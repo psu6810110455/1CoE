@@ -236,6 +236,11 @@ interface TechEmpireStore {
   expandMapLocal: (direction: 'right' | 'down') => void;
   repairBuildingLocal: (buildingId: string) => void;
   toggleBuildingPauseLocal: (buildingId: string) => void;
+  applyDefenseMitigationLocal: (
+    costMoney: number,
+    countersType: TechEmpireV1.Snapshot['activeEvents'][number]['type'],
+    readinessBoost: number,
+  ) => boolean;
 }
 
 const initialFixtureMode: FixtureMode = 'campus';
@@ -1316,6 +1321,51 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
         state: validated,
         actionLog: appendLog(actionLog, `${b.status.toUpperCase()} ${b.buildingId}`),
       });
+    },
+
+    applyDefenseMitigationLocal: (costMoney, countersType, readinessBoost) => {
+      const { sessionMode, state, actionLog } = get();
+      if (sessionMode !== 'sandbox' || !('city' in state)) return false;
+
+      const next = structuredClone(state);
+      next.city.company.resources.money = Math.max(
+        0,
+        next.city.company.resources.money - costMoney,
+      );
+
+      let mitigated = false;
+      const remainingEvents: TechEmpireV1.Snapshot['activeEvents'] = [];
+
+      for (const ev of next.activeEvents) {
+        if (ev.type === countersType) {
+          const nextReadiness = Math.min(100, ev.readinessScore + readinessBoost);
+          if (nextReadiness >= 95) {
+            mitigated = true;
+            // Restore evacuating employees to working when threat is neutralized
+            for (const emp of next.city.employees) {
+              if (emp.state === 'evacuating') emp.state = 'working';
+            }
+            continue;
+          }
+          remainingEvents.push({ ...ev, readinessScore: nextReadiness });
+        } else {
+          remainingEvents.push(ev);
+        }
+      }
+
+      next.activeEvents = remainingEvents;
+      next.lastSequence += 1;
+      const validated = TechEmpireV1.Snapshot.parse(next);
+      set({
+        state: validated,
+        actionLog: appendLog(
+          actionLog,
+          mitigated
+            ? `DEFENSE MITIGATED ${countersType.toUpperCase()} (-${costMoney}G)`
+            : `DEFENSE DEPLOYED for ${countersType.toUpperCase()} (-${costMoney}G, +${readinessBoost}% READY)`,
+        ),
+      });
+      return mitigated;
     },
   };
 });

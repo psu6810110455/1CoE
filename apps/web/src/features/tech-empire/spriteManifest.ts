@@ -12,6 +12,8 @@ export interface SpriteDescriptor {
 
 export type AmenityType = 'cafe' | 'restaurant' | 'tech_mart' | 'lounge_park';
 
+export type DefenseType = 'tsunami_wall' | 'volcano_shield' | 'alien_jammer';
+
 export type VehicleType = 'tech_car' | 'campus_shuttle' | 'scooter';
 
 export type VehicleDirection = 'up' | 'down' | 'left' | 'right';
@@ -200,6 +202,22 @@ export function getAmenitySprite(type: AmenityType): SpriteDescriptor {
     src: `${BASE_PATH}/amenities/${type}.png`,
     frames: 4,
     durationMs: AMENITY_DURATION_MS[type],
+    frameWidth: 64,
+    frameHeight: 64,
+  };
+}
+
+const DEFENSE_DURATION_MS: Record<DefenseType, number> = {
+  tsunami_wall: 1000,
+  volcano_shield: 1100,
+  alien_jammer: 900,
+};
+
+export function getDefenseSprite(type: DefenseType): SpriteDescriptor {
+  return {
+    src: `${BASE_PATH}/defenses/${type}.png`,
+    frames: 4,
+    durationMs: DEFENSE_DURATION_MS[type],
     frameWidth: 64,
     frameHeight: 64,
   };

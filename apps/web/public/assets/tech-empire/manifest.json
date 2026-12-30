@@ -209,6 +209,26 @@
       "durationMs": 1000
     }
   },
+  "defenses": {
+    "defenses/tsunami_wall.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1000
+    },
+    "defenses/volcano_shield.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1100
+    },
+    "defenses/alien_jammer.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 900
+    }
+  },
   "terrain": {
     "terrain/land_0.png": {
       "frames": 1,

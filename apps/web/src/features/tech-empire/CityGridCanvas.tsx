@@ -32,9 +32,11 @@ import { type MouseEvent as ReactMouseEvent, useCallback, useEffect, useMemo, us
 import {
   AMENITY_META,
   checkAmenityPlacement,
+  checkDefensePlacement,
   computeDeterministicProps,
   computeTerrainEdges,
   computeWalkwayOverlays,
+  DEFENSE_META,
   useCampusLivingStore,
 } from './campusLivingStore';
 import { CampusParticlesLayer } from './CampusParticlesLayer';
@@ -42,6 +44,7 @@ import { playPixelSfx } from './pixelAudio';
 import {
   AmenityPixelSprite,
   BuildingPixelSprite,
+  DefensePixelSprite,
   DisasterOverlaySprite,
   EmotePixelSprite,
   NpcPixelSprite,
@@ -154,8 +157,11 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
 
   // Living Campus simulation state
   const amenities = useCampusLivingStore((s) => s.amenities);
+  const defenses = useCampusLivingStore((s) => s.defenses);
   const amenityBuildTool = useCampusLivingStore((s) => s.amenityBuildTool);
+  const defenseBuildTool = useCampusLivingStore((s) => s.defenseBuildTool);
   const selectedAmenityId = useCampusLivingStore((s) => s.selectedAmenityId);
+  const selectedDefenseId = useCampusLivingStore((s) => s.selectedDefenseId);
   const selectedVehicleId = useCampusLivingStore((s) => s.selectedVehicleId);
   const selectedScooterId = useCampusLivingStore((s) => s.selectedScooterId);
   const dayPhase = useCampusLivingStore((s) => s.dayPhase);
@@ -170,10 +176,13 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
 
   const syncSnapshot = useCampusLivingStore((s) => s.syncSnapshot);
   const setAmenityBuildTool = useCampusLivingStore((s) => s.setAmenityBuildTool);
+  const setDefenseBuildTool = useCampusLivingStore((s) => s.setDefenseBuildTool);
   const selectAmenity = useCampusLivingStore((s) => s.selectAmenity);
+  const selectDefense = useCampusLivingStore((s) => s.selectDefense);
   const selectVehicle = useCampusLivingStore((s) => s.selectVehicle);
   const selectScooter = useCampusLivingStore((s) => s.selectScooter);
   const placeAmenity = useCampusLivingStore((s) => s.placeAmenity);
+  const placeDefense = useCampusLivingStore((s) => s.placeDefense);
   const triggerDayNightTransition = useCampusLivingStore((s) => s.triggerDayNightTransition);
   const skipNightTransition = useCampusLivingStore((s) => s.skipNightTransition);
   const toggleTransitionSpeed = useCampusLivingStore((s) => s.toggleTransitionSpeed);
@@ -380,8 +389,27 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
         ...check,
       };
     }
+    if (defenseBuildTool) {
+      const check = checkDefensePlacement(
+        snapshot,
+        amenities,
+        defenses,
+        defenseBuildTool,
+        hoveredTile.x,
+        hoveredTile.y,
+      );
+      return {
+        kind: 'defense' as const,
+        type: defenseBuildTool,
+        x: hoveredTile.x,
+        y: hoveredTile.y,
+        w: 1,
+        h: 1,
+        ...check,
+      };
+    }
     return null;
-  }, [buildTool, amenityBuildTool, hoveredTile, snapshot, amenities]);
+  }, [buildTool, amenityBuildTool, defenseBuildTool, hoveredTile, snapshot, amenities, defenses]);
 
   const visitorsByAmenity = useMemo(() => {
     const counts = new Map<string, number>();
@@ -422,12 +450,14 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
               : 'pt-time-day';
 
   const moraleActive = moraleBoostUntil > Date.now();
-  const isPlacing = buildTool !== null || amenityBuildTool !== null;
+  const isPlacing = buildTool !== null || amenityBuildTool !== null || defenseBuildTool !== null;
   const activePlacementLabel = buildTool
     ? `${BUILDING_META[buildTool].labelTh} (${TechEmpireV1.buildingCatalog[buildTool].footprint.w}×${TechEmpireV1.buildingCatalog[buildTool].footprint.h})`
     : amenityBuildTool
       ? `${AMENITY_META[amenityBuildTool].labelTh} (1×1)`
-      : null;
+      : defenseBuildTool
+        ? `${DEFENSE_META[defenseBuildTool].labelTh} (${DEFENSE_META[defenseBuildTool].costMoney}G)`
+        : null;
 
   return (
     <div
@@ -438,6 +468,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
           playPixelSfx('click', sfxEnabled);
           setBuildTool(null);
           setAmenityBuildTool(null);
+          setDefenseBuildTool(null);
         }
       }}
     >
@@ -510,6 +541,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
               playPixelSfx('click', sfxEnabled);
               setBuildTool(null);
               setAmenityBuildTool(null);
+              setDefenseBuildTool(null);
             }}
             aria-label="ยกเลิกโหมดวาง"
             className="ml-1 text-[#94A3B8] hover:text-white"
@@ -843,9 +875,12 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                       void placeBuilding(x, y);
                     } else if (amenityBuildTool) {
                       placeAmenity(snapshot, x, y);
+                    } else if (defenseBuildTool) {
+                      placeDefense(snapshot, x, y);
                     } else {
                       playPixelSfx('click', sfxEnabled);
                       selectAmenity(null);
+                      selectDefense(null);
                       selectVehicle(null);
                       selectTile(x, y);
                     }
@@ -1099,6 +1134,50 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             );
           })}
 
+          {/* Layer 2.6: Disaster Defense Structures (Tsunami Wall, Volcano Shield, EMP Jammer) */}
+          {defenses.map((def) => {
+            const meta = DEFENSE_META[def.type];
+            const isSelected = selectedDefenseId === def.id;
+            const delay = getTileAnimDelayMs(def.x, def.y, 1000);
+            return (
+              <button
+                key={def.id}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (suppressNextClickRef.current) return;
+                  playPixelSfx('click', sfxEnabled);
+                  selectDefense(def.id);
+                }}
+                style={{
+                  left: def.x * tileSize,
+                  top: def.y * tileSize,
+                  width: tileSize,
+                  height: tileSize,
+                }}
+                className={`pt-map-entity group absolute z-14 flex flex-col items-center justify-center p-0.5 ${
+                  isSelected ? 'ring-2 ring-[#06B6D4] ring-offset-1' : ''
+                } ${effectiveIsNight ? 'pt-night-building-glow' : ''}`}
+              >
+                <DefensePixelSprite
+                  type={def.type}
+                  className="h-full w-full"
+                  animated
+                  animDelayMs={delay}
+                />
+                <span
+                  className={`pointer-events-none absolute bottom-0.5 max-w-[92%] truncate border border-[#0F2942]/40 bg-[#ECFEFF]/95 px-1.5 text-[9px] font-black text-[#0E7490] transition-opacity ${
+                    showBuildingLabels || isSelected
+                      ? 'opacity-100'
+                      : 'opacity-0 group-hover:opacity-100'
+                  }`}
+                >
+                  {meta.labelTh}
+                </span>
+              </button>
+            );
+          })}
+
           {/* Build Placement Footprint Preview Ghost with Explicit Reason */}
           {hoverPlacement && (
             <div
@@ -1121,8 +1200,14 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   animated={false}
                   className="h-[75%] w-[82%] opacity-85"
                 />
-              ) : (
+              ) : hoverPlacement.kind === 'amenity' ? (
                 <AmenityPixelSprite
+                  type={hoverPlacement.type}
+                  animated={false}
+                  className="h-[75%] w-[75%] opacity-90"
+                />
+              ) : (
+                <DefensePixelSprite
                   type={hoverPlacement.type}
                   animated={false}
                   className="h-[75%] w-[75%] opacity-90"

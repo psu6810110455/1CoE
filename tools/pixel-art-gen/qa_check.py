@@ -105,6 +105,7 @@ def run_qa(assets_root: Path) -> bool:
     section_rules = [
         ("buildings", True, False),
         ("amenities", True, False),
+        ("defenses", True, False),
         ("terrain", False, True),
         ("npcs", False, False),
         ("disasters", False, False),

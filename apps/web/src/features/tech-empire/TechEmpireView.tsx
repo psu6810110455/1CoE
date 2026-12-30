@@ -13,6 +13,7 @@ import {
   Radio,
   RefreshCw,
   RotateCcw,
+  Shield,
   ShieldAlert,
   Sparkles,
   Store,
@@ -27,7 +28,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BuildPalette } from './BuildPalette';
-import { AMENITY_META, useCampusLivingStore } from './campusLivingStore';
+import { AMENITY_META, DEFENSE_META, useCampusLivingStore } from './campusLivingStore';
 import { CityGridCanvas } from './CityGridCanvas';
 import type { FixtureMode } from './fixtures';
 import { HostProjectorModal } from './HostProjectorModal';
@@ -40,6 +41,7 @@ import { playPixelSfx } from './pixelAudio';
 import {
   AmenityPixelSprite,
   BuildingPixelSprite,
+  DefensePixelSprite,
   EmotePixelSprite,
   NpcPixelSprite,
 } from './PixelSprites';
@@ -124,14 +126,20 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
   const toggleBuildingPauseLocal = useTechEmpireStore((s) => s.toggleBuildingPauseLocal);
 
   const amenities = useCampusLivingStore((s) => s.amenities);
+  const defenses = useCampusLivingStore((s) => s.defenses);
   const amenityBuildTool = useCampusLivingStore((s) => s.amenityBuildTool);
+  const defenseBuildTool = useCampusLivingStore((s) => s.defenseBuildTool);
   const selectedAmenityId = useCampusLivingStore((s) => s.selectedAmenityId);
+  const selectedDefenseId = useCampusLivingStore((s) => s.selectedDefenseId);
   const npcRoutines = useCampusLivingStore((s) => s.npcRoutines);
   const setAmenityBuildTool = useCampusLivingStore((s) => s.setAmenityBuildTool);
+  const setDefenseBuildTool = useCampusLivingStore((s) => s.setDefenseBuildTool);
   const selectAmenity = useCampusLivingStore((s) => s.selectAmenity);
+  const selectDefense = useCampusLivingStore((s) => s.selectDefense);
   const selectVehicle = useCampusLivingStore((s) => s.selectVehicle);
   const treatTeamAtAmenity = useCampusLivingStore((s) => s.treatTeamAtAmenity);
   const removeAmenity = useCampusLivingStore((s) => s.removeAmenity);
+  const removeDefense = useCampusLivingStore((s) => s.removeDefense);
 
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('city');
   const [showProjector, setShowProjector] = useState(false);
@@ -148,6 +156,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
     activeState !== null && !isSnapshotState(activeState) ? activeState : null;
 
   const selectedAmenity = amenities.find((a) => a.id === selectedAmenityId);
+  const selectedDefense = defenses.find((d) => d.id === selectedDefenseId);
   const selectedBuilding = snapshot
     ? snapshot.city.buildings.find((b) => b.buildingId === selectedBuildingId)
     : undefined;
@@ -164,12 +173,15 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
         )
       : [];
 
-  const hasInspectorSelection = Boolean(selectedAmenity || selectedBuilding || selectedEmployee);
+  const hasInspectorSelection = Boolean(
+    selectedAmenity || selectedDefense || selectedBuilding || selectedEmployee,
+  );
 
   function closeInspector() {
     selectBuilding(null);
     selectEmployee(null);
     selectAmenity(null);
+    selectDefense(null);
     selectVehicle(null);
   }
 
@@ -187,10 +199,11 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
       if (isTyping) return;
 
       if (e.key === 'Escape') {
-        if (buildTool || amenityBuildTool) {
+        if (buildTool || amenityBuildTool || defenseBuildTool) {
           playPixelSfx('click', sfxEnabled);
           setBuildTool(null);
           setAmenityBuildTool(null);
+          setDefenseBuildTool(null);
           return;
         }
         if (showProjector) {
@@ -206,6 +219,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
           selectBuilding(null);
           selectEmployee(null);
           selectAmenity(null);
+          selectDefense(null);
           selectVehicle(null);
         }
       } else if ((e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -236,6 +250,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
   }, [
     buildTool,
     amenityBuildTool,
+    defenseBuildTool,
     showProjector,
     drawerOpen,
     hasInspectorSelection,
@@ -245,9 +260,11 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
     sfxEnabled,
     setBuildTool,
     setAmenityBuildTool,
+    setDefenseBuildTool,
     selectBuilding,
     selectEmployee,
     selectAmenity,
+    selectDefense,
     selectVehicle,
     setZoom,
   ]);
@@ -508,7 +525,12 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                   <aside className="pt-panel pt-notch absolute top-14 right-3 z-45 max-h-[calc(100%-8rem)] w-80 max-w-[calc(100%-1.5rem)] overflow-y-auto bg-white p-3.5">
                     <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
                       <h3 className="flex items-center gap-1.5 font-mono-num text-[11px] font-black tracking-wide text-[#0F2942]">
-                        {selectedAmenity ? (
+                        {selectedDefense ? (
+                          <>
+                            <Shield className="h-3.5 w-3.5 text-[#06B6D4]" />
+                            <span>DEFENSE INSPECTOR</span>
+                          </>
+                        ) : selectedAmenity ? (
                           <>
                             <Coffee className="h-3.5 w-3.5 text-[#F59E0B]" />
                             <span>AMENITY INSPECTOR</span>
@@ -557,7 +579,54 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                       </div>
                     </div>
 
-                    {selectedAmenity ? (
+                    {selectedDefense ? (
+                      <div className="mt-3 space-y-2.5">
+                        <div className="pt-card flex items-center gap-2.5 p-2.5">
+                          <DefensePixelSprite
+                            type={selectedDefense.type}
+                            animated
+                            className="h-11 w-11 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-black text-[#0F2942]">
+                              {DEFENSE_META[selectedDefense.type].labelTh}
+                            </div>
+                            <div className="font-mono-num text-[10px] font-semibold text-[#64748B]">
+                              {DEFENSE_META[selectedDefense.type].labelEn} · ({selectedDefense.x},{' '}
+                              {selectedDefense.y})
+                            </div>
+                          </div>
+                        </div>
+
+                        <p className="text-xs leading-relaxed text-[#475569]">
+                          {DEFENSE_META[selectedDefense.type].description}
+                        </p>
+
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="pt-card p-2">
+                            <div className="text-[10px] text-[#64748B]">ป้องกันภัย</div>
+                            <div className="font-mono-num font-black uppercase text-[#0284C7]">
+                              {DEFENSE_META[selectedDefense.type].counters}
+                            </div>
+                          </div>
+                          <div className="pt-card p-2">
+                            <div className="text-[10px] text-[#64748B]">โบนัสความพร้อม</div>
+                            <div className="font-mono-num font-black text-[#10B981]">
+                              +{DEFENSE_META[selectedDefense.type].readinessBonus}% READY
+                            </div>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => removeDefense(selectedDefense.id)}
+                          className="pt-btn-sm inline-flex w-full items-center justify-center gap-1.5 border-[#FECACA] bg-[#FEF2F2] px-3 py-1.5 text-xs font-black text-[#B91C1C]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>รื้อถอนอุปกรณ์ป้องกันนี้</span>
+                        </button>
+                      </div>
+                    ) : selectedAmenity ? (
                       <div className="mt-3 space-y-2.5">
                         <div className="pt-card flex items-center gap-2.5 p-2.5">
                           <AmenityPixelSprite
