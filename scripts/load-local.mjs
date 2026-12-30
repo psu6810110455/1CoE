@@ -15,7 +15,8 @@ const host = '127.0.0.1';
 const round = (x) => Math.round(x * 100) / 100;
 async function run(n) {
   const pod = process.argv.includes('--local-pod');
-  const turns = pod ? 90 : 3;
+  const spacingMs = process.argv.includes('--stagger') ? 40 : 0;
+  const turns = pod ? (process.argv.includes('--service-test') ? 30 : 90) : 3;
   const server = pod
     ? null
     : fork(new URL('./load-server.mjs', import.meta.url), [], {
@@ -100,7 +101,12 @@ async function run(n) {
     }
     const start = performance.now();
     async function batch(list, type, turn, payload) {
-      const results = await Promise.allSettled(list.map((s) => send(s, type, turn, payload)));
+      const results = await Promise.allSettled(
+        list.map(async (s, i) => {
+          if (spacingMs) await sleep(i * spacingMs);
+          return send(s, type, turn, payload);
+        }),
+      );
       const bad = results.find((r) => r.status === 'rejected');
       if (bad) throw bad.reason;
     }
@@ -122,6 +128,7 @@ async function run(n) {
       JSON.stringify({
         players: n,
         turns,
+        spacingMs,
         attempts,
         errors,
         errorPct: round((100 * errors) / attempts),
