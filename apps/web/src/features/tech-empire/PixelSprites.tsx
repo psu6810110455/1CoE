@@ -1,10 +1,19 @@
 import type { TechEmpireV1 } from '@1coe/shared';
 import { type CSSProperties, useState } from 'react';
 import {
+  type AmenityType,
+  type EmoteType,
+  getAmenitySprite,
   getBuildingSprite,
   getDisasterSpriteUrl,
+  getEmoteSpriteUrl,
   getNpcSpriteUrl,
+  getPropSprite,
+  getVehicleSprite,
+  type PropType,
   type SpriteDescriptor,
+  type VehicleDirection,
+  type VehicleType,
 } from './spriteManifest';
 
 interface SpriteCSSProperties extends CSSProperties {
@@ -180,6 +189,133 @@ export function DisasterOverlaySprite({ type, sizePx }: DisasterOverlaySpritePro
       aria-hidden="true"
       className="pixelated animate-sprite-4 pointer-events-none h-full w-full"
       style={spriteStyle}
+    />
+  );
+}
+
+interface AmenitySpriteProps {
+  type: AmenityType;
+  className?: string;
+  animated?: boolean;
+  animDelayMs?: number;
+}
+
+export function AmenityPixelSprite({
+  type,
+  className = 'h-full w-full',
+  animated = true,
+  animDelayMs = 0,
+}: AmenitySpriteProps) {
+  const { src, frames, durationMs } = getAmenitySprite(type);
+  const shouldAnimate = animated && frames > 1 && durationMs > 0;
+  return (
+    <div className={`${className} relative overflow-hidden select-none`}>
+      <img
+        src={src}
+        alt={type}
+        draggable={false}
+        className={`pixelated block h-full max-w-none select-none ${
+          shouldAnimate ? 'animate-strip-4' : ''
+        }`}
+        style={{
+          width: `${frames * 100}%`,
+          animationDuration: shouldAnimate ? `${durationMs}ms` : undefined,
+          animationDelay: shouldAnimate && animDelayMs !== 0 ? `${animDelayMs}ms` : undefined,
+        }}
+      />
+    </div>
+  );
+}
+
+interface VehicleSpriteProps {
+  type: VehicleType;
+  direction: VehicleDirection;
+  sizePx?: number;
+  animated?: boolean;
+}
+
+export function VehiclePixelSprite({
+  type,
+  direction,
+  sizePx = 36,
+  animated = true,
+}: VehicleSpriteProps) {
+  const { src, frames, durationMs } = getVehicleSprite(type, direction);
+  const shouldAnimate = animated && frames > 1 && durationMs > 0;
+  return (
+    <div
+      className="relative overflow-hidden select-none"
+      style={{ width: sizePx, height: sizePx }}
+    >
+      <img
+        src={src}
+        alt={`${type} ${direction}`}
+        draggable={false}
+        className={`pixelated block h-full max-w-none select-none ${
+          shouldAnimate ? 'animate-strip-2' : ''
+        }`}
+        style={{
+          width: `${frames * 100}%`,
+          animationDuration: shouldAnimate ? `${durationMs}ms` : undefined,
+        }}
+      />
+    </div>
+  );
+}
+
+interface PropSpriteProps {
+  type: PropType;
+  widthPx: number;
+  heightPx: number;
+  className?: string;
+  animated?: boolean;
+}
+
+export function PropPixelSprite({
+  type,
+  widthPx,
+  heightPx,
+  className = '',
+  animated = true,
+}: PropSpriteProps) {
+  const { src, frames, durationMs } = getPropSprite(type);
+  const shouldAnimate = animated && frames > 1 && durationMs > 0;
+  return (
+    <div
+      className={`pointer-events-none relative overflow-hidden select-none ${className}`}
+      style={{ width: widthPx, height: heightPx }}
+    >
+      <img
+        src={src}
+        alt={type}
+        draggable={false}
+        className={`pixelated block h-full max-w-none select-none ${
+          shouldAnimate ? (frames === 2 ? 'animate-strip-2' : 'animate-strip-4') : ''
+        }`}
+        style={{
+          width: `${frames * 100}%`,
+          animationDuration: shouldAnimate ? `${durationMs}ms` : undefined,
+        }}
+      />
+    </div>
+  );
+}
+
+interface EmoteSpriteProps {
+  type: EmoteType;
+  sizePx?: number;
+}
+
+export function EmotePixelSprite({ type, sizePx = 20 }: EmoteSpriteProps) {
+  return (
+    <img
+      src={getEmoteSpriteUrl(type)}
+      alt={type}
+      draggable={false}
+      width={sizePx}
+      height={sizePx}
+      className="pixelated block shrink-0 select-none"
+      style={{ width: sizePx, height: sizePx }}
     />
   );
 }

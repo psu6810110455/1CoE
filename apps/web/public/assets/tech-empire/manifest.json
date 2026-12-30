@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "tileSize": 64,
   "buildings": {
     "buildings/office_active.png": {
@@ -183,6 +183,32 @@
       "durationMs": 700
     }
   },
+  "amenities": {
+    "amenities/cafe.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1300
+    },
+    "amenities/restaurant.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1300
+    },
+    "amenities/tech_mart.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1100
+    },
+    "amenities/lounge_park.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1000
+    }
+  },
   "terrain": {
     "terrain/land_0.png": {
       "frames": 1,
@@ -339,6 +365,174 @@
       "frameWidth": 64,
       "frameHeight": 64,
       "durationMs": 1800
+    }
+  },
+  "vehicles": {
+    "vehicles/tech_car_up.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "vehicles/tech_car_down.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "vehicles/tech_car_left.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "vehicles/tech_car_right.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "vehicles/campus_shuttle_up.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "vehicles/campus_shuttle_down.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "vehicles/campus_shuttle_left.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "vehicles/campus_shuttle_right.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "vehicles/scooter_up.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "vehicles/scooter_down.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "vehicles/scooter_left.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "vehicles/scooter_right.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    }
+  },
+  "props": {
+    "props/streetlight_day.png": {
+      "frames": 1,
+      "frameWidth": 32,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "props/streetlight_night.png": {
+      "frames": 1,
+      "frameWidth": 32,
+      "frameHeight": 64,
+      "durationMs": 0
+    },
+    "props/tree_campus_0.png": {
+      "frames": 1,
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "durationMs": 0
+    },
+    "props/tree_campus_1.png": {
+      "frames": 1,
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "durationMs": 0
+    },
+    "props/bench.png": {
+      "frames": 1,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 0
+    },
+    "props/vending_machine.png": {
+      "frames": 1,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 0
+    },
+    "props/bus_stop.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 48,
+      "durationMs": 0
+    },
+    "props/coastal_boat.png": {
+      "frames": 2,
+      "frameWidth": 64,
+      "frameHeight": 32,
+      "durationMs": 1200
+    },
+    "props/cloud_shadow.png": {
+      "frames": 1,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "durationMs": 0
+    }
+  },
+  "emotes": {
+    "emotes/emote_coffee.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "emotes/emote_food.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "emotes/emote_code.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "emotes/emote_home.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "emotes/emote_sleep.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "emotes/emote_happy.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
     }
   },
   "npcs": {

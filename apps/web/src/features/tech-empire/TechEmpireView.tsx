@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Building2,
+  Coffee,
   Crosshair,
   FlaskConical,
   LogOut,
@@ -14,8 +15,10 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldAlert,
+  Sparkles,
   Store,
   Terminal,
+  Trash2,
   Trophy,
   UserCheck,
   Users,
@@ -25,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { BuildPalette } from './BuildPalette';
+import { AMENITY_META, useCampusLivingStore } from './campusLivingStore';
 import { CityGridCanvas } from './CityGridCanvas';
 import type { FixtureMode } from './fixtures';
 import { HostProjectorModal } from './HostProjectorModal';
@@ -34,7 +38,12 @@ import { MarketPanel } from './MarketPanel';
 import { MatchResultPanel } from './MatchResultPanel';
 import './pixel-tech-ui.css';
 import { playPixelSfx } from './pixelAudio';
-import { BuildingPixelSprite, NpcPixelSprite } from './PixelSprites';
+import {
+  AmenityPixelSprite,
+  BuildingPixelSprite,
+  EmotePixelSprite,
+  NpcPixelSprite,
+} from './PixelSprites';
 import { ResearchPanel } from './ResearchPanel';
 import { RoomPortal } from './RoomPortal';
 import { BUILDING_META, useTechEmpireStore } from './store';
@@ -111,6 +120,13 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
   const repairBuildingLocal = useTechEmpireStore((s) => s.repairBuildingLocal);
   const toggleBuildingPauseLocal = useTechEmpireStore((s) => s.toggleBuildingPauseLocal);
 
+  const amenities = useCampusLivingStore((s) => s.amenities);
+  const selectedAmenityId = useCampusLivingStore((s) => s.selectedAmenityId);
+  const npcRoutines = useCampusLivingStore((s) => s.npcRoutines);
+  const selectAmenity = useCampusLivingStore((s) => s.selectAmenity);
+  const treatTeamAtAmenity = useCampusLivingStore((s) => s.treatTeamAtAmenity);
+  const removeAmenity = useCampusLivingStore((s) => s.removeAmenity);
+
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('city');
   const [showProjector, setShowProjector] = useState(false);
 
@@ -119,12 +135,22 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
   const snapshot = isSnapshotState(activeState) ? activeState : null;
   const lobby: TechEmpireV1.Lobby | null =
     activeState !== null && !isSnapshotState(activeState) ? activeState : null;
+  const selectedAmenity = amenities.find((a) => a.id === selectedAmenityId);
   const selectedBuilding = snapshot
     ? snapshot.city.buildings.find((b) => b.buildingId === selectedBuildingId)
     : undefined;
   const selectedEmployee = snapshot
     ? snapshot.city.employees.find((e) => e.employeeId === selectedEmployeeId)
     : undefined;
+  const selectedEmployeeRoutine = selectedEmployee
+    ? npcRoutines[selectedEmployee.employeeId]
+    : undefined;
+  const amenityVisitors =
+    selectedAmenity && snapshot
+      ? snapshot.city.employees.filter(
+          (e) => npcRoutines[e.employeeId]?.venueId === selectedAmenity.id,
+        )
+      : [];
 
   return (
     <div className="pt-backdrop min-h-screen pb-24 text-[#0F2942] lg:pb-10">
@@ -378,7 +404,12 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                 <div className="pt-panel pt-notch pt-panel-grid p-4">
                   <div className="flex items-center justify-between border-b-2 border-[#0F2942] pb-2">
                     <h3 className="flex items-center gap-1.5 font-mono-num text-xs font-black tracking-wider text-[#0F2942]">
-                      {selectedEmployee ? (
+                      {selectedAmenity ? (
+                        <>
+                          <Coffee className="h-4 w-4 text-[#D97706]" />
+                          <span>AMENITY INSPECTOR</span>
+                        </>
+                      ) : selectedEmployee ? (
                         <>
                           <UserCheck className="h-4 w-4 text-[#4F46E5]" />
                           <span>NPC INSPECTOR</span>
@@ -390,7 +421,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                         </>
                       )}
                     </h3>
-                    {(selectedBuilding || selectedEmployee) && (
+                    {(selectedBuilding || selectedEmployee) && !selectedAmenity && (
                       <button
                         type="button"
                         onClick={() => {
@@ -409,7 +440,87 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                     )}
                   </div>
 
-                  {selectedEmployee ? (
+                  {selectedAmenity ? (
+                    <div className="mt-3 space-y-3">
+                      <div className="flex items-center gap-3 border-2 border-[#0F2942] bg-[#FFFBEB] p-2.5">
+                        <AmenityPixelSprite
+                          type={selectedAmenity.type}
+                          animated
+                          className="h-12 w-12 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-black text-[#0F2942]">
+                            {AMENITY_META[selectedAmenity.type].labelTh}
+                          </div>
+                          <div className="font-mono-num text-[10px] font-bold text-[#B45309]">
+                            {AMENITY_META[selectedAmenity.type].labelEn} · ({selectedAmenity.x},{' '}
+                            {selectedAmenity.y})
+                          </div>
+                        </div>
+                      </div>
+
+                      <p className="text-xs font-medium text-[#475569]">
+                        {AMENITY_META[selectedAmenity.type].description}
+                      </p>
+
+                      <div className="border-2 border-[#0F2942] bg-white p-2.5">
+                        <div className="font-mono-num text-[10px] font-black text-[#0F2942]">
+                          MENU &amp; SERVICES
+                        </div>
+                        <ul className="mt-1 space-y-0.5 text-[11px] font-semibold text-[#475569]">
+                          {AMENITY_META[selectedAmenity.type].menuItems.map((item) => (
+                            <li key={item}>• {item}</li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="border-2 border-[#0F2942] bg-white p-2.5">
+                        <div className="flex items-center justify-between font-mono-num text-[10px] font-black text-[#0F2942]">
+                          <span>พนักงานที่กำลังพักเบรก</span>
+                          <span className="text-[#10B981]">{amenityVisitors.length} คน</span>
+                        </div>
+                        {amenityVisitors.length > 0 ? (
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {amenityVisitors.map((emp) => (
+                              <span
+                                key={emp.employeeId}
+                                className="inline-flex items-center gap-1 border border-[#0F2942] bg-[#ECFEFF] px-1.5 py-0.5 text-[10px] font-black text-[#0F2942]"
+                              >
+                                <EmotePixelSprite
+                                  type={AMENITY_META[selectedAmenity.type].breakEmote}
+                                  sizePx={14}
+                                />
+                                <span>{emp.name}</span>
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="mt-1 text-[11px] text-[#64748B]">
+                            ยังไม่มีพนักงานแวะมาในตอนนี้ — กดปุ่มด้านล่างเพื่อเรียกทีมมาพักเบรกได้
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => treatTeamAtAmenity(selectedAmenity.id, snapshot)}
+                          className="pt-btn-sm inline-flex flex-1 items-center justify-center gap-1.5 bg-[#F59E0B] px-3 py-1.5 text-xs font-black text-[#0F2942]"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>เลี้ยงเครื่องดื่ม / พักเบรกทั้งทีม</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeAmenity(selectedAmenity.id)}
+                          title="ย้าย/รื้อถอนโซนพักผ่อนนี้"
+                          className="pt-btn-sm inline-flex items-center justify-center bg-white px-2.5 py-1.5 text-[#EF4444]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ) : selectedEmployee ? (
                     <div className="mt-3 space-y-3">
                       <div className="flex items-center justify-between gap-2 border-2 border-[#0F2942] bg-white p-2.5">
                         <div className="flex items-center gap-2.5">
@@ -436,6 +547,18 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                           {EMPLOYEE_STATE_BADGE[selectedEmployee.state].label}
                         </span>
                       </div>
+
+                      {selectedEmployeeRoutine && (
+                        <div className="flex items-center gap-2 border-2 border-[#0F2942] bg-[#ECFEFF] px-2.5 py-1.5 text-xs font-bold text-[#0F2942]">
+                          {selectedEmployeeRoutine.emote && (
+                            <EmotePixelSprite
+                              type={selectedEmployeeRoutine.emote}
+                              sizePx={18}
+                            />
+                          )}
+                          <span>{selectedEmployeeRoutine.statusText}</span>
+                        </div>
+                      )}
 
                       <div className="space-y-2">
                         <StatMeter label="Skill" value={selectedEmployee.skill} color="#4F46E5" />
@@ -579,6 +702,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                           type="button"
                           onClick={() => {
                             playPixelSfx('click', sfxEnabled);
+                            selectAmenity(null);
                             selectEmployee(emp.employeeId);
                           }}
                           className={`flex w-full items-center justify-between gap-2 border-2 px-2.5 py-1.5 text-left transition ${

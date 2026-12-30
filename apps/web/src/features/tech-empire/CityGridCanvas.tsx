@@ -3,14 +3,16 @@ import {
   AlertTriangle,
   ArrowDownToLine,
   ArrowRightToLine,
+  Car,
   CheckCircle2,
-  Coffee,
-  Footprints,
+  FastForward,
+  Gauge,
   Grid3X3,
   Hammer,
   MessageSquare,
   Moon,
   PauseCircle,
+  SkipForward,
   Sun,
   Sunset,
   Volume2,
@@ -19,15 +21,31 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AMENITY_META,
+  checkAmenityPlacement,
+  computeDeterministicProps,
+  useCampusLivingStore,
+} from './campusLivingStore';
 import { playPixelSfx } from './pixelAudio';
 import {
+  AmenityPixelSprite,
   BuildingPixelSprite,
   DisasterOverlaySprite,
+  EmotePixelSprite,
   NpcPixelSprite,
+  PropPixelSprite,
   TerrainPixelSprite,
+  VehiclePixelSprite,
 } from './PixelSprites';
-import { getBuildingSprite, getTerrainSprite, getTileAnimDelayMs } from './spriteManifest';
+import {
+  type EmoteType,
+  getBuildingSprite,
+  getPropSprite,
+  getTerrainSprite,
+  getTileAnimDelayMs,
+} from './spriteManifest';
 import {
   BUILDING_META,
   checkBuildingPlacement,
@@ -73,32 +91,6 @@ const STATUS_BADGE: Record<
   },
 };
 
-const EMPLOYEE_STATE_META: Record<
-  TechEmpireV1.Employee['state'],
-  { label: string; icon: typeof Wrench; badgeCls: string }
-> = {
-  working: {
-    label: 'กำลังทำงาน',
-    icon: Wrench,
-    badgeCls: 'bg-[#10B981] text-white border-[#0F2942]',
-  },
-  commuting: {
-    label: 'กำลังเดินทาง',
-    icon: Footprints,
-    badgeCls: 'bg-[#06B6D4] text-white border-[#0F2942]',
-  },
-  resting: {
-    label: 'พักเบรก',
-    icon: Coffee,
-    badgeCls: 'bg-[#F59E0B] text-white border-[#0F2942]',
-  },
-  evacuating: {
-    label: 'อพยพด่วน',
-    icon: AlertTriangle,
-    badgeCls: 'bg-[#EF4444] text-white border-[#0F2942]',
-  },
-};
-
 const FLOAT_TONE_CLS: Record<FloatingFeedback['tone'], string> = {
   amber: 'bg-[#F59E0B] text-[#0F2942] border-[#0F2942]',
   cyan: 'bg-[#06B6D4] text-white border-[#0F2942]',
@@ -134,15 +126,59 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
   const cycleTimeOfDay = useTechEmpireStore((s) => s.cycleTimeOfDay);
   const toggleSfx = useTechEmpireStore((s) => s.toggleSfx);
 
-  const [hoveredTile, setHoveredTile] = useState<{ x: number; y: number } | null>(null);
-  const [animTick, setAnimTick] = useState(0);
+  // Living Campus simulation state
+  const amenities = useCampusLivingStore((s) => s.amenities);
+  const amenityBuildTool = useCampusLivingStore((s) => s.amenityBuildTool);
+  const selectedAmenityId = useCampusLivingStore((s) => s.selectedAmenityId);
+  const selectedVehicleId = useCampusLivingStore((s) => s.selectedVehicleId);
+  const dayPhase = useCampusLivingStore((s) => s.dayPhase);
+  const transitionTurnNumber = useCampusLivingStore((s) => s.transitionTurnNumber);
+  const transitionSpeed = useCampusLivingStore((s) => s.transitionSpeed);
+  const vehicles = useCampusLivingStore((s) => s.vehicles);
+  const npcRoutines = useCampusLivingStore((s) => s.npcRoutines);
+  const moraleBoostUntil = useCampusLivingStore((s) => s.moraleBoostUntil);
 
+  const syncSnapshot = useCampusLivingStore((s) => s.syncSnapshot);
+  const selectAmenity = useCampusLivingStore((s) => s.selectAmenity);
+  const selectVehicle = useCampusLivingStore((s) => s.selectVehicle);
+  const placeAmenity = useCampusLivingStore((s) => s.placeAmenity);
+  const triggerDayNightTransition = useCampusLivingStore((s) => s.triggerDayNightTransition);
+  const skipNightTransition = useCampusLivingStore((s) => s.skipNightTransition);
+  const toggleTransitionSpeed = useCampusLivingStore((s) => s.toggleTransitionSpeed);
+  const stepSimulation = useCampusLivingStore((s) => s.stepSimulation);
+
+  const [hoveredTile, setHoveredTile] = useState<{ x: number; y: number } | null>(null);
+  const prevTurnRef = useRef<number>(snapshot.turn.turnNumber);
+  const prevRoomRef = useRef<string>(snapshot.room.roomCode);
+
+  // Sync map amenities & initial NPC routines
+  useEffect(() => {
+    syncSnapshot(snapshot);
+  }, [snapshot, syncSnapshot]);
+
+  // Trigger Day -> Dusk -> Night -> Dawn cycle when turn advances
+  useEffect(() => {
+    if (prevRoomRef.current !== snapshot.room.roomCode) {
+      prevRoomRef.current = snapshot.room.roomCode;
+      prevTurnRef.current = snapshot.turn.turnNumber;
+      return;
+    }
+    if (snapshot.turn.turnNumber > prevTurnRef.current) {
+      const completedTurn = prevTurnRef.current;
+      prevTurnRef.current = snapshot.turn.turnNumber;
+      triggerDayNightTransition(completedTurn, snapshot);
+    } else if (snapshot.turn.turnNumber < prevTurnRef.current) {
+      prevTurnRef.current = snapshot.turn.turnNumber;
+    }
+  }, [snapshot, triggerDayNightTransition]);
+
+  // Lightweight 1.1s simulation tick for NPC micro-breaks (only re-renders on phase change)
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setAnimTick((prev) => (prev + 1) % 120);
-    }, 850);
+      stepSimulation(snapshot);
+    }, 1100);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [snapshot, stepSimulation]);
 
   const { map, buildings, employees } = snapshot.city;
   const tileSize = Math.round(BASE_TILE_PX * zoom);
@@ -155,16 +191,6 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
     return lookup;
   }, [map.tiles]);
 
-  const roadTiles = useMemo(
-    () => map.tiles.filter((t) => t.terrain === 'road'),
-    [map.tiles],
-  );
-
-  const buildingMap = useMemo(
-    () => new Map(buildings.map((b) => [b.buildingId, b])),
-    [buildings],
-  );
-
   const disasterByTile = useMemo(() => {
     const lookup = new Map<string, TechEmpireV1.Snapshot['activeEvents'][number]['type']>();
     for (const ev of snapshot.activeEvents) {
@@ -175,85 +201,83 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
     return lookup;
   }, [snapshot.activeEvents]);
 
+  const effectiveIsNight = dayPhase === 'night' || (dayPhase === 'day' && timeOfDay === 'night');
+  const effectiveIsDay = dayPhase === 'day' && timeOfDay === 'day';
+
+  const mapProps = useMemo(
+    () => computeDeterministicProps(snapshot, amenities, effectiveIsNight),
+    [snapshot, amenities, effectiveIsNight],
+  );
+
   const hoverPlacement = useMemo(() => {
-    if (!buildTool || !hoveredTile) return null;
-    const entry = TechEmpireV1.buildingCatalog[buildTool];
-    const check = checkBuildingPlacement(snapshot, buildTool, hoveredTile.x, hoveredTile.y);
-    return {
-      x: hoveredTile.x,
-      y: hoveredTile.y,
-      w: entry.footprint.w,
-      h: entry.footprint.h,
-      ...check,
-    };
-  }, [buildTool, hoveredTile, snapshot]);
-
-  const npcPositions = useMemo(() => {
-    return employees.map((emp, idx) => {
-      const targetBuilding =
-        (emp.targetBuildingId ? buildingMap.get(emp.targetBuildingId) : undefined) ??
-        (emp.assignedBuildingId ? buildingMap.get(emp.assignedBuildingId) : undefined) ??
-        buildings[0];
-
-      const anchorX = targetBuilding
-        ? targetBuilding.x + targetBuilding.footprint.w * 0.5
-        : 0.5;
-      const anchorY = targetBuilding
-        ? targetBuilding.y + targetBuilding.footprint.h * 0.5
-        : 0.5;
-
-      let pxX = anchorX;
-      let pxY = anchorY;
-
-      if (emp.state === 'commuting' || emp.state === 'evacuating') {
-        if (roadTiles.length > 0) {
-          const roadNode = roadTiles[(animTick + idx * 2) % roadTiles.length];
-          const phase = (animTick + idx) % 3;
-          if (phase === 0) {
-            pxX = roadNode.x + 0.5;
-            pxY = roadNode.y + 0.5;
-          } else if (phase === 1) {
-            pxX = (roadNode.x + 0.5 + anchorX) / 2;
-            pxY = (roadNode.y + 0.5 + anchorY) / 2;
-          } else {
-            pxX = anchorX + (emp.state === 'evacuating' ? -0.22 : 0.18);
-            pxY = anchorY + 0.28;
-          }
-        } else {
-          pxX = anchorX + Math.sin((animTick + idx) * 0.9) * 0.3;
-          pxY = anchorY + 0.28;
-        }
-      } else if (emp.state === 'working') {
-        const offsetAngle = (idx * 1.7 + (animTick % 2) * 0.4) % (Math.PI * 2);
-        pxX = anchorX + Math.cos(offsetAngle) * 0.22;
-        pxY = anchorY + 0.26 + Math.sin(offsetAngle) * 0.08;
-      } else {
-        pxX = anchorX - 0.26 + (idx % 2) * 0.15;
-        pxY = anchorY + 0.3;
-      }
-
+    if (!hoveredTile) return null;
+    if (buildTool) {
+      const entry = TechEmpireV1.buildingCatalog[buildTool];
+      const check = checkBuildingPlacement(snapshot, buildTool, hoveredTile.x, hoveredTile.y);
       return {
-        employee: emp,
-        leftPx: Math.max(18, Math.min(map.width * tileSize - 18, pxX * tileSize)),
-        topPx: Math.max(18, Math.min(map.height * tileSize - 18, pxY * tileSize)),
+        kind: 'building' as const,
+        type: buildTool,
+        x: hoveredTile.x,
+        y: hoveredTile.y,
+        w: entry.footprint.w,
+        h: entry.footprint.h,
+        ...check,
       };
-    });
-  }, [employees, buildingMap, buildings, roadTiles, animTick, map.width, map.height, tileSize]);
+    }
+    if (amenityBuildTool) {
+      const check = checkAmenityPlacement(snapshot, amenities, hoveredTile.x, hoveredTile.y);
+      return {
+        kind: 'amenity' as const,
+        type: amenityBuildTool,
+        x: hoveredTile.x,
+        y: hoveredTile.y,
+        w: 1,
+        h: 1,
+        ...check,
+      };
+    }
+    return null;
+  }, [buildTool, amenityBuildTool, hoveredTile, snapshot, amenities]);
+
+  const visitorsByAmenity = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const routine of Object.values(npcRoutines)) {
+      if (routine.venueId && routine.mode === 'break_at_venue') {
+        counts.set(routine.venueId, (counts.get(routine.venueId) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [npcRoutines]);
 
   const npcSizePx = Math.max(28, Math.round(tileSize * 0.42));
+  const vehicleSizePx = Math.max(30, Math.round(tileSize * 0.46));
   const expandCost = getMapExpansionCost(map);
   const canAffordExpand =
     snapshot.room.status !== 'finished' &&
     snapshot.turn.actionPointsRemaining >= 1 &&
     snapshot.city.company.resources.money >= expandCost;
 
-  const TimeIcon = timeOfDay === 'day' ? Sun : timeOfDay === 'evening' ? Sunset : Moon;
+  const TimeIcon =
+    effectiveIsNight
+      ? Moon
+      : dayPhase === 'dusk_commute' || timeOfDay === 'evening'
+        ? Sunset
+        : Sun;
+
   const timeOverlayCls =
-    timeOfDay === 'day'
-      ? 'pt-time-day'
-      : timeOfDay === 'evening'
-        ? 'pt-time-evening'
-        : 'pt-time-night';
+    dayPhase === 'dusk_commute'
+      ? 'pt-time-evening'
+      : dayPhase === 'night'
+        ? 'pt-time-night'
+        : dayPhase === 'dawn_arrive'
+          ? 'pt-time-dawn'
+          : timeOfDay === 'evening'
+            ? 'pt-time-evening'
+            : timeOfDay === 'night'
+              ? 'pt-time-night'
+              : 'pt-time-day';
+
+  const moraleActive = moraleBoostUntil > Date.now();
 
   return (
     <div className="pt-panel pt-notch bg-white">
@@ -264,11 +288,16 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             CAMPUS GRID ({map.width}×{map.height})
           </span>
           <span className="font-mono-num border border-[#0F2942] bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#4F46E5]">
-            {buildings.length} BLDG · {employees.length} NPC
+            {buildings.length} BLDG · {amenities.length} SHOP · {employees.length} NPC
           </span>
           {buildTool && (
             <span className="border border-[#0F2942] bg-[#06B6D4] px-2 py-0.5 text-[10px] font-black text-white">
               วาง {BUILDING_META[buildTool].labelTh}
+            </span>
+          )}
+          {amenityBuildTool && (
+            <span className="border border-[#0F2942] bg-[#D97706] px-2 py-0.5 text-[10px] font-black text-white">
+              วาง {AMENITY_META[amenityBuildTool].labelTh}
             </span>
           )}
         </div>
@@ -298,6 +327,24 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
               </button>
             </>
           )}
+
+          {/* Day Transition Speed (1x / Fast) */}
+          <button
+            type="button"
+            onClick={() => {
+              playPixelSfx('click', sfxEnabled);
+              toggleTransitionSpeed();
+            }}
+            title="ความเร็วอนิเมชันข้ามวัน (1x / Fast)"
+            className={`pt-btn-sm inline-flex items-center gap-1 px-2 py-1 font-mono-num text-[10px] font-extrabold ${
+              transitionSpeed === 'fast'
+                ? 'bg-[#F59E0B] text-[#0F2942]'
+                : 'bg-white text-[#475569]'
+            }`}
+          >
+            <Gauge className="h-3 w-3" />
+            <span>{transitionSpeed === 'fast' ? 'FAST' : '1x'}</span>
+          </button>
 
           {/* Emote Bubbles Toggle */}
           <button
@@ -377,6 +424,61 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
         </div>
       </div>
 
+      {/* Day/Night Transition Control Strip (with Skip & Speed for Multiplayer) */}
+      {dayPhase !== 'day' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#0F2942] bg-[#0F2942] px-3.5 py-2 text-white">
+          <div className="flex items-center gap-2 text-xs font-black">
+            {dayPhase === 'dusk_commute' && (
+              <>
+                <Sunset className="h-4 w-4 text-[#F59E0B]" />
+                <span>
+                  เย็นวันที่ {transitionTurnNumber ?? snapshot.turn.turnNumber} — รถรับส่ง CoE
+                  กำลังรับพนักงานกลับบ้าน...
+                </span>
+              </>
+            )}
+            {dayPhase === 'night' && (
+              <>
+                <Moon className="h-4 w-4 text-[#67E8F9]" />
+                <span>
+                  จบวันที่ {transitionTurnNumber ?? snapshot.turn.turnNumber} —
+                  พนักงานพักผ่อนแล้ว (Zzz)
+                </span>
+              </>
+            )}
+            {dayPhase === 'dawn_arrive' && (
+              <>
+                <Sun className="h-4 w-4 text-[#FACC15]" />
+                <span>
+                  เช้าวันที่ {snapshot.turn.turnNumber} — รถรับส่งกำลังพาพนักงานเข้าแคมปัส!
+                </span>
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleTransitionSpeed}
+              className="pt-btn-sm inline-flex items-center gap-1 bg-[#1E293B] px-2 py-0.5 font-mono-num text-[10px] font-black text-[#FACC15]"
+            >
+              <FastForward className="h-3 w-3" />
+              <span>{transitionSpeed === 'fast' ? 'FAST' : '1x'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playPixelSfx('click', sfxEnabled);
+                skipNightTransition(snapshot);
+              }}
+              className="pt-btn-sm inline-flex items-center gap-1 bg-[#06B6D4] px-2.5 py-0.5 text-[10px] font-black text-[#0F2942]"
+            >
+              <SkipForward className="h-3 w-3" />
+              <span>ข้าม (Skip)</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Scrollable 2D Grid Viewport */}
       <div className="pt-panel-grid overflow-auto bg-[#E2E8F0]/60 p-3 sm:p-5">
         <div
@@ -404,8 +506,12 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   onClick={() => {
                     if (buildTool) {
                       void placeBuilding(x, y);
+                    } else if (amenityBuildTool) {
+                      placeAmenity(snapshot, x, y);
                     } else {
                       playPixelSfx('click', sfxEnabled);
+                      selectAmenity(null);
+                      selectVehicle(null);
                       selectTile(x, y);
                     }
                   }}
@@ -444,7 +550,36 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             }),
           )}
 
-          {/* Layer 2: 64x64 (1x1) & 128x64 (2x1) Pixel Art Buildings */}
+          {/* Layer 1.5: Deterministic Ambient Props (Streetlights, Trees, Benches, Bus Stops, Boats) */}
+          {mapProps.map((prop) => {
+            const spec = getPropSprite(prop.type);
+            const ratio = (spec.frameWidth ?? 32) / 64;
+            const aspect = (spec.frameHeight ?? 32) / (spec.frameWidth ?? 32);
+            const wPx = Math.round(tileSize * ratio * prop.scale * 1.45);
+            const hPx = Math.round(wPx * aspect);
+            const isNightLamp = prop.type === 'streetlight_night';
+
+            return (
+              <div
+                key={prop.id}
+                style={{
+                  left: (prop.x + prop.offsetXRatio) * tileSize,
+                  top: (prop.y + prop.offsetYRatio) * tileSize,
+                  zIndex: prop.zBoost ?? 14,
+                }}
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+              >
+                <PropPixelSprite
+                  type={prop.type}
+                  widthPx={wPx}
+                  heightPx={hPx}
+                  className={isNightLamp ? 'pt-night-lamp-glow' : ''}
+                />
+              </div>
+            );
+          })}
+
+          {/* Layer 2: 64x64 (1x1) & 128x64 (2x1) Core Pixel Art Buildings */}
           {buildings.map((building) => {
             const meta = BUILDING_META[building.type];
             const statusCfg = STATUS_BADGE[building.status];
@@ -467,8 +602,12 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   e.stopPropagation();
                   if (buildTool) {
                     void placeBuilding(building.x, building.y);
+                  } else if (amenityBuildTool) {
+                    placeAmenity(snapshot, building.x, building.y);
                   } else {
                     playPixelSfx('click', sfxEnabled);
+                    selectAmenity(null);
+                    selectVehicle(null);
                     selectBuilding(building.buildingId);
                   }
                 }}
@@ -480,7 +619,9 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 }}
                 className={`group absolute z-10 flex flex-col items-center justify-center p-0.5 transition-transform hover:scale-[1.03] ${
                   isSelected ? 'ring-2 ring-[#06B6D4] ring-offset-1' : ''
-                } ${isFocused ? 'pt-focus-ping z-25' : ''}`}
+                } ${isFocused ? 'pt-focus-ping z-25' : ''} ${
+                  effectiveIsNight && building.status === 'active' ? 'pt-night-building-glow' : ''
+                }`}
               >
                 <BuildingPixelSprite
                   type={building.type}
@@ -509,8 +650,58 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             );
           })}
 
-          {/* Build Placement Footprint Preview Ghost */}
-          {hoverPlacement && buildTool && (
+          {/* Layer 2.5: Living Campus Amenity Venues (Cafe, Restaurant, Tech Mart, Lounge Park) */}
+          {amenities.map((venue) => {
+            const meta = AMENITY_META[venue.type];
+            const isSelected = selectedAmenityId === venue.id;
+            const visitors = visitorsByAmenity.get(venue.id) ?? 0;
+            const delay = getTileAnimDelayMs(venue.x, venue.y, 1200);
+
+            return (
+              <button
+                key={venue.id}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (buildTool) {
+                    void placeBuilding(venue.x, venue.y);
+                  } else {
+                    playPixelSfx('click', sfxEnabled);
+                    selectAmenity(venue.id);
+                  }
+                }}
+                style={{
+                  left: venue.x * tileSize,
+                  top: venue.y * tileSize,
+                  width: tileSize,
+                  height: tileSize,
+                }}
+                className={`group absolute z-12 flex flex-col items-center justify-center p-0.5 transition-transform hover:scale-[1.04] ${
+                  isSelected ? 'ring-2 ring-[#F59E0B] ring-offset-1' : ''
+                } ${effectiveIsNight ? 'pt-night-lamp-glow' : ''}`}
+              >
+                <AmenityPixelSprite
+                  type={venue.type}
+                  className="h-full w-full"
+                  animated
+                  animDelayMs={delay}
+                />
+
+                {visitors > 0 && (
+                  <span className="font-mono-num pointer-events-none absolute top-1 right-1 border border-[#0F2942] bg-[#F59E0B] px-1 text-[8px] font-black text-[#0F2942]">
+                    {visitors} พักเบรก
+                  </span>
+                )}
+
+                <span className="pointer-events-none absolute bottom-1 max-w-[92%] truncate border border-[#0F2942] bg-[#FFFBEB] px-1.5 text-[9px] font-black text-[#0F2942]">
+                  {meta.labelTh}
+                </span>
+              </button>
+            );
+          })}
+
+          {/* Build Placement Footprint Preview Ghost (Buildings & Amenities) */}
+          {hoverPlacement && (
             <div
               style={{
                 left: hoverPlacement.x * tileSize + 2,
@@ -524,52 +715,89 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   : 'border-[#EF4444] bg-[#EF4444]/25 text-[#7F1D1D]'
               }`}
             >
-              <BuildingPixelSprite
-                type={buildTool}
-                status="active"
-                animated={false}
-                className="h-[80%] w-[85%] opacity-85"
-              />
+              {hoverPlacement.kind === 'building' ? (
+                <BuildingPixelSprite
+                  type={hoverPlacement.type}
+                  status="active"
+                  animated={false}
+                  className="h-[80%] w-[85%] opacity-85"
+                />
+              ) : (
+                <AmenityPixelSprite
+                  type={hoverPlacement.type}
+                  animated={false}
+                  className="h-[80%] w-[80%] opacity-90"
+                />
+              )}
               <span className="border border-[#0F2942] bg-white px-1.5 py-0.5 text-[10px] font-black">
                 {hoverPlacement.valid ? 'วางที่นี่ได้' : 'วางไม่ได้'}
               </span>
             </div>
           )}
 
-          {/* Layer 3: Animated 4-Frame NPC Sprite Strips + Pixel Emote Bubbles */}
-          {npcPositions.map(({ employee, leftPx, topPx }, idx) => {
+          {/* Layer 3: Animated 4-Frame NPCs + Living Campus Pixel Emotes */}
+          {employees.map((employee, idx) => {
+            const routine = npcRoutines[employee.employeeId];
+            const leftPx = Math.max(
+              18,
+              Math.min(map.width * tileSize - 18, (routine?.x ?? 0.5) * tileSize),
+            );
+            const topPx = Math.max(
+              18,
+              Math.min(map.height * tileSize - 18, (routine?.y ?? 0.5) * tileSize),
+            );
+
             const isSelected = selectedEmployeeId === employee.employeeId;
             const isFocused =
               focusedTarget?.kind === 'employee' && focusedTarget.id === employee.employeeId;
-            const stateMeta = EMPLOYEE_STATE_META[employee.state];
-            const EmoteIcon = stateMeta.icon;
+
+            const spriteState: TechEmpireV1.Employee['state'] =
+              employee.state === 'evacuating'
+                ? 'evacuating'
+                : routine?.mode === 'break_commute' ||
+                    routine?.mode === 'break_return' ||
+                    routine?.mode === 'dusk_commute' ||
+                    routine?.mode === 'dawn_arrive'
+                  ? 'commuting'
+                  : routine?.mode === 'break_at_venue' || routine?.mode === 'night_rest'
+                    ? 'resting'
+                    : employee.state;
+
+            const activeEmote: EmoteType | null =
+              dayPhase === 'night'
+                ? 'sleep'
+                : dayPhase === 'dusk_commute'
+                  ? 'home'
+                  : moraleActive
+                    ? 'happy'
+                    : (routine?.emote ?? (employee.state === 'working' ? 'code' : null));
 
             return (
               <button
                 key={`${employee.employeeId}-${isFocused ? focusedTarget.nonce : '0'}`}
                 type="button"
-                title={`${employee.name} (${stateMeta.label})`}
+                title={`${employee.name} — ${routine?.statusText ?? employee.state}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   playPixelSfx('click', sfxEnabled);
+                  selectAmenity(null);
+                  selectVehicle(null);
                   selectEmployee(employee.employeeId);
                 }}
                 style={{
                   left: leftPx,
                   top: topPx,
                 }}
-                className={`absolute z-30 -translate-x-1/2 -translate-y-1/2 p-0.5 transition-all duration-700 ease-in-out hover:scale-115 ${
+                className={`absolute z-30 -translate-x-1/2 -translate-y-1/2 p-0.5 transition-all duration-1000 ease-in-out hover:scale-115 ${
                   isSelected ? 'bg-[#06B6D4]/25 ring-2 ring-[#06B6D4]' : ''
-                } ${isFocused ? 'pt-focus-ping z-35' : ''}`}
+                } ${isFocused ? 'pt-focus-ping z-35' : ''} ${
+                  dayPhase === 'night' ? 'opacity-80' : ''
+                }`}
               >
                 <div className="relative flex flex-col items-center">
                   <div className="-mb-1 flex items-center gap-0.5">
-                    {showEmotes && (
-                      <span
-                        className={`flex h-4 w-4 items-center justify-center border ${stateMeta.badgeCls}`}
-                      >
-                        <EmoteIcon className="h-2.5 w-2.5" />
-                      </span>
+                    {showEmotes && activeEmote && (
+                      <EmotePixelSprite type={activeEmote} sizePx={18} />
                     )}
                     <span className="border border-[#0F2942] bg-[#0F2942] px-1 font-mono-num text-[8px] font-extrabold whitespace-nowrap text-[#F59E0B]">
                       {employee.name}
@@ -577,7 +805,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   </div>
                   <NpcPixelSprite
                     role={employee.role}
-                    state={employee.state}
+                    state={spriteState}
                     seedIndex={idx}
                     sizePx={npcSizePx}
                   />
@@ -586,10 +814,71 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             );
           })}
 
-          {/* Time-of-Day Ambient Lighting Overlay */}
+          {/* Layer 3.5: Commute Vehicles on Road Tiles (Clickable with Tooltip) */}
+          {vehicles.map((veh) => {
+            const isSelected = selectedVehicleId === veh.id;
+            return (
+              <div
+                key={veh.id}
+                style={{
+                  left: veh.x * tileSize,
+                  top: veh.y * tileSize,
+                }}
+                className="absolute z-32 -translate-x-1/2 -translate-y-1/2 transition-all duration-1000 ease-linear"
+              >
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    playPixelSfx('click', sfxEnabled);
+                    selectVehicle(isSelected ? null : veh.id);
+                  }}
+                  title={`${veh.labelTh} — ${veh.statusTh}`}
+                  className="relative flex flex-col items-center hover:scale-110"
+                >
+                  <VehiclePixelSprite
+                    type={veh.type}
+                    direction={veh.direction}
+                    sizePx={vehicleSizePx}
+                  />
+                </button>
+                {isSelected && (
+                  <div className="absolute bottom-full left-1/2 z-50 mb-1 w-48 -translate-x-1/2 border-2 border-[#0F2942] bg-[#0F2942] p-2 text-left text-[10px] text-white shadow-[2px_2px_0_#06B6D4]">
+                    <div className="flex items-center gap-1 font-mono-num font-black text-[#67E8F9]">
+                      <Car className="h-3 w-3 shrink-0" />
+                      <span>{veh.labelTh}</span>
+                    </div>
+                    <div className="mt-0.5 font-semibold text-[#E2E8F0]">{veh.statusTh}</div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Layer 4: Ambient Lighting Overlay (Day / Dusk / Night / Dawn) */}
           <div
-            className={`pointer-events-none absolute inset-0 z-35 transition-colors duration-300 ${timeOverlayCls}`}
+            className={`pointer-events-none absolute inset-0 z-35 transition-colors duration-700 ${timeOverlayCls}`}
           />
+
+          {/* Layer 4.2: Drifting Pixel Cloud Shadows (Daytime Only, Pointer-Events-None) */}
+          {effectiveIsDay && (
+            <div className="pointer-events-none absolute inset-0 z-36 overflow-hidden">
+              <div className="pt-cloud-drift absolute top-[12%] left-0 w-full opacity-55">
+                <PropPixelSprite
+                  type="cloud_shadow"
+                  widthPx={Math.round(tileSize * 1.9)}
+                  heightPx={Math.round(tileSize * 0.95)}
+                />
+              </div>
+              <div className="pt-cloud-drift-slow absolute top-[58%] left-0 w-full opacity-45">
+                <PropPixelSprite
+                  type="cloud_shadow"
+                  widthPx={Math.round(tileSize * 1.6)}
+                  heightPx={Math.round(tileSize * 0.8)}
+                />
+              </div>
+            </div>
+          )}
 
           {/* Layer 5: Floating Feedback Text Layer */}
           {floatingTexts.map((ft) => (
@@ -610,11 +899,11 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
       {/* Footer Info Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#0F2942] bg-[#F1F5F9] px-3.5 py-2 font-mono-num text-[10px] font-bold text-[#475569]">
         <div className="flex flex-wrap items-center gap-3">
-          <span>64×64 / 128×64 PIXEL-TECH</span>
+          <span>LIVING CAMPUS 60FPS</span>
           <span>·</span>
-          <span>16-BITMASK ROADS</span>
+          <span>DAY/NIGHT COMMUTE</span>
           <span>·</span>
-          <span>4-FRAME STRIPS</span>
+          <span>110 PIXEL ASSETS</span>
         </div>
         <a
           href="/assets/tech-empire/preview.html"

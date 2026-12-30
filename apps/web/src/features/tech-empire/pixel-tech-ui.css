@@ -194,18 +194,53 @@
 }
 
 .pt-time-evening {
-  background: linear-gradient(180deg, rgba(245, 158, 11, 0.16) 0%, rgba(139, 92, 246, 0.18) 100%);
+  background: linear-gradient(180deg, rgba(249, 115, 22, 0.22) 0%, rgba(124, 58, 237, 0.24) 100%);
 }
 
 .pt-time-night {
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.42) 0%, rgba(30, 58, 138, 0.36) 100%);
+  background: linear-gradient(180deg, rgba(11, 23, 48, 0.48) 0%, rgba(15, 34, 72, 0.42) 100%);
+}
+
+.pt-time-dawn {
+  background: linear-gradient(180deg, rgba(251, 191, 36, 0.16) 0%, rgba(56, 189, 248, 0.14) 100%);
+}
+
+/* Warm Pixel Lamp Glow at Night */
+.pt-night-lamp-glow {
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.85))
+    drop-shadow(0 0 12px rgba(245, 158, 11, 0.55));
+}
+
+.pt-night-building-glow {
+  filter: drop-shadow(0 0 5px rgba(103, 232, 249, 0.45));
+}
+
+/* Slow Drifting Pixel Cloud Shadow */
+@keyframes ptCloudDrift {
+  0% {
+    transform: translateX(-25%);
+  }
+  100% {
+    transform: translateX(125%);
+  }
+}
+
+.pt-cloud-drift {
+  animation: ptCloudDrift 34s linear infinite;
+}
+
+.pt-cloud-drift-slow {
+  animation: ptCloudDrift 48s linear infinite;
+  animation-delay: -18s;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pt-selected-cyan,
   .pt-end-turn-pulse,
   .pt-float-text,
-  .pt-focus-ping {
+  .pt-focus-ping,
+  .pt-cloud-drift,
+  .pt-cloud-drift-slow {
     animation: none !important;
   }
 }
