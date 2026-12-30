@@ -124,16 +124,28 @@ export function attachTechEmpireSocket(
     }
   }
 
-  async function hasActivePlayerSocketsClusterWide(
+  type ClusterPresenceStatus = 'active' | 'inactive' | 'unknown';
+  const MAX_PRESENCE_RETRY_ATTEMPTS = 2;
+
+  async function checkPlayerPresenceClusterWide(
     roomId: string,
     playerId: string,
-  ): Promise<boolean> {
+  ): Promise<ClusterPresenceStatus> {
     const localCount = activeSocketsByMember.get(memberKey(roomId, playerId))?.size ?? 0;
-    if (localCount > 0) return true;
-    if (!cluster || !cluster.isReady()) return false;
+    if (localCount > 0) return 'active';
+    if (!cluster) return 'inactive';
+    if (!cluster.isReady()) {
+      logJson('WARNING', 'cluster_presence_check_unavailable', {
+        podId,
+        roomId,
+        playerId,
+        reason: 'cluster_not_ready',
+      });
+      return 'unknown';
+    }
     try {
       const remoteSockets = await io.in(playerChannel(roomId, playerId)).fetchSockets();
-      return remoteSockets.length > 0;
+      return remoteSockets.length > 0 ? 'active' : 'inactive';
     } catch (err: unknown) {
       logJson('WARNING', 'cluster_presence_fetch_failed', {
         podId,
@@ -141,8 +153,53 @@ export function attachTechEmpireSocket(
         playerId,
         message: err instanceof Error ? err.message : 'Unknown error',
       });
-      return false;
+      return 'unknown';
     }
+  }
+
+  function scheduleClusterOfflineCheck(
+    roomId: string,
+    playerId: string,
+    key: string,
+    disconnectEpoch: number,
+    retryAttempt = 0,
+  ): void {
+    if (closing || getPresenceEpoch(key) !== disconnectEpoch) {
+      return;
+    }
+    clearDisconnectTimer(key);
+    const timer = setTimeout(() => {
+      disconnectTimers.delete(key);
+      if (closing || getPresenceEpoch(key) !== disconnectEpoch) {
+        return;
+      }
+      void (async () => {
+        const presence = await checkPlayerPresenceClusterWide(roomId, playerId);
+        if (closing || getPresenceEpoch(key) !== disconnectEpoch) {
+          return;
+        }
+        if (presence === 'active') {
+          return;
+        }
+        if (presence === 'unknown') {
+          logJson('WARNING', 'cluster_presence_offline_deferred', {
+            podId,
+            roomId,
+            playerId,
+            retryAttempt,
+            maxRetries: MAX_PRESENCE_RETRY_ATTEMPTS,
+          });
+          // Fail-safe during Redis outage: never flip a player to offline when cluster presence cannot be verified.
+          if (retryAttempt < MAX_PRESENCE_RETRY_ATTEMPTS) {
+            scheduleClusterOfflineCheck(roomId, playerId, key, disconnectEpoch, retryAttempt + 1);
+          }
+          return;
+        }
+        await service.setPlayerConnectionStatus(roomId, playerId, 'offline').catch(() => undefined);
+      })();
+    }, disconnectGraceMs);
+    timer.unref();
+    disconnectTimers.set(key, timer);
   }
 
   function clearTurnTimer(roomId: string): void {
@@ -592,11 +649,22 @@ export function attachTechEmpireSocket(
         return;
       }
 
-      // Multi-pod disconnect flow: verify cluster-wide active sockets before marking reconnecting or offline
-      // so a fast reconnect to another pod never gets overwritten by a stale local grace timer.
+      // Multi-pod disconnect flow: distinguish verified 'inactive' from 'unknown' (Redis outage / fetchSockets error)
+      // so a Redis hiccup never falsely marks a player who is still online on another pod as offline.
       void (async () => {
-        const stillConnectedElsewhere = await hasActivePlayerSocketsClusterWide(roomId, playerId);
-        if (closing || stillConnectedElsewhere || getPresenceEpoch(key) !== disconnectEpoch) {
+        const initialPresence = await checkPlayerPresenceClusterWide(roomId, playerId);
+        if (closing || initialPresence === 'active' || getPresenceEpoch(key) !== disconnectEpoch) {
+          return;
+        }
+
+        if (initialPresence === 'unknown') {
+          logJson('WARNING', 'cluster_presence_reconnecting_deferred', {
+            podId,
+            roomId,
+            playerId,
+          });
+          // Do not mutate status while cluster presence is unverifiable; retry cleanly after grace window.
+          scheduleClusterOfflineCheck(roomId, playerId, key, disconnectEpoch, 0);
           return;
         }
 
@@ -608,24 +676,7 @@ export function attachTechEmpireSocket(
           return;
         }
 
-        clearDisconnectTimer(key);
-        const timer = setTimeout(() => {
-          disconnectTimers.delete(key);
-          if (closing || getPresenceEpoch(key) !== disconnectEpoch) {
-            return;
-          }
-          void (async () => {
-            const activeNow = await hasActivePlayerSocketsClusterWide(roomId, playerId);
-            if (closing || activeNow || getPresenceEpoch(key) !== disconnectEpoch) {
-              return;
-            }
-            await service
-              .setPlayerConnectionStatus(roomId, playerId, 'offline')
-              .catch(() => undefined);
-          })();
-        }, disconnectGraceMs);
-        timer.unref();
-        disconnectTimers.set(key, timer);
+        scheduleClusterOfflineCheck(roomId, playerId, key, disconnectEpoch, 0);
       })();
     });
   });

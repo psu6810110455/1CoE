@@ -767,3 +767,214 @@ test('single-pod fallback without REDIS_URL keeps memory mode and reports redisS
   assert.equal(healthJson.data.status, 'ok');
   assert.equal(healthJson.data.hybridCloud.redisStatus, 'not_applicable');
 });
+
+test('multi-pod presence fail-safe: fetchSockets() failure during Redis outage never marks an online player offline', async (t) => {
+  const sharedRepo = new MemoryTechEmpireRepository();
+  const broker = new InMemoryRedisBroker();
+
+  const podA = await startPod({
+    repo: sharedRepo,
+    cluster: broker.createCoordinator('pod-a'),
+    disconnectGraceMs: 80,
+  });
+  const podB = await startPod({
+    repo: sharedRepo,
+    cluster: broker.createCoordinator('pod-b'),
+    disconnectGraceMs: 80,
+  });
+  t.after(async () => {
+    await podA.close();
+    await podB.close();
+  });
+
+  const createRes = await fetch(`${podA.baseUrl}/api/rooms`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      schemaVersion: 1,
+      mode: 'classroom',
+      maxPlayers: 4,
+      turnDurationSec: 30,
+      maxTurns: 2,
+      profile: { displayName: 'HostA', companyName: 'PodA Corp' },
+    }),
+  });
+  const hostSession = TechEmpireV1.Session.parse(
+    ((await createRes.json()) as { data: unknown }).data,
+  );
+  const roomId = hostSession.state.room.roomId;
+
+  const joinRes = await fetch(`${podB.baseUrl}/api/rooms/${hostSession.state.room.roomCode}/join`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      schemaVersion: 1,
+      profile: { displayName: 'GuestB', companyName: 'PodB Corp' },
+    }),
+  });
+  const guestSession = TechEmpireV1.Session.parse(
+    ((await joinRes.json()) as { data: unknown }).data,
+  );
+  const guestId = guestSession.state.self.playerId;
+
+  // Guest holds an active socket on Pod A AND an older socket on Pod B.
+  const hostSock = await connectClient(podA.baseUrl, hostSession.roomSessionToken);
+  const guestSockOnA = await connectClient(podA.baseUrl, guestSession.roomSessionToken);
+  const guestSockOnB = await connectClient(podB.baseUrl, guestSession.roomSessionToken);
+  t.after(() => hostSock.close());
+  t.after(() => guestSockOnA.close());
+
+  const started = Promise.all([
+    waitForEvent(hostSock, (e) => e.type === 'STATE_UPDATED'),
+    waitForEvent(guestSockOnA, (e) => e.type === 'STATE_UPDATED'),
+  ]);
+  await emitAction(hostSock, {
+    schemaVersion: 1,
+    actionId: randomUUID(),
+    roomId,
+    turnId: 'lobby',
+    type: 'START_GAME',
+    payload: {},
+  });
+  await started;
+
+  // Simulate Redis fetchSockets() failing on Pod B (e.g. Redis timeout/outage).
+  let fetchFailureCount = 0;
+  const origIn = podB.runtime.realtime.io.in.bind(podB.runtime.realtime.io);
+  podB.runtime.realtime.io.in = ((room: string) => {
+    const broadcastOp = origIn(room);
+    broadcastOp.fetchSockets = async () => {
+      fetchFailureCount += 1;
+      throw new Error('SIMULATED_REDIS_FETCH_TIMEOUT');
+    };
+    return broadcastOp;
+  }) as typeof podB.runtime.realtime.io.in;
+
+  let badStatusEvent = false;
+  const watchStatus = (e: TechEmpireV1.Event) => {
+    if (
+      e.type === 'STATE_UPDATED' &&
+      e.payload.players.some(
+        (p) => p.playerId === guestId && p.connectionStatus !== 'online',
+      )
+    ) {
+      badStatusEvent = true;
+    }
+  };
+  hostSock.on('game:event', watchStatus);
+
+  // Close Guest's old socket on Pod B while Guest remains online on Pod A.
+  guestSockOnB.close();
+
+  // Wait past grace window + all bounded retries (80ms * 4 = 320ms).
+  await new Promise((r) => setTimeout(r, 380));
+  hostSock.off('game:event', watchStatus);
+
+  assert.ok(fetchFailureCount >= 2, `Expected fetchSockets retries, got ${fetchFailureCount}`);
+  assert.equal(badStatusEvent, false, 'Online player must never be flipped to reconnecting/offline when fetchSockets fails');
+
+  const state = await podA.runtime.techEmpireService.getRoomStateByToken(
+    roomId,
+    hostSession.roomSessionToken,
+  );
+  const guestEntry = state.players.find((p) => p.playerId === guestId);
+  assert.equal(guestEntry?.connectionStatus, 'online');
+});
+
+test('multi-pod presence recovery: transient fetchSockets() outage retries and marks genuinely disconnected player offline once Redis recovers', async (t) => {
+  const sharedRepo = new MemoryTechEmpireRepository();
+  const broker = new InMemoryRedisBroker();
+
+  const podA = await startPod({
+    repo: sharedRepo,
+    cluster: broker.createCoordinator('pod-a'),
+    disconnectGraceMs: 80,
+  });
+  const podB = await startPod({
+    repo: sharedRepo,
+    cluster: broker.createCoordinator('pod-b'),
+    disconnectGraceMs: 80,
+  });
+  t.after(async () => {
+    await podA.close();
+    await podB.close();
+  });
+
+  const createRes = await fetch(`${podA.baseUrl}/api/rooms`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      schemaVersion: 1,
+      mode: 'classroom',
+      maxPlayers: 4,
+      turnDurationSec: 30,
+      maxTurns: 2,
+      profile: { displayName: 'HostA', companyName: 'PodA Corp' },
+    }),
+  });
+  const hostSession = TechEmpireV1.Session.parse(
+    ((await createRes.json()) as { data: unknown }).data,
+  );
+  const roomId = hostSession.state.room.roomId;
+
+  const joinRes = await fetch(`${podB.baseUrl}/api/rooms/${hostSession.state.room.roomCode}/join`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      schemaVersion: 1,
+      profile: { displayName: 'GuestB', companyName: 'PodB Corp' },
+    }),
+  });
+  const guestSession = TechEmpireV1.Session.parse(
+    ((await joinRes.json()) as { data: unknown }).data,
+  );
+  const guestId = guestSession.state.self.playerId;
+
+  const hostSock = await connectClient(podA.baseUrl, hostSession.roomSessionToken);
+  const guestSockOnB = await connectClient(podB.baseUrl, guestSession.roomSessionToken);
+  t.after(() => hostSock.close());
+
+  const started = Promise.all([
+    waitForEvent(hostSock, (e) => e.type === 'STATE_UPDATED'),
+    waitForEvent(guestSockOnB, (e) => e.type === 'STATE_UPDATED'),
+  ]);
+  await emitAction(hostSock, {
+    schemaVersion: 1,
+    actionId: randomUUID(),
+    roomId,
+    turnId: 'lobby',
+    type: 'START_GAME',
+    payload: {},
+  });
+  await started;
+
+  // Fail the first 2 fetchSockets() calls on Pod B (initial disconnect + first grace check), then recover!
+  let fetchCalls = 0;
+  const origIn = podB.runtime.realtime.io.in.bind(podB.runtime.realtime.io);
+  podB.runtime.realtime.io.in = ((room: string) => {
+    const broadcastOp = origIn(room);
+    const origFetch = broadcastOp.fetchSockets.bind(broadcastOp);
+    broadcastOp.fetchSockets = async () => {
+      fetchCalls += 1;
+      if (fetchCalls <= 2) {
+        throw new Error('TRANSIENT_REDIS_GLITCH');
+      }
+      return origFetch();
+    };
+    return broadcastOp;
+  }) as typeof podB.runtime.realtime.io.in;
+
+  const hostSeesOfflineAfterRecovery = waitForEvent(
+    hostSock,
+    (e) =>
+      e.type === 'STATE_UPDATED' &&
+      e.payload.players.some((p) => p.playerId === guestId && p.connectionStatus === 'offline'),
+    3000,
+  );
+
+  // Guest truly disconnects from Pod B (no sockets left on any pod).
+  guestSockOnB.close();
+
+  await hostSeesOfflineAfterRecovery;
+  assert.ok(fetchCalls >= 3, `Expected recovery on 3rd fetchSockets attempt, got ${fetchCalls}`);
+});
