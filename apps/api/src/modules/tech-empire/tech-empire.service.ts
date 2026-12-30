@@ -10,7 +10,7 @@ import {
   resolveTurnTick,
 } from './tech-empire.engine.js';
 import { TechEmpireError } from './tech-empire.errors.js';
-import type { TechEmpireRepository } from './tech-empire.repository.js';
+import type { ActiveTimedRoom, TechEmpireRepository } from './tech-empire.repository.js';
 import type { StoredActionRecord } from './tech-empire.types.js';
 
 const ROOM_SESSION_PREFIX = 'te1_';
@@ -318,6 +318,27 @@ export class TechEmpireService {
       throw new TechEmpireError('INVALID_ACTION', 'Invalid resume request');
     }
     return this.getRoomStateByToken(parsed.data.roomId, roomSessionToken);
+  }
+
+  async listActiveTimedRooms(): Promise<ActiveTimedRoom[]> {
+    return this.repo.listActiveTimedRooms();
+  }
+
+  async getRoomTurnTimer(roomId: string): Promise<ActiveTimedRoom | null> {
+    const aggregate = await this.repo.findRoomById(roomId);
+    if (
+      !aggregate ||
+      aggregate.room.status !== 'playing' ||
+      aggregate.turnPhase !== 'planning' ||
+      !aggregate.turnEndsAt
+    ) {
+      return null;
+    }
+    return {
+      roomId: aggregate.room.roomId,
+      currentTurnId: aggregate.currentTurnId,
+      turnEndsAt: aggregate.turnEndsAt,
+    };
   }
 
   async executeAction(roomSessionToken: string, rawAction: unknown): Promise<ExecuteActionResult> {

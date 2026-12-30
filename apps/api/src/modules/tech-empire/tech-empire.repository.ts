@@ -20,6 +20,12 @@ export interface PlayerSessionLookup {
   sessionExpiresAt: string;
 }
 
+export interface ActiveTimedRoom {
+  roomId: string;
+  currentTurnId: string;
+  turnEndsAt: string;
+}
+
 export interface RoomTransactionContext {
   aggregate: RoomAggregate;
   findAction(playerId: string, actionId: string): Promise<StoredActionRecord | null>;
@@ -36,6 +42,7 @@ export interface TechEmpireRepository {
   findRoomByCode(roomCode: string): Promise<RoomAggregate | null>;
   findRoomById(roomId: string): Promise<RoomAggregate | null>;
   findPlayerSessionByTokenHash(tokenHash: string): Promise<PlayerSessionLookup | null>;
+  listActiveTimedRooms(): Promise<ActiveTimedRoom[]>;
   getLatestSnapshot(roomId: string, playerId: string): Promise<TechEmpireV1.State | null>;
   withRoomTransaction<T>(
     roomId: string,
@@ -105,6 +112,24 @@ export class MemoryTechEmpireRepository implements TechEmpireRepository {
   async findPlayerSessionByTokenHash(tokenHash: string): Promise<PlayerSessionLookup | null> {
     const found = this.sessionByTokenHash.get(tokenHash);
     return found ? { ...found } : null;
+  }
+
+  async listActiveTimedRooms(): Promise<ActiveTimedRoom[]> {
+    const active: ActiveTimedRoom[] = [];
+    for (const room of this.roomsById.values()) {
+      if (
+        room.room.status === 'playing' &&
+        room.turnPhase === 'planning' &&
+        room.turnEndsAt !== null
+      ) {
+        active.push({
+          roomId: room.room.roomId,
+          currentTurnId: room.currentTurnId,
+          turnEndsAt: room.turnEndsAt,
+        });
+      }
+    }
+    return active;
   }
 
   async getLatestSnapshot(roomId: string, playerId: string): Promise<TechEmpireV1.State | null> {
@@ -644,6 +669,25 @@ export class PostgresTechEmpireRepository implements TechEmpireRepository {
       playerId: row.player_id,
       sessionExpiresAt: row.session_expires_at.toISOString(),
     };
+  }
+
+  async listActiveTimedRooms(): Promise<ActiveTimedRoom[]> {
+    const res = await this.db.query<{
+      room_id: string;
+      current_turn_id: string;
+      turn_ends_at: Date;
+    }>(
+      `SELECT room_id, current_turn_id, turn_ends_at
+       FROM rooms
+       WHERE status = 'playing'
+         AND turn_phase = 'planning'
+         AND turn_ends_at IS NOT NULL`,
+    );
+    return res.rows.map((row) => ({
+      roomId: row.room_id,
+      currentTurnId: row.current_turn_id,
+      turnEndsAt: row.turn_ends_at.toISOString(),
+    }));
   }
 
   async getLatestSnapshot(roomId: string, playerId: string): Promise<TechEmpireV1.State | null> {

@@ -17,6 +17,7 @@ async function bootstrap(): Promise<void> {
   }
 
   const runtime = createApiServer({ pgPool });
+  const recoveredTimers = await runtime.realtime.recoverTurnTimers();
 
   runtime.httpServer.listen(env.PORT, '0.0.0.0', () => {
     logJson('INFO', 'server_started', {
@@ -26,6 +27,7 @@ async function bootstrap(): Promise<void> {
       storageMode: env.STORAGE_MODE,
       dbProvider: detectDbProvider(env.STORAGE_MODE, env.DATABASE_URL),
       socketPath: TechEmpireV1.socketPath,
+      recoveredTurnTimers: recoveredTimers,
     });
   });
 

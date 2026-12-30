@@ -34,6 +34,7 @@ export interface TechEmpireSocketOptions {
 export interface TechEmpireRealtimeGateway {
   io: TechEmpireSocketServer;
   emitRoomEvents(roomId: string, eventsByPlayer: Map<string, TechEmpireV1.Event>): void;
+  recoverTurnTimers(): Promise<number>;
   close(): Promise<void>;
 }
 
@@ -89,6 +90,50 @@ export function attachTechEmpireSocket(
     }
   }
 
+  function scheduleTurnTimer(roomId: string, turnId: string, endsAtIso: string): void {
+    if (closing) return;
+    const existing = turnTimers.get(roomId);
+    if (existing && existing.turnId === turnId) {
+      return;
+    }
+    clearTurnTimer(roomId);
+
+    const delayMs = Math.max(25, Date.parse(endsAtIso) - now().getTime());
+    const scheduledTurnId = turnId;
+    const timer = setTimeout(() => {
+      turnTimers.delete(roomId);
+      if (closing) return;
+      void service.forceResolveTurn(roomId, scheduledTurnId).catch((err: unknown) => {
+        if (err instanceof TechEmpireError && err.code === 'INVALID_ACTION') {
+          return;
+        }
+        logJson('ERROR', 'turn_timer_resolve_failed', {
+          roomId,
+          turnId: scheduledTurnId,
+          message: err instanceof Error ? err.message : 'Unknown error',
+        });
+      });
+    }, delayMs);
+    timer.unref();
+    turnTimers.set(roomId, { turnId: scheduledTurnId, timer });
+  }
+
+  async function ensureRoomTurnTimer(roomId: string): Promise<void> {
+    if (closing || turnTimers.has(roomId)) return;
+    const info = await service.getRoomTurnTimer(roomId);
+    if (!info || closing) return;
+    scheduleTurnTimer(info.roomId, info.currentTurnId, info.turnEndsAt);
+  }
+
+  async function recoverTurnTimers(): Promise<number> {
+    if (closing) return 0;
+    const activeRooms = await service.listActiveTimedRooms();
+    for (const room of activeRooms) {
+      scheduleTurnTimer(room.roomId, room.currentTurnId, room.turnEndsAt);
+    }
+    return activeRooms.length;
+  }
+
   function syncTurnTimerFromEvents(
     roomId: string,
     eventsByPlayer: Map<string, TechEmpireV1.Event>,
@@ -109,30 +154,7 @@ export function attachTechEmpireSocket(
       return;
     }
 
-    const existing = turnTimers.get(roomId);
-    if (existing && existing.turnId === turn.turnId) {
-      return;
-    }
-    clearTurnTimer(roomId);
-
-    const delayMs = Math.max(25, Date.parse(turn.endsAt) - now().getTime());
-    const scheduledTurnId = turn.turnId;
-    const timer = setTimeout(() => {
-      turnTimers.delete(roomId);
-      if (closing) return;
-      void service.forceResolveTurn(roomId, scheduledTurnId).catch((err: unknown) => {
-        if (err instanceof TechEmpireError && err.code === 'INVALID_ACTION') {
-          return;
-        }
-        logJson('ERROR', 'turn_timer_resolve_failed', {
-          roomId,
-          turnId: scheduledTurnId,
-          message: err instanceof Error ? err.message : 'Unknown error',
-        });
-      });
-    }, delayMs);
-    timer.unref();
-    turnTimers.set(roomId, { turnId: scheduledTurnId, timer });
+    scheduleTurnTimer(roomId, turn.turnId, turn.endsAt);
   }
 
   function emitRoomEvents(roomId: string, eventsByPlayer: Map<string, TechEmpireV1.Event>): void {
@@ -203,6 +225,7 @@ export function attachTechEmpireSocket(
         message: err instanceof Error ? err.message : 'Unknown error',
       });
     });
+    void ensureRoomTurnTimer(roomId).catch(() => undefined);
 
     socket.on('game:action', async (rawAction, ack) => {
       try {
@@ -229,6 +252,7 @@ export function attachTechEmpireSocket(
       try {
         const state = await service.resumeRoom(roomSessionToken, rawResume);
         socket.emit('room:state', state);
+        void ensureRoomTurnTimer(roomId).catch(() => undefined);
       } catch (err) {
         const failure: TechEmpireV1.Failure =
           err instanceof TechEmpireError
@@ -283,9 +307,17 @@ export function attachTechEmpireSocket(
     });
   }
 
+  // Re-arm durable turn timers on startup in case the process restarted mid-match.
+  void recoverTurnTimers().catch((err: unknown) => {
+    logJson('WARNING', 'turn_timer_recovery_failed', {
+      message: err instanceof Error ? err.message : 'Unknown error',
+    });
+  });
+
   return {
     io,
     emitRoomEvents,
+    recoverTurnTimers,
     close,
   };
 }

@@ -21,10 +21,13 @@ interface TestServerHandle {
 
 async function startTestServer(options?: {
   disconnectGraceMs?: number;
+  repo?: MemoryTechEmpireRepository;
+  now?: () => Date;
 }): Promise<TestServerHandle> {
   const runtime = createApiServer({
-    techEmpireRepository: new MemoryTechEmpireRepository(),
+    techEmpireRepository: options?.repo ?? new MemoryTechEmpireRepository(),
     disconnectGraceMs: options?.disconnectGraceMs ?? 200,
+    now: options?.now,
   });
 
   await new Promise<void>((resolve) => {
@@ -614,4 +617,122 @@ test('turn deadline timer automatically resolves turn and broadcasts Turn 2 to c
   assert.equal(guestTurn2.type, 'STATE_UPDATED');
   assert.equal(hostTurn2.payload.turn.turnNumber, 2);
   assert.equal(guestTurn2.payload.turn.turnNumber, 2);
+});
+
+test('server restart recovers durable turn timer from persisted turnEndsAt and resolves Turn 1 -> Turn 2', async (t) => {
+  const durableRepo = new MemoryTechEmpireRepository();
+
+  // 1) Boot Server 1 and start a timed multiplayer match.
+  const srv1 = await startTestServer({ repo: durableRepo });
+  const hostSession = await createRoomHttp(srv1.baseUrl, {
+    turnDurationSec: 1,
+    maxTurns: 2,
+  });
+  const roomId = hostSession.state.room.roomId;
+  const guestSession = await joinRoomHttp(srv1.baseUrl, hostSession.state.room.roomCode);
+
+  const hostSock1 = await connectClient(srv1.baseUrl, {
+    roomSessionToken: hostSession.roomSessionToken,
+  });
+  const guestSock1 = await connectClient(srv1.baseUrl, {
+    roomSessionToken: guestSession.roomSessionToken,
+  });
+
+  const started1 = Promise.all([
+    waitForEvent(hostSock1, (e) => e.type === 'STATE_UPDATED' && e.turnId === 't1'),
+    waitForEvent(guestSock1, (e) => e.type === 'STATE_UPDATED' && e.turnId === 't1'),
+  ]);
+  const startAck = await emitAction(hostSock1, {
+    schemaVersion: 1,
+    actionId: randomUUID(),
+    roomId,
+    turnId: 'lobby',
+    type: 'START_GAME',
+    payload: {},
+  });
+  assert.equal(startAck.success, true);
+  await started1;
+
+  // 2) Simulate server crash/restart: disconnect clients and shut down Server 1 (wiping all in-memory timers).
+  hostSock1.close();
+  guestSock1.close();
+  await srv1.close();
+
+  // 3) Boot fresh Server 2 connected to the SAME durable repository; recoverTurnTimers re-arms Turn 1 automatically.
+  const srv2 = await startTestServer({ repo: durableRepo });
+  t.after(() => srv2.close());
+
+  const hostSock2 = await connectClient(srv2.baseUrl, {
+    roomSessionToken: hostSession.roomSessionToken,
+  });
+  const guestSock2 = await connectClient(srv2.baseUrl, {
+    roomSessionToken: guestSession.roomSessionToken,
+  });
+  t.after(() => hostSock2.close());
+  t.after(() => guestSock2.close());
+
+  const turn2Promises = Promise.all([
+    waitForEvent(hostSock2, (e) => e.type === 'STATE_UPDATED' && e.turnId === 't2', 4000),
+    waitForEvent(guestSock2, (e) => e.type === 'STATE_UPDATED' && e.turnId === 't2', 4000),
+  ]);
+
+  const [hostTurn2, guestTurn2] = await turn2Promises;
+  assert.equal(hostTurn2.type, 'STATE_UPDATED');
+  assert.equal(guestTurn2.type, 'STATE_UPDATED');
+  assert.equal(hostTurn2.payload.turn.turnNumber, 2);
+  assert.equal(guestTurn2.payload.turn.turnNumber, 2);
+});
+
+test('server restart resolves overdue turn whose deadline already passed while offline', async (t) => {
+  const durableRepo = new MemoryTechEmpireRepository();
+  let nowMs = Date.parse('2026-12-30T12:00:00.000Z');
+  const clock = () => new Date(nowMs);
+
+  const srv1 = await startTestServer({ repo: durableRepo, now: clock });
+  const hostSession = await createRoomHttp(srv1.baseUrl, {
+    turnDurationSec: 5,
+    maxTurns: 2,
+  });
+  const roomId = hostSession.state.room.roomId;
+  const guestSession = await joinRoomHttp(srv1.baseUrl, hostSession.state.room.roomCode);
+
+  const hostSock1 = await connectClient(srv1.baseUrl, {
+    roomSessionToken: hostSession.roomSessionToken,
+  });
+  await emitAction(hostSock1, {
+    schemaVersion: 1,
+    actionId: randomUUID(),
+    roomId,
+    turnId: 'lobby',
+    type: 'START_GAME',
+    payload: {},
+  });
+  hostSock1.close();
+  await srv1.close();
+
+  // Simulate 10s outage (past 5s turn deadline) before Server 2 boots.
+  nowMs += 10_000;
+  const srv2 = await startTestServer({ repo: durableRepo, now: clock });
+  t.after(() => srv2.close());
+
+  const recoveredCount = await srv2.runtime.realtime.recoverTurnTimers();
+  assert.equal(recoveredCount, 1);
+
+  // Wait briefly for the immediate overdue timer (25ms) to settle Turn 1 -> Turn 2.
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  const guestSock2 = await connectClient(srv2.baseUrl, {
+    roomSessionToken: guestSession.roomSessionToken,
+  });
+  t.after(() => guestSock2.close());
+
+  const resumedPromise = waitForRoomState(guestSock2);
+  guestSock2.emit('room:resume', {
+    schemaVersion: 1,
+    roomId,
+    lastSequence: 1,
+  });
+  const resumed = TechEmpireV1.Snapshot.parse(await resumedPromise);
+  assert.equal(resumed.turn.turnNumber, 2);
+  assert.equal(resumed.turn.turnId, 't2');
 });
