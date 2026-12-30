@@ -31,29 +31,67 @@ type TypedClientSocket = Socket<
   TechEmpireV1.ClientToServerEvents
 >;
 
-async function createIsolatedTestPool(connectionString: string) {
-  const schemaName = `te_it_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+async function createIsolatedTestPool(
+  connectionString: string,
+  initialize: (db: Pool) => Promise<void> = initPostgresSchema,
+) {
+  const schemaName = 'te_it_' + randomUUID().replace(/-/g, '');
   const adminPool = new Pool({ connectionString, max: 2 });
-  await adminPool.query(`CREATE SCHEMA ${schemaName}`);
-
-  const pool = new Pool({
-    connectionString,
-    max: 6,
-    options: `-c search_path=${schemaName},public`,
-  });
-
-  // Initialize baseline + Tech Empire tables strictly inside the temporary schema.
-  await initPostgresSchema(pool);
-
+  let created = false;
+  let testPool: Pool | undefined;
   async function cleanup() {
-    await pool.end();
-    await adminPool.query(`DROP SCHEMA IF EXISTS ${schemaName} CASCADE`);
-    await adminPool.end();
+    try {
+      await testPool?.end();
+    } finally {
+      try {
+        if (created) await adminPool.query('DROP SCHEMA IF EXISTS ' + schemaName + ' CASCADE');
+      } finally {
+        await adminPool.end();
+      }
+    }
   }
-
-  return { pool, schemaName, cleanup };
+  try {
+    await adminPool.query('CREATE SCHEMA ' + schemaName);
+    created = true;
+    const pool = new Pool({ connectionString, max: 6, options: '-c search_path=' + schemaName });
+    testPool = pool;
+    // Refuse connection strings that override the pool's search_path.
+    const { rows } = await pool.query('SHOW search_path');
+    assert.equal(rows[0].search_path, schemaName);
+    await initialize(pool);
+    return { pool, schemaName, cleanup };
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
 }
 
+test(
+  'PostgreSQL init failure removes the partially initialized schema',
+  { skip: !TEST_DATABASE_URL },
+  async () => {
+    let name = '';
+    await assert.rejects(
+      createIsolatedTestPool(TEST_DATABASE_URL!, async (db) => {
+        const { rows } = await db.query('SELECT current_schema() AS name');
+        name = rows[0].name;
+        await db.query('CREATE TABLE partial_init (id INT)');
+        throw new Error('simulated initialization failure');
+      }),
+      /simulated initialization failure/,
+    );
+    assert.match(name, /^te_it_[a-f0-9]+$/);
+    const check = new Pool({ connectionString: TEST_DATABASE_URL, max: 1 });
+    try {
+      const { rowCount } = await check.query('SELECT 1 FROM pg_namespace WHERE nspname = $1', [
+        name,
+      ]);
+      assert.equal(rowCount, 0);
+    } finally {
+      await check.end();
+    }
+  },
+);
 function connectClient(baseUrl: string, roomSessionToken: string): Promise<TypedClientSocket> {
   return new Promise((resolve, reject) => {
     const socket = createSocketClient(baseUrl, {
