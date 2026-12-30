@@ -26,27 +26,54 @@ export interface ActiveTimedRoom {
   turnEndsAt: string;
 }
 
+export interface RoomSaveHints {
+  /** Player IDs whose `room_players` row changed. Omit or `'all'` = all players. */
+  dirtyPlayerIds?: string[] | 'all';
+  /** True when new `room_players` rows may need INSERT (e.g. createRoom/joinRoom); false uses lean UPDATE. */
+  insertPlayers?: boolean;
+  /** Owner player IDs whose `cities` row changed. Omit or `'all'` = all cities; `[]` = skip cities write. */
+  dirtyCityOwnerIds?: string[] | 'all';
+  /** True when new `cities` rows may need INSERT (e.g. START_GAME); false uses lean UPDATE skipping static map_json. */
+  insertCities?: boolean;
+  /** True only when `market_orders` / `market_trades` changed (PLACE_ORDER). */
+  marketOrdersDirty?: boolean;
+  /** True to persist `room_snapshots` checkpoint rows in a single batch query. Default: true when hints omitted. */
+  persistSnapshots?: boolean;
+  /** False when only `nextEventSeq` and `updated_at` changed on `rooms` (avoids rewriting full market_json/leaderboard). */
+  roomMetaDirty?: boolean;
+}
+
+export interface RoomTransactionOptions {
+  /** Controls which `cities` rows are loaded initially inside `withRoomTransaction`. */
+  loadCities?: 'all' | 'none' | { onlyPlayerId: string };
+}
+
 export interface RoomTransactionContext {
   aggregate: RoomAggregate;
+  ensureAllCitiesLoaded(): Promise<void>;
   findAction(playerId: string, actionId: string): Promise<StoredActionRecord | null>;
   save(params: {
     aggregate: RoomAggregate;
     snapshotsByPlayerId: Map<string, TechEmpireV1.State>;
     actionRecord?: StoredActionRecord;
     trades?: MarketTradeRecord[];
+    hints?: RoomSaveHints;
   }): Promise<void>;
 }
 
 export interface TechEmpireRepository {
   createRoom(aggregate: RoomAggregate, initialSnapshot: TechEmpireV1.State): Promise<void>;
   findRoomByCode(roomCode: string): Promise<RoomAggregate | null>;
+  findRoomIdByCode?(roomCode: string): Promise<string | null>;
   findRoomById(roomId: string): Promise<RoomAggregate | null>;
+  findRoomForPlayer?(roomId: string, playerId: string): Promise<RoomAggregate | null>;
   findPlayerSessionByTokenHash(tokenHash: string): Promise<PlayerSessionLookup | null>;
   listActiveTimedRooms(): Promise<ActiveTimedRoom[]>;
   getLatestSnapshot(roomId: string, playerId: string): Promise<TechEmpireV1.State | null>;
   withRoomTransaction<T>(
     roomId: string,
     fn: (tx: RoomTransactionContext) => Promise<T>,
+    options?: RoomTransactionOptions,
   ): Promise<T>;
 }
 
@@ -104,9 +131,17 @@ export class MemoryTechEmpireRepository implements TechEmpireRepository {
     return room ? cloneAggregate(room) : null;
   }
 
+  async findRoomIdByCode(roomCode: string): Promise<string | null> {
+    return this.roomIdByCode.get(roomCode.toUpperCase()) ?? null;
+  }
+
   async findRoomById(roomId: string): Promise<RoomAggregate | null> {
     const room = this.roomsById.get(roomId);
     return room ? cloneAggregate(room) : null;
+  }
+
+  async findRoomForPlayer(roomId: string, _playerId: string): Promise<RoomAggregate | null> {
+    return this.findRoomById(roomId);
   }
 
   async findPlayerSessionByTokenHash(tokenHash: string): Promise<PlayerSessionLookup | null> {
@@ -140,6 +175,7 @@ export class MemoryTechEmpireRepository implements TechEmpireRepository {
   async withRoomTransaction<T>(
     roomId: string,
     fn: (tx: RoomTransactionContext) => Promise<T>,
+    _options?: RoomTransactionOptions,
   ): Promise<T> {
     const prev = this.locks.get(roomId) ?? Promise.resolve();
     let release!: () => void;
@@ -165,6 +201,7 @@ export class MemoryTechEmpireRepository implements TechEmpireRepository {
 
       const tx: RoomTransactionContext = {
         aggregate: workingAggregate,
+        ensureAllCitiesLoaded: async () => undefined,
         findAction: async (playerId, actionId) => {
           return this.actionsByKey.get(this.actionKey(roomId, playerId, actionId)) ?? null;
         },
@@ -234,11 +271,70 @@ export class PostgresTechEmpireRepository implements TechEmpireRepository {
     };
   }
 
+  private async loadCitiesWithClient(
+    client: PoolClient | Pool,
+    roomId: string,
+    onlyPlayerId?: string,
+  ): Promise<Record<string, PlayerCityRecord>> {
+    type CityDbRow = {
+      company_id: string;
+      owner_player_id: string;
+      company_name: string;
+      stage: TechEmpireV1.Company['stage'];
+      resources_json: TechEmpireV1.ResourceBalances;
+      map_json: TechEmpireV1.City['map'];
+      buildings_json: TechEmpireV1.Building[];
+      employees_json: TechEmpireV1.Employee[];
+      research_json: TechEmpireV1.Research;
+      net_income_last_turn: number;
+      history_json: HistoryPoint[];
+    };
+
+    const citiesRes = onlyPlayerId
+      ? await client.query<CityDbRow>(
+          `SELECT company_id, owner_player_id, company_name, stage, resources_json, map_json,
+                  buildings_json, employees_json, research_json, net_income_last_turn, history_json
+           FROM cities
+           WHERE room_id = $1 AND owner_player_id = $2`,
+          [roomId, onlyPlayerId],
+        )
+      : await client.query<CityDbRow>(
+          `SELECT company_id, owner_player_id, company_name, stage, resources_json, map_json,
+                  buildings_json, employees_json, research_json, net_income_last_turn, history_json
+           FROM cities
+           WHERE room_id = $1`,
+          [roomId],
+        );
+
+    const citiesByPlayerId: Record<string, PlayerCityRecord> = {};
+    for (const c of citiesRes.rows) {
+      citiesByPlayerId[c.owner_player_id] = {
+        city: {
+          company: {
+            companyId: c.company_id,
+            ownerPlayerId: c.owner_player_id,
+            name: c.company_name,
+            stage: c.stage,
+            resources: c.resources_json,
+            netIncomeLastTurn: Number(c.net_income_last_turn),
+          },
+          map: c.map_json,
+          buildings: c.buildings_json,
+          employees: c.employees_json,
+          research: c.research_json,
+        },
+        history: c.history_json ?? [],
+      };
+    }
+    return citiesByPlayerId;
+  }
+
   private async loadAggregateWithClient(
     client: PoolClient | Pool,
     roomId: string,
     forUpdate: boolean,
-  ): Promise<RoomAggregate | null> {
+    loadCities: RoomTransactionOptions['loadCities'] = 'all',
+  ): Promise<{ aggregate: RoomAggregate; allCitiesLoaded: boolean } | null> {
     const lockClause = forUpdate ? ' FOR UPDATE' : '';
     const roomRes = await client.query<{
       room_id: string;
@@ -300,25 +396,17 @@ export class PostgresTechEmpireRepository implements TechEmpireRepository {
       [roomId],
     );
 
-    const citiesRes = await client.query<{
-      company_id: string;
-      owner_player_id: string;
-      company_name: string;
-      stage: TechEmpireV1.Company['stage'];
-      resources_json: TechEmpireV1.ResourceBalances;
-      map_json: TechEmpireV1.City['map'];
-      buildings_json: TechEmpireV1.Building[];
-      employees_json: TechEmpireV1.Employee[];
-      research_json: TechEmpireV1.Research;
-      net_income_last_turn: number;
-      history_json: HistoryPoint[];
-    }>(
-      `SELECT company_id, owner_player_id, company_name, stage, resources_json, map_json,
-              buildings_json, employees_json, research_json, net_income_last_turn, history_json
-       FROM cities
-       WHERE room_id = $1`,
-      [roomId],
-    );
+    let citiesByPlayerId: Record<string, PlayerCityRecord> = {};
+    let allCitiesLoaded = r.status === 'waiting';
+    if (r.status !== 'waiting' && loadCities !== 'none') {
+      if (typeof loadCities === 'object' && loadCities.onlyPlayerId) {
+        citiesByPlayerId = await this.loadCitiesWithClient(client, roomId, loadCities.onlyPlayerId);
+        allCitiesLoaded = false;
+      } else {
+        citiesByPlayerId = await this.loadCitiesWithClient(client, roomId);
+        allCitiesLoaded = true;
+      }
+    }
 
     const players: RoomPlayerRecord[] = playersRes.rows.map((p, idx) => ({
       playerId: p.player_id,
@@ -341,59 +429,41 @@ export class PostgresTechEmpireRepository implements TechEmpireRepository {
       lastSeenAt: p.last_seen_at.toISOString(),
     }));
 
-    const citiesByPlayerId: Record<string, PlayerCityRecord> = {};
-    for (const c of citiesRes.rows) {
-      citiesByPlayerId[c.owner_player_id] = {
-        city: {
-          company: {
-            companyId: c.company_id,
-            ownerPlayerId: c.owner_player_id,
-            name: c.company_name,
-            stage: c.stage,
-            resources: c.resources_json,
-            netIncomeLastTurn: Number(c.net_income_last_turn),
-          },
-          map: c.map_json,
-          buildings: c.buildings_json,
-          employees: c.employees_json,
-          research: c.research_json,
-        },
-        history: c.history_json ?? [],
-      };
-    }
-
     const marketMeta = r.market_json ?? { prices: [], openOrders: [], npcQuotes: [] };
     return {
-      room: {
-        roomId: r.room_id,
-        roomCode: r.room_code,
-        mode: r.mode,
-        status: r.status,
-        hostPlayerId: r.host_player_id,
-        maxPlayers: r.max_players,
-        turnDurationSec: r.turn_duration_sec,
-        maxTurns: r.max_turns,
-        createdAt: r.created_at.toISOString(),
+      allCitiesLoaded,
+      aggregate: {
+        room: {
+          roomId: r.room_id,
+          roomCode: r.room_code,
+          mode: r.mode,
+          status: r.status,
+          hostPlayerId: r.host_player_id,
+          maxPlayers: r.max_players,
+          turnDurationSec: r.turn_duration_sec,
+          maxTurns: r.max_turns,
+          createdAt: r.created_at.toISOString(),
+        },
+        seed: r.seed,
+        currentTurnId: r.current_turn_id,
+        currentTurnNumber: r.current_turn_number,
+        turnPhase: r.turn_phase,
+        turnEndsAt: r.turn_ends_at ? r.turn_ends_at.toISOString() : null,
+        players,
+        citiesByPlayerId,
+        market: {
+          prices: marketMeta.prices ?? [],
+          openOrders: marketMeta.openOrders ?? [],
+          npcQuotes: marketMeta.npcQuotes ?? [],
+        },
+        activeEvents: r.active_events_json ?? [],
+        leaderboard: marketMeta.leaderboard ?? [],
+        awards: r.awards_json ?? [],
+        nextOrderSeq: marketMeta.nextOrderSeq ?? 1,
+        nextBuildingSeq: marketMeta.nextBuildingSeq ?? 2,
+        nextEventSeq: marketMeta.nextEventSeq ?? 1,
+        updatedAt: r.updated_at.toISOString(),
       },
-      seed: r.seed,
-      currentTurnId: r.current_turn_id,
-      currentTurnNumber: r.current_turn_number,
-      turnPhase: r.turn_phase,
-      turnEndsAt: r.turn_ends_at ? r.turn_ends_at.toISOString() : null,
-      players,
-      citiesByPlayerId,
-      market: {
-        prices: marketMeta.prices ?? [],
-        openOrders: marketMeta.openOrders ?? [],
-        npcQuotes: marketMeta.npcQuotes ?? [],
-      },
-      activeEvents: r.active_events_json ?? [],
-      leaderboard: marketMeta.leaderboard ?? [],
-      awards: r.awards_json ?? [],
-      nextOrderSeq: marketMeta.nextOrderSeq ?? 1,
-      nextBuildingSeq: marketMeta.nextBuildingSeq ?? 2,
-      nextEventSeq: marketMeta.nextEventSeq ?? 1,
-      updatedAt: r.updated_at.toISOString(),
     };
   }
 
@@ -403,177 +473,388 @@ export class PostgresTechEmpireRepository implements TechEmpireRepository {
     snapshotsByPlayerId: Map<string, TechEmpireV1.State>,
     actionRecord?: StoredActionRecord,
     trades?: MarketTradeRecord[],
+    hints?: RoomSaveHints,
   ): Promise<void> {
-    await client.query(
-      `INSERT INTO rooms (
-         room_id, room_code, mode, status, host_player_id, max_players, turn_duration_sec,
-         max_turns, current_turn_id, current_turn_number, turn_phase, turn_ends_at, seed,
-         market_json, active_events_json, awards_json, created_at, updated_at
-       )
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15::jsonb,$16::jsonb,$17,$18)
-       ON CONFLICT (room_id) DO UPDATE SET
-         status = EXCLUDED.status,
-         current_turn_id = EXCLUDED.current_turn_id,
-         current_turn_number = EXCLUDED.current_turn_number,
-         turn_phase = EXCLUDED.turn_phase,
-         turn_ends_at = EXCLUDED.turn_ends_at,
-         market_json = EXCLUDED.market_json,
-         active_events_json = EXCLUDED.active_events_json,
-         awards_json = EXCLUDED.awards_json,
-         updated_at = EXCLUDED.updated_at`,
-      [
-        aggregate.room.roomId,
-        aggregate.room.roomCode,
-        aggregate.room.mode,
-        aggregate.room.status,
-        aggregate.room.hostPlayerId,
-        aggregate.room.maxPlayers,
-        aggregate.room.turnDurationSec,
-        aggregate.room.maxTurns,
-        aggregate.currentTurnId,
-        aggregate.currentTurnNumber,
-        aggregate.turnPhase,
-        aggregate.turnEndsAt,
-        aggregate.seed,
-        JSON.stringify(this.serializeMarketMeta(aggregate)),
-        JSON.stringify(aggregate.activeEvents),
-        JSON.stringify(aggregate.awards),
-        aggregate.room.createdAt,
-        aggregate.updatedAt,
-      ],
-    );
-
-    for (const player of aggregate.players) {
+    // 1) Update rooms row (lean jsonb_set when only nextEventSeq + updated_at changed).
+    if (hints?.roomMetaDirty === false) {
       await client.query(
-        `INSERT INTO room_players (
-           player_id, room_id, user_id, session_token_hash, session_expires_at,
-           display_name, company_name, specialization, is_host, is_ready, ended_turn_number,
-           connection_status, last_sequence, ap_remaining, ap_max, score_json, joined_at, last_seen_at
-         )
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18)
-         ON CONFLICT (player_id) DO UPDATE SET
-           is_ready = EXCLUDED.is_ready,
-           ended_turn_number = EXCLUDED.ended_turn_number,
-           connection_status = EXCLUDED.connection_status,
-           last_sequence = EXCLUDED.last_sequence,
-           ap_remaining = EXCLUDED.ap_remaining,
-           ap_max = EXCLUDED.ap_max,
-           score_json = EXCLUDED.score_json,
-           last_seen_at = EXCLUDED.last_seen_at`,
-        [
-          player.playerId,
-          player.roomId,
-          player.userId,
-          player.sessionTokenHash,
-          player.sessionExpiresAt,
-          player.displayName,
-          player.companyName,
-          player.specialization ?? null,
-          player.isHost,
-          player.isReady,
-          player.endedTurnNumber,
-          player.connectionStatus,
-          player.lastSequence,
-          player.actionPointsRemaining,
-          player.actionPointsMax,
-          JSON.stringify({ previousRank: player.previousRank }),
-          player.joinedAt,
-          player.lastSeenAt,
-        ],
+        `UPDATE rooms
+         SET
+           market_json = jsonb_set(
+             COALESCE(market_json, '{}'::jsonb),
+             '{nextEventSeq}',
+             to_jsonb($2::int),
+             true
+           ),
+           updated_at = $3
+         WHERE room_id = $1`,
+        [aggregate.room.roomId, aggregate.nextEventSeq, aggregate.updatedAt],
       );
-    }
-
-    for (const [ownerPlayerId, cityRec] of Object.entries(aggregate.citiesByPlayerId)) {
-      const c = cityRec.city;
+    } else {
       await client.query(
-        `INSERT INTO cities (
-           company_id, room_id, owner_player_id, company_name, stage,
-           resources_json, map_json, buildings_json, employees_json, research_json,
-           net_income_last_turn, history_json, updated_at
+        `INSERT INTO rooms (
+           room_id, room_code, mode, status, host_player_id, max_players, turn_duration_sec,
+           max_turns, current_turn_id, current_turn_number, turn_phase, turn_ends_at, seed,
+           market_json, active_events_json, awards_json, created_at, updated_at
          )
-         VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10::jsonb,$11,$12::jsonb,$13)
-         ON CONFLICT (room_id, owner_player_id) DO UPDATE SET
-           stage = EXCLUDED.stage,
-           resources_json = EXCLUDED.resources_json,
-           map_json = EXCLUDED.map_json,
-           buildings_json = EXCLUDED.buildings_json,
-           employees_json = EXCLUDED.employees_json,
-           research_json = EXCLUDED.research_json,
-           net_income_last_turn = EXCLUDED.net_income_last_turn,
-           history_json = EXCLUDED.history_json,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15::jsonb,$16::jsonb,$17,$18)
+         ON CONFLICT (room_id) DO UPDATE SET
+           status = EXCLUDED.status,
+           current_turn_id = EXCLUDED.current_turn_id,
+           current_turn_number = EXCLUDED.current_turn_number,
+           turn_phase = EXCLUDED.turn_phase,
+           turn_ends_at = EXCLUDED.turn_ends_at,
+           market_json = EXCLUDED.market_json,
+           active_events_json = EXCLUDED.active_events_json,
+           awards_json = EXCLUDED.awards_json,
            updated_at = EXCLUDED.updated_at`,
         [
-          c.company.companyId,
           aggregate.room.roomId,
-          ownerPlayerId,
-          c.company.name,
-          c.company.stage,
-          JSON.stringify(c.company.resources),
-          JSON.stringify(c.map),
-          JSON.stringify(c.buildings),
-          JSON.stringify(c.employees),
-          JSON.stringify(c.research),
-          c.company.netIncomeLastTurn,
-          JSON.stringify(cityRec.history),
+          aggregate.room.roomCode,
+          aggregate.room.mode,
+          aggregate.room.status,
+          aggregate.room.hostPlayerId,
+          aggregate.room.maxPlayers,
+          aggregate.room.turnDurationSec,
+          aggregate.room.maxTurns,
+          aggregate.currentTurnId,
+          aggregate.currentTurnNumber,
+          aggregate.turnPhase,
+          aggregate.turnEndsAt,
+          aggregate.seed,
+          JSON.stringify(this.serializeMarketMeta(aggregate)),
+          JSON.stringify(aggregate.activeEvents),
+          JSON.stringify(aggregate.awards),
+          aggregate.room.createdAt,
           aggregate.updatedAt,
         ],
       );
     }
 
-    // Sync active open orders into relational market_orders table for SQL auditability.
-    await client.query(
-      `UPDATE market_orders SET status = 'filled', quantity_remaining = 0
-       WHERE room_id = $1 AND status = 'open'`,
-      [aggregate.room.roomId],
-    );
-    for (const order of aggregate.market.openOrders) {
-      await client.query(
-        `INSERT INTO market_orders (
-           order_id, room_id, player_id, resource, side, unit_price,
-           quantity_total, quantity_remaining, status
-         )
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'open')
-         ON CONFLICT (order_id) DO UPDATE SET
-           quantity_remaining = EXCLUDED.quantity_remaining,
-           status = 'open'`,
-        [
-          order.orderId,
-          aggregate.room.roomId,
-          order.playerId,
-          order.resource,
-          order.side,
-          order.unitPrice,
-          order.quantity,
-          order.quantity,
-        ],
-      );
-    }
+    // 2) Persist only dirty room_players in a single query (direct UPDATE for 1 row, UNNEST batch for N rows).
+    const playersToSave =
+      !hints || hints.dirtyPlayerIds === undefined || hints.dirtyPlayerIds === 'all'
+        ? aggregate.players
+        : (() => {
+            const dirtySet = new Set(hints.dirtyPlayerIds);
+            return aggregate.players.filter((p) => dirtySet.has(p.playerId));
+          })();
 
-    if (trades && trades.length > 0) {
-      for (const t of trades) {
+    if (playersToSave.length > 0) {
+      const insertPlayers = !hints || hints.insertPlayers === true;
+      if (insertPlayers) {
         await client.query(
-          `INSERT INTO market_trades (
-             trade_id, room_id, buy_order_id, sell_order_id, buyer_player_id,
-             seller_player_id, resource, quantity, unit_price, total_amount, created_at
+          `INSERT INTO room_players (
+             player_id, room_id, user_id, session_token_hash, session_expires_at,
+             display_name, company_name, specialization, is_host, is_ready, ended_turn_number,
+             connection_status, last_sequence, ap_remaining, ap_max, score_json, joined_at, last_seen_at
            )
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+           SELECT
+             v.player_id, $2::text, v.user_id, v.session_token_hash, v.session_expires_at,
+             v.display_name, v.company_name, v.specialization, v.is_host, v.is_ready, v.ended_turn_number,
+             v.connection_status, v.last_sequence, v.ap_remaining, v.ap_max, v.score_json, v.joined_at, v.last_seen_at
+           FROM UNNEST(
+             $1::text[], $3::uuid[], $4::text[], $5::timestamptz[],
+             $6::text[], $7::text[], $8::text[], $9::boolean[], $10::boolean[], $11::smallint[],
+             $12::text[], $13::int4[], $14::smallint[], $15::smallint[], $16::jsonb[],
+             $17::timestamptz[], $18::timestamptz[]
+           ) AS v(
+             player_id, user_id, session_token_hash, session_expires_at,
+             display_name, company_name, specialization, is_host, is_ready, ended_turn_number,
+             connection_status, last_sequence, ap_remaining, ap_max, score_json, joined_at, last_seen_at
+           )
+           ON CONFLICT (player_id) DO UPDATE SET
+             is_ready = EXCLUDED.is_ready,
+             ended_turn_number = EXCLUDED.ended_turn_number,
+             connection_status = EXCLUDED.connection_status,
+             last_sequence = EXCLUDED.last_sequence,
+             ap_remaining = EXCLUDED.ap_remaining,
+             ap_max = EXCLUDED.ap_max,
+             score_json = EXCLUDED.score_json,
+             last_seen_at = EXCLUDED.last_seen_at`,
           [
-            t.tradeId,
-            t.roomId,
-            t.buyOrderId,
-            t.sellOrderId,
-            t.buyerPlayerId,
-            t.sellerPlayerId,
-            t.resource,
-            t.quantity,
-            t.unitPrice,
-            t.totalAmount,
-            t.createdAt,
+            playersToSave.map((p) => p.playerId),
+            aggregate.room.roomId,
+            playersToSave.map((p) => p.userId),
+            playersToSave.map((p) => p.sessionTokenHash),
+            playersToSave.map((p) => p.sessionExpiresAt),
+            playersToSave.map((p) => p.displayName),
+            playersToSave.map((p) => p.companyName),
+            playersToSave.map((p) => p.specialization ?? null),
+            playersToSave.map((p) => p.isHost),
+            playersToSave.map((p) => p.isReady),
+            playersToSave.map((p) => p.endedTurnNumber),
+            playersToSave.map((p) => p.connectionStatus),
+            playersToSave.map((p) => p.lastSequence),
+            playersToSave.map((p) => p.actionPointsRemaining),
+            playersToSave.map((p) => p.actionPointsMax),
+            playersToSave.map((p) => JSON.stringify({ previousRank: p.previousRank })),
+            playersToSave.map((p) => p.joinedAt),
+            playersToSave.map((p) => p.lastSeenAt),
+          ],
+        );
+      } else if (playersToSave.length === 1) {
+        const p = playersToSave[0]!;
+        await client.query(
+          `UPDATE room_players
+           SET
+             is_ready = $2,
+             ended_turn_number = $3,
+             connection_status = $4,
+             last_sequence = $5,
+             ap_remaining = $6,
+             ap_max = $7,
+             score_json = $8::jsonb,
+             last_seen_at = $9
+           WHERE player_id = $1`,
+          [
+            p.playerId,
+            p.isReady,
+            p.endedTurnNumber,
+            p.connectionStatus,
+            p.lastSequence,
+            p.actionPointsRemaining,
+            p.actionPointsMax,
+            JSON.stringify({ previousRank: p.previousRank }),
+            p.lastSeenAt,
+          ],
+        );
+      } else {
+        await client.query(
+          `UPDATE room_players AS rp
+           SET
+             is_ready = v.is_ready,
+             ended_turn_number = v.ended_turn_number,
+             connection_status = v.connection_status,
+             last_sequence = v.last_sequence,
+             ap_remaining = v.ap_remaining,
+             ap_max = v.ap_max,
+             score_json = v.score_json,
+             last_seen_at = v.last_seen_at
+           FROM UNNEST(
+             $1::text[], $2::boolean[], $3::smallint[], $4::text[],
+             $5::int4[], $6::smallint[], $7::smallint[], $8::jsonb[], $9::timestamptz[]
+           ) AS v(
+             player_id, is_ready, ended_turn_number, connection_status,
+             last_sequence, ap_remaining, ap_max, score_json, last_seen_at
+           )
+           WHERE rp.player_id = v.player_id`,
+          [
+            playersToSave.map((p) => p.playerId),
+            playersToSave.map((p) => p.isReady),
+            playersToSave.map((p) => p.endedTurnNumber),
+            playersToSave.map((p) => p.connectionStatus),
+            playersToSave.map((p) => p.lastSequence),
+            playersToSave.map((p) => p.actionPointsRemaining),
+            playersToSave.map((p) => p.actionPointsMax),
+            playersToSave.map((p) => JSON.stringify({ previousRank: p.previousRank })),
+            playersToSave.map((p) => p.lastSeenAt),
           ],
         );
       }
     }
 
+    // 3) Persist only dirty cities in a single query (skipping static map_json on updates).
+    const citiesToSave: Array<[string, PlayerCityRecord]> =
+      !hints || hints.dirtyCityOwnerIds === undefined || hints.dirtyCityOwnerIds === 'all'
+        ? Object.entries(aggregate.citiesByPlayerId)
+        : hints.dirtyCityOwnerIds
+            .map((ownerId): [string, PlayerCityRecord] | null => {
+              const rec = aggregate.citiesByPlayerId[ownerId];
+              return rec ? [ownerId, rec] : null;
+            })
+            .filter((entry): entry is [string, PlayerCityRecord] => entry !== null);
+
+    if (citiesToSave.length > 0) {
+      const insertCities = !hints || hints.insertCities === true;
+      if (insertCities) {
+        await client.query(
+          `INSERT INTO cities (
+             company_id, room_id, owner_player_id, company_name, stage,
+             resources_json, map_json, buildings_json, employees_json, research_json,
+             net_income_last_turn, history_json, updated_at
+           )
+           SELECT
+             v.company_id, $2::text, v.owner_player_id, v.company_name, v.stage,
+             v.resources_json, v.map_json, v.buildings_json, v.employees_json, v.research_json,
+             v.net_income_last_turn, v.history_json, $13::timestamptz
+           FROM UNNEST(
+             $1::text[], $3::text[], $4::text[], $5::text[],
+             $6::jsonb[], $7::jsonb[], $8::jsonb[], $9::jsonb[], $10::jsonb[],
+             $11::float8[], $12::jsonb[]
+           ) AS v(
+             company_id, owner_player_id, company_name, stage,
+             resources_json, map_json, buildings_json, employees_json, research_json,
+             net_income_last_turn, history_json
+           )
+           ON CONFLICT (room_id, owner_player_id) DO UPDATE SET
+             stage = EXCLUDED.stage,
+             resources_json = EXCLUDED.resources_json,
+             map_json = EXCLUDED.map_json,
+             buildings_json = EXCLUDED.buildings_json,
+             employees_json = EXCLUDED.employees_json,
+             research_json = EXCLUDED.research_json,
+             net_income_last_turn = EXCLUDED.net_income_last_turn,
+             history_json = EXCLUDED.history_json,
+             updated_at = EXCLUDED.updated_at`,
+          [
+            citiesToSave.map(([, rec]) => rec.city.company.companyId),
+            aggregate.room.roomId,
+            citiesToSave.map(([ownerId]) => ownerId),
+            citiesToSave.map(([, rec]) => rec.city.company.name),
+            citiesToSave.map(([, rec]) => rec.city.company.stage),
+            citiesToSave.map(([, rec]) => JSON.stringify(rec.city.company.resources)),
+            citiesToSave.map(([, rec]) => JSON.stringify(rec.city.map)),
+            citiesToSave.map(([, rec]) => JSON.stringify(rec.city.buildings)),
+            citiesToSave.map(([, rec]) => JSON.stringify(rec.city.employees)),
+            citiesToSave.map(([, rec]) => JSON.stringify(rec.city.research)),
+            citiesToSave.map(([, rec]) => rec.city.company.netIncomeLastTurn),
+            citiesToSave.map(([, rec]) => JSON.stringify(rec.history)),
+            aggregate.updatedAt,
+          ],
+        );
+      } else if (citiesToSave.length === 1) {
+        const [ownerPlayerId, cityRec] = citiesToSave[0]!;
+        const c = cityRec.city;
+        await client.query(
+          `UPDATE cities
+           SET
+             stage = $3,
+             resources_json = $4::jsonb,
+             buildings_json = $5::jsonb,
+             employees_json = $6::jsonb,
+             research_json = $7::jsonb,
+             net_income_last_turn = $8,
+             history_json = $9::jsonb,
+             updated_at = $10
+           WHERE room_id = $1 AND owner_player_id = $2`,
+          [
+            aggregate.room.roomId,
+            ownerPlayerId,
+            c.company.stage,
+            JSON.stringify(c.company.resources),
+            JSON.stringify(c.buildings),
+            JSON.stringify(c.employees),
+            JSON.stringify(c.research),
+            c.company.netIncomeLastTurn,
+            JSON.stringify(cityRec.history),
+            aggregate.updatedAt,
+          ],
+        );
+      } else {
+        await client.query(
+          `UPDATE cities AS c
+           SET
+             stage = v.stage,
+             resources_json = v.resources_json,
+             buildings_json = v.buildings_json,
+             employees_json = v.employees_json,
+             research_json = v.research_json,
+             net_income_last_turn = v.net_income_last_turn,
+             history_json = v.history_json,
+             updated_at = $2::timestamptz
+           FROM UNNEST(
+             $3::text[], $4::text[], $5::jsonb[], $6::jsonb[],
+             $7::jsonb[], $8::jsonb[], $9::float8[], $10::jsonb[]
+           ) AS v(
+             owner_player_id, stage, resources_json, buildings_json,
+             employees_json, research_json, net_income_last_turn, history_json
+           )
+           WHERE c.room_id = $1 AND c.owner_player_id = v.owner_player_id`,
+          [
+            aggregate.room.roomId,
+            aggregate.updatedAt,
+            citiesToSave.map(([ownerId]) => ownerId),
+            citiesToSave.map(([, rec]) => rec.city.company.stage),
+            citiesToSave.map(([, rec]) => JSON.stringify(rec.city.company.resources)),
+            citiesToSave.map(([, rec]) => JSON.stringify(rec.city.buildings)),
+            citiesToSave.map(([, rec]) => JSON.stringify(rec.city.employees)),
+            citiesToSave.map(([, rec]) => JSON.stringify(rec.city.research)),
+            citiesToSave.map(([, rec]) => rec.city.company.netIncomeLastTurn),
+            citiesToSave.map(([, rec]) => JSON.stringify(rec.history)),
+          ],
+        );
+      }
+    }
+
+    // 4) Sync relational market_orders & market_trades ONLY when market state actually changed (PLACE_ORDER).
+    const shouldSyncMarket =
+      hints?.marketOrdersDirty === true ||
+      (hints === undefined && aggregate.market.openOrders.length > 0) ||
+      (trades !== undefined && trades.length > 0);
+
+    if (shouldSyncMarket) {
+      await client.query(
+        `UPDATE market_orders SET status = 'filled', quantity_remaining = 0
+         WHERE room_id = $1 AND status = 'open'`,
+        [aggregate.room.roomId],
+      );
+      if (aggregate.market.openOrders.length > 0) {
+        const orders = aggregate.market.openOrders;
+        await client.query(
+          `INSERT INTO market_orders (
+             order_id, room_id, player_id, resource, side, unit_price,
+             quantity_total, quantity_remaining, status
+           )
+           SELECT
+             v.order_id, $2::text, v.player_id, v.resource, v.side, v.unit_price,
+             v.quantity_total, v.quantity_remaining, 'open'
+           FROM UNNEST(
+             $1::text[], $3::text[], $4::text[], $5::text[],
+             $6::int4[], $7::int4[], $8::int4[]
+           ) AS v(
+             order_id, player_id, resource, side, unit_price, quantity_total, quantity_remaining
+           )
+           ON CONFLICT (order_id) DO UPDATE SET
+             quantity_remaining = EXCLUDED.quantity_remaining,
+             status = 'open'`,
+          [
+            orders.map((o) => o.orderId),
+            aggregate.room.roomId,
+            orders.map((o) => o.playerId),
+            orders.map((o) => o.resource),
+            orders.map((o) => o.side),
+            orders.map((o) => o.unitPrice),
+            orders.map((o) => o.quantity),
+            orders.map((o) => o.quantity),
+          ],
+        );
+      }
+    }
+
+    if (trades && trades.length > 0) {
+      await client.query(
+        `INSERT INTO market_trades (
+           trade_id, room_id, buy_order_id, sell_order_id, buyer_player_id,
+           seller_player_id, resource, quantity, unit_price, total_amount, created_at
+         )
+         SELECT
+           v.trade_id, $2::text, v.buy_order_id, v.sell_order_id, v.buyer_player_id,
+           v.seller_player_id, v.resource, v.quantity, v.unit_price, v.total_amount, v.created_at
+         FROM UNNEST(
+           $1::uuid[], $3::text[], $4::text[], $5::text[], $6::text[],
+           $7::text[], $8::int4[], $9::int4[], $10::int4[], $11::timestamptz[]
+         ) AS v(
+           trade_id, buy_order_id, sell_order_id, buyer_player_id, seller_player_id,
+           resource, quantity, unit_price, total_amount, created_at
+         )`,
+        [
+          trades.map((t) => t.tradeId),
+          aggregate.room.roomId,
+          trades.map((t) => t.buyOrderId),
+          trades.map((t) => t.sellOrderId),
+          trades.map((t) => t.buyerPlayerId),
+          trades.map((t) => t.sellerPlayerId),
+          trades.map((t) => t.resource),
+          trades.map((t) => t.quantity),
+          trades.map((t) => t.unitPrice),
+          trades.map((t) => t.totalAmount),
+          trades.map((t) => t.createdAt),
+        ],
+      );
+    }
+
+    // 5) Persist idempotency action log row.
     if (actionRecord) {
       await client.query(
         `INSERT INTO room_actions (
@@ -596,21 +877,28 @@ export class PostgresTechEmpireRepository implements TechEmpireRepository {
       );
     }
 
-    for (const [playerId, snapshot] of snapshotsByPlayerId.entries()) {
+    // 6) Batch-insert room_snapshots checkpoint rows in a single query when requested.
+    const persistSnapshots = hints?.persistSnapshots ?? true;
+    if (persistSnapshots && snapshotsByPlayerId.size > 0) {
+      const entries = Array.from(snapshotsByPlayerId.entries());
       await client.query(
         `INSERT INTO room_snapshots (
            id, room_id, player_id, turn_number, sequence, state_json
          )
-         VALUES ($1,$2,$3,$4,$5,$6::jsonb)
+         SELECT
+           v.id, $1::text, v.player_id, $2::smallint, v.sequence, v.state_json
+         FROM UNNEST(
+           $3::uuid[], $4::text[], $5::int4[], $6::jsonb[]
+         ) AS v(id, player_id, sequence, state_json)
          ON CONFLICT (room_id, player_id, sequence) DO UPDATE SET
            state_json = EXCLUDED.state_json`,
         [
-          randomUUID(),
           aggregate.room.roomId,
-          playerId,
           aggregate.currentTurnNumber,
-          snapshot.lastSequence,
-          JSON.stringify(snapshot),
+          entries.map(() => randomUUID()),
+          entries.map(([pid]) => pid),
+          entries.map(([, snap]) => snap.lastSequence),
+          entries.map(([, snap]) => JSON.stringify(snap)),
         ],
       );
     }
@@ -624,7 +912,14 @@ export class PostgresTechEmpireRepository implements TechEmpireRepository {
       for (const player of aggregate.players) {
         snaps.set(player.playerId, initialSnapshot);
       }
-      await this.persistAggregateWithClient(client, aggregate, snaps);
+      await this.persistAggregateWithClient(client, aggregate, snaps, undefined, undefined, {
+        dirtyPlayerIds: 'all',
+        insertPlayers: true,
+        dirtyCityOwnerIds: [],
+        marketOrdersDirty: false,
+        persistSnapshots: true,
+        roomMetaDirty: true,
+      });
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK').catch(() => undefined);
@@ -634,18 +929,31 @@ export class PostgresTechEmpireRepository implements TechEmpireRepository {
     }
   }
 
-  async findRoomByCode(roomCode: string): Promise<RoomAggregate | null> {
+  async findRoomIdByCode(roomCode: string): Promise<string | null> {
     const res = await this.db.query<{ room_id: string }>(
       `SELECT room_id FROM rooms WHERE room_code = $1 LIMIT 1`,
       [roomCode.toUpperCase()],
     );
-    const roomId = res.rows[0]?.room_id;
+    return res.rows[0]?.room_id ?? null;
+  }
+
+  async findRoomByCode(roomCode: string): Promise<RoomAggregate | null> {
+    const roomId = await this.findRoomIdByCode(roomCode);
     if (!roomId) return null;
-    return this.loadAggregateWithClient(this.db, roomId, false);
+    const loaded = await this.loadAggregateWithClient(this.db, roomId, false, 'all');
+    return loaded ? loaded.aggregate : null;
   }
 
   async findRoomById(roomId: string): Promise<RoomAggregate | null> {
-    return this.loadAggregateWithClient(this.db, roomId, false);
+    const loaded = await this.loadAggregateWithClient(this.db, roomId, false, 'all');
+    return loaded ? loaded.aggregate : null;
+  }
+
+  async findRoomForPlayer(roomId: string, playerId: string): Promise<RoomAggregate | null> {
+    const loaded = await this.loadAggregateWithClient(this.db, roomId, false, {
+      onlyPlayerId: playerId,
+    });
+    return loaded ? loaded.aggregate : null;
   }
 
   async findPlayerSessionByTokenHash(tokenHash: string): Promise<PlayerSessionLookup | null> {
@@ -703,17 +1011,34 @@ export class PostgresTechEmpireRepository implements TechEmpireRepository {
   async withRoomTransaction<T>(
     roomId: string,
     fn: (tx: RoomTransactionContext) => Promise<T>,
+    options?: RoomTransactionOptions,
   ): Promise<T> {
     const client = await this.db.connect();
     try {
       await client.query('BEGIN');
-      const aggregate = await this.loadAggregateWithClient(client, roomId, true);
-      if (!aggregate) {
+      const loaded = await this.loadAggregateWithClient(
+        client,
+        roomId,
+        true,
+        options?.loadCities ?? 'all',
+      );
+      if (!loaded) {
         throw new TechEmpireError('ROOM_NOT_FOUND', 'Room not found');
       }
 
+      const { aggregate } = loaded;
+      let allCitiesLoaded = loaded.allCitiesLoaded;
+
       const tx: RoomTransactionContext = {
         aggregate,
+        ensureAllCitiesLoaded: async () => {
+          if (allCitiesLoaded || aggregate.room.status === 'waiting') {
+            allCitiesLoaded = true;
+            return;
+          }
+          aggregate.citiesByPlayerId = await this.loadCitiesWithClient(client, roomId);
+          allCitiesLoaded = true;
+        },
         findAction: async (playerId, actionId) => {
           const res = await client.query<{
             id: string;
@@ -749,13 +1074,14 @@ export class PostgresTechEmpireRepository implements TechEmpireRepository {
             createdAt: row.created_at.toISOString(),
           };
         },
-        save: async ({ aggregate: updated, snapshotsByPlayerId, actionRecord, trades }) => {
+        save: async ({ aggregate: updated, snapshotsByPlayerId, actionRecord, trades, hints }) => {
           await this.persistAggregateWithClient(
             client,
             updated,
             snapshotsByPlayerId,
             actionRecord,
             trades,
+            hints,
           );
         },
       };

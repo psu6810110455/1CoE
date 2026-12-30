@@ -10,9 +10,15 @@ export function getPostgresPool(databaseUrl: string): Pool {
       databaseUrl.includes('sslmode=require') ||
       databaseUrl.includes('render.com');
 
+    const parsedPoolMax = Number.parseInt(process.env.PG_POOL_MAX ?? '', 10);
+    const poolMax =
+      Number.isFinite(parsedPoolMax) && parsedPoolMax >= 2 && parsedPoolMax <= 50
+        ? parsedPoolMax
+        : 10;
+
     pool = new Pool({
       connectionString: databaseUrl,
-      max: 10,
+      max: poolMax,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 10000,
       ssl: isNeonOrSsl ? { rejectUnauthorized: false } : undefined,

@@ -4,8 +4,13 @@ import type { AddressInfo } from 'node:net';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { test } from 'node:test';
 import { TechEmpireV1 } from '@1coe/shared';
+import type { Pool } from 'pg';
 import { io as createSocketClient, type Socket } from 'socket.io-client';
-import { MemoryTechEmpireRepository } from '../src/modules/tech-empire/tech-empire.repository.js';
+import {
+  MemoryTechEmpireRepository,
+  PostgresTechEmpireRepository,
+} from '../src/modules/tech-empire/tech-empire.repository.js';
+import { TechEmpireService } from '../src/modules/tech-empire/tech-empire.service.js';
 import { createApiServer } from '../src/server.js';
 
 type TypedClientSocket = Socket<
@@ -646,3 +651,398 @@ test(
     }
   },
 );
+
+test('PostgresTechEmpireRepository keeps O(1) batched SQL queries per action in a 40-player room (no N+1 loops)', async (t) => {
+  type Row = Record<string, unknown>;
+  const rooms = new Map<string, Row>();
+  const players = new Map<string, Row>();
+  const cities = new Map<string, Row>();
+  const actions = new Map<string, Row>();
+  const snapshots = new Map<string, Row>();
+
+  let recordedSql: string[] = [];
+
+  function runMockSql(sql: string, params: unknown[] = []): { rows: Row[] } {
+    const normalized = sql.replace(/\s+/g, ' ').trim();
+    recordedSql.push(normalized);
+
+    if (normalized === 'BEGIN' || normalized === 'COMMIT' || normalized === 'ROLLBACK') {
+      return { rows: [] };
+    }
+
+    if (normalized.startsWith('SELECT room_id FROM rooms WHERE room_code = $1')) {
+      const code = String(params[0]);
+      for (const r of rooms.values()) {
+        if (r.room_code === code) return { rows: [{ room_id: r.room_id }] };
+      }
+      return { rows: [] };
+    }
+
+    if (normalized.startsWith('SELECT room_id, room_code, mode, status')) {
+      const r = rooms.get(String(params[0]));
+      return { rows: r ? [r] : [] };
+    }
+
+    if (normalized.startsWith('SELECT player_id, room_id, user_id, session_token_hash')) {
+      const roomId = String(params[0]);
+      const rows = Array.from(players.values()).filter((p) => p.room_id === roomId);
+      return { rows };
+    }
+
+    if (normalized.startsWith('SELECT room_id, player_id, session_expires_at FROM room_players')) {
+      const hash = String(params[0]);
+      for (const p of players.values()) {
+        if (p.session_token_hash === hash) {
+          return {
+            rows: [
+              {
+                room_id: p.room_id,
+                player_id: p.player_id,
+                session_expires_at: p.session_expires_at,
+              },
+            ],
+          };
+        }
+      }
+      return { rows: [] };
+    }
+
+    if (normalized.startsWith('SELECT company_id, owner_player_id, company_name')) {
+      const roomId = String(params[0]);
+      const onlyOwner = params[1] ? String(params[1]) : undefined;
+      const rows = Array.from(cities.values()).filter(
+        (c) => c.room_id === roomId && (!onlyOwner || c.owner_player_id === onlyOwner),
+      );
+      return { rows };
+    }
+
+    if (normalized.startsWith('SELECT id, room_id, player_id, action_id')) {
+      const key = `${String(params[0])}:${String(params[1])}:${String(params[2])}`;
+      const row = actions.get(key);
+      return { rows: row ? [row] : [] };
+    }
+
+    if (normalized.startsWith('INSERT INTO rooms ')) {
+      const roomId = String(params[0]);
+      rooms.set(roomId, {
+        room_id: roomId,
+        room_code: params[1],
+        mode: params[2],
+        status: params[3],
+        host_player_id: params[4],
+        max_players: params[5],
+        turn_duration_sec: params[6],
+        max_turns: params[7],
+        current_turn_id: params[8],
+        current_turn_number: params[9],
+        turn_phase: params[10],
+        turn_ends_at: params[11] ? new Date(String(params[11])) : null,
+        seed: params[12],
+        market_json: JSON.parse(String(params[13])),
+        active_events_json: JSON.parse(String(params[14])),
+        awards_json: JSON.parse(String(params[15])),
+        created_at: new Date(String(params[16])),
+        updated_at: new Date(String(params[17])),
+      });
+      return { rows: [] };
+    }
+
+    if (normalized.startsWith('UPDATE rooms SET market_json = jsonb_set')) {
+      const r = rooms.get(String(params[0]));
+      if (r) {
+        (r.market_json as Record<string, unknown>).nextEventSeq = Number(params[1]);
+        r.updated_at = new Date(String(params[2]));
+      }
+      return { rows: [] };
+    }
+
+    if (normalized.startsWith('INSERT INTO room_players ')) {
+      const ids = params[0] as string[];
+      const roomId = String(params[1]);
+      for (let i = 0; i < ids.length; i += 1) {
+        const pid = ids[i]!;
+        players.set(pid, {
+          player_id: pid,
+          room_id: roomId,
+          user_id: (params[2] as Array<string | null>)[i] ?? null,
+          session_token_hash: (params[3] as string[])[i],
+          session_expires_at: new Date((params[4] as string[])[i]!),
+          display_name: (params[5] as string[])[i],
+          company_name: (params[6] as string[])[i],
+          specialization: (params[7] as Array<string | null>)[i] ?? null,
+          is_host: (params[8] as boolean[])[i],
+          is_ready: (params[9] as boolean[])[i],
+          ended_turn_number: (params[10] as number[])[i],
+          connection_status: (params[11] as string[])[i],
+          last_sequence: (params[12] as number[])[i],
+          ap_remaining: (params[13] as number[])[i],
+          ap_max: (params[14] as number[])[i],
+          score_json: JSON.parse((params[15] as string[])[i]!),
+          joined_at: new Date((params[16] as string[])[i]!),
+          last_seen_at: new Date((params[17] as string[])[i]!),
+        });
+      }
+      return { rows: [] };
+    }
+
+    if (normalized.startsWith('UPDATE room_players SET ')) {
+      const p = players.get(String(params[0]));
+      if (p) {
+        p.is_ready = params[1];
+        p.ended_turn_number = params[2];
+        p.connection_status = params[3];
+        p.last_sequence = params[4];
+        p.ap_remaining = params[5];
+        p.ap_max = params[6];
+        p.score_json = JSON.parse(String(params[7]));
+        p.last_seen_at = new Date(String(params[8]));
+      }
+      return { rows: [] };
+    }
+
+    if (normalized.startsWith('UPDATE room_players AS rp SET ')) {
+      const ids = params[0] as string[];
+      for (let i = 0; i < ids.length; i += 1) {
+        const p = players.get(ids[i]!);
+        if (!p) continue;
+        p.is_ready = (params[1] as boolean[])[i];
+        p.ended_turn_number = (params[2] as number[])[i];
+        p.connection_status = (params[3] as string[])[i];
+        p.last_sequence = (params[4] as number[])[i];
+        p.ap_remaining = (params[5] as number[])[i];
+        p.ap_max = (params[6] as number[])[i];
+        p.score_json = JSON.parse((params[7] as string[])[i]!);
+        p.last_seen_at = new Date((params[8] as string[])[i]!);
+      }
+      return { rows: [] };
+    }
+
+    if (normalized.startsWith('INSERT INTO cities ')) {
+      const companyIds = params[0] as string[];
+      const roomId = String(params[1]);
+      const ownerIds = params[2] as string[];
+      for (let i = 0; i < ownerIds.length; i += 1) {
+        const ownerId = ownerIds[i]!;
+        cities.set(`${roomId}:${ownerId}`, {
+          company_id: companyIds[i],
+          room_id: roomId,
+          owner_player_id: ownerId,
+          company_name: (params[3] as string[])[i],
+          stage: (params[4] as string[])[i],
+          resources_json: JSON.parse((params[5] as string[])[i]!),
+          map_json: JSON.parse((params[6] as string[])[i]!),
+          buildings_json: JSON.parse((params[7] as string[])[i]!),
+          employees_json: JSON.parse((params[8] as string[])[i]!),
+          research_json: JSON.parse((params[9] as string[])[i]!),
+          net_income_last_turn: (params[10] as number[])[i],
+          history_json: JSON.parse((params[11] as string[])[i]!),
+        });
+      }
+      return { rows: [] };
+    }
+
+    if (normalized.startsWith('UPDATE cities SET ')) {
+      const c = cities.get(`${String(params[0])}:${String(params[1])}`);
+      if (c) {
+        c.stage = params[2];
+        c.resources_json = JSON.parse(String(params[3]));
+        c.buildings_json = JSON.parse(String(params[4]));
+        c.employees_json = JSON.parse(String(params[5]));
+        c.research_json = JSON.parse(String(params[6]));
+        c.net_income_last_turn = params[7];
+        c.history_json = JSON.parse(String(params[8]));
+      }
+      return { rows: [] };
+    }
+
+    if (normalized.startsWith('UPDATE cities AS c SET ')) {
+      const roomId = String(params[0]);
+      const ownerIds = params[2] as string[];
+      for (let i = 0; i < ownerIds.length; i += 1) {
+        const c = cities.get(`${roomId}:${ownerIds[i]!}`);
+        if (!c) continue;
+        c.stage = (params[3] as string[])[i];
+        c.resources_json = JSON.parse((params[4] as string[])[i]!);
+        c.buildings_json = JSON.parse((params[5] as string[])[i]!);
+        c.employees_json = JSON.parse((params[6] as string[])[i]!);
+        c.research_json = JSON.parse((params[7] as string[])[i]!);
+        c.net_income_last_turn = (params[8] as number[])[i];
+        c.history_json = JSON.parse((params[9] as string[])[i]!);
+      }
+      return { rows: [] };
+    }
+
+    if (normalized.startsWith('INSERT INTO room_actions ')) {
+      actions.set(`${String(params[1])}:${String(params[2])}:${String(params[3])}`, {
+        id: params[0],
+        room_id: params[1],
+        player_id: params[2],
+        action_id: params[3],
+        turn_id: params[4],
+        action_type: params[5],
+        payload_hash: params[6],
+        payload_json: JSON.parse(String(params[7])),
+        result_sequence: params[8],
+        created_at: new Date(String(params[9])),
+      });
+      return { rows: [] };
+    }
+
+    if (normalized.startsWith('INSERT INTO room_snapshots ')) {
+      const roomId = String(params[0]);
+      const pids = params[3] as string[];
+      const seqs = params[4] as number[];
+      const states = params[5] as string[];
+      for (let i = 0; i < pids.length; i += 1) {
+        snapshots.set(`${roomId}:${pids[i]!}:${seqs[i]!}`, { state_json: JSON.parse(states[i]!) });
+      }
+      return { rows: [] };
+    }
+
+    return { rows: [] };
+  }
+
+  const fakeClient = {
+    query: async (sql: string, params?: unknown[]) => runMockSql(sql, params),
+    release: () => undefined,
+  };
+  const fakePool = {
+    query: async (sql: string, params?: unknown[]) => runMockSql(sql, params),
+    connect: async () => fakeClient,
+  } as unknown as Pool;
+
+  const repo = new PostgresTechEmpireRepository(fakePool);
+  const service = new TechEmpireService(repo);
+  const PLAYER_COUNT = 40;
+
+  const host = await service.createRoom({
+    schemaVersion: 1,
+    mode: 'classroom',
+    maxPlayers: PLAYER_COUNT,
+    turnDurationSec: 60,
+    maxTurns: 2,
+    profile: { displayName: 'PG0', companyName: 'PGCo0' },
+  });
+  const roomId = host.state.room.roomId;
+  const roomCode = host.state.room.roomCode;
+
+  const sessions: TechEmpireV1.Session[] = [host];
+  for (let i = 1; i < PLAYER_COUNT; i += 1) {
+    recordedSql = [];
+    const joined = await service.joinRoom(roomCode, {
+      schemaVersion: 1,
+      profile: { displayName: `PG${i}`, companyName: `PGCo${i}` },
+    });
+    sessions.push(joined.session);
+    if (i === PLAYER_COUNT - 1) {
+      assert.ok(recordedSql.length <= 8, `40th joinRoom used ${recordedSql.length} queries`);
+      assert.equal(recordedSql.some((q) => q.includes('FROM cities')), false);
+      assert.equal(recordedSql.some((q) => q.includes('room_snapshots')), false);
+    }
+  }
+
+  // SET_READY in 40-player lobby: O(1) queries, 0 cities, 0 room_snapshots, 0 token DB lookup.
+  recordedSql = [];
+  const readyRes = await service.executeAction(sessions[1]!.roomSessionToken, {
+    schemaVersion: 1,
+    actionId: randomUUID(),
+    roomId,
+    turnId: 'lobby',
+    type: 'SET_READY',
+    payload: { ready: true },
+  });
+  assert.equal(readyRes.ack.success, true);
+  assert.ok(recordedSql.length <= 8, `SET_READY used ${recordedSql.length} queries`);
+  assert.equal(recordedSql.some((q) => q.includes('WHERE session_token_hash')), false);
+  assert.equal(recordedSql.some((q) => q.includes('cities')), false);
+  assert.equal(recordedSql.some((q) => q.includes('room_snapshots')), false);
+
+  // START_GAME for 40 players: O(1) batched queries (1 UNNEST cities, 1 UNNEST room_snapshots).
+  recordedSql = [];
+  const startRes = await service.executeAction(host.roomSessionToken, {
+    schemaVersion: 1,
+    actionId: randomUUID(),
+    roomId,
+    turnId: 'lobby',
+    type: 'START_GAME',
+    payload: {},
+  });
+  assert.equal(startRes.ack.success, true);
+  assert.ok(recordedSql.length <= 10, `START_GAME used ${recordedSql.length} queries`);
+  assert.equal(recordedSql.filter((q) => q.startsWith('INSERT INTO cities')).length, 1);
+  assert.equal(recordedSql.filter((q) => q.startsWith('INSERT INTO room_snapshots')).length, 1);
+
+  // BUILD by 1 player: 1 single-row city UPDATE, 0 market_orders, 0 room_snapshots.
+  recordedSql = [];
+  const buildRes = await service.executeAction(host.roomSessionToken, {
+    schemaVersion: 1,
+    actionId: randomUUID(),
+    roomId,
+    turnId: 't1',
+    type: 'BUILD',
+    payload: { buildingType: 'mine', x: 1, y: 0 },
+  });
+  assert.equal(buildRes.ack.success, true);
+  assert.ok(recordedSql.length <= 10, `BUILD used ${recordedSql.length} queries`);
+  assert.equal(recordedSql.filter((q) => q.startsWith('UPDATE cities SET')).length, 1);
+  assert.equal(recordedSql.some((q) => q.includes('market_orders')), false);
+  assert.equal(recordedSql.some((q) => q.includes('room_snapshots')), false);
+
+  // END_TURN for players 1..39: loads ONLY 1 city, writes 0 cities, 1 player UPDATE, lean rooms UPDATE.
+  let nonResolveEndTurnCount = 0;
+  for (let i = 0; i < PLAYER_COUNT - 1; i += 1) {
+    recordedSql = [];
+    const endRes = await service.executeAction(sessions[i]!.roomSessionToken, {
+      schemaVersion: 1,
+      actionId: randomUUID(),
+      roomId,
+      turnId: 't1',
+      type: 'END_TURN',
+      payload: {},
+    });
+    assert.equal(endRes.ack.success, true);
+    if (i === 0) {
+      nonResolveEndTurnCount = recordedSql.length;
+      assert.ok(nonResolveEndTurnCount <= 9, `END_TURN (1..39) used ${nonResolveEndTurnCount} queries`);
+      assert.equal(
+        recordedSql.some((q) => q.includes('WHERE room_id = $1 AND owner_player_id = $2')),
+        true,
+      );
+      assert.equal(recordedSql.some((q) => q.startsWith('UPDATE cities')), false);
+      assert.equal(recordedSql.some((q) => q.includes('jsonb_set')), true);
+      assert.equal(recordedSql.some((q) => q.includes('room_snapshots')), false);
+    }
+  }
+
+  // END_TURN for player 40 (Turn Resolve): ensures all 40 cities loaded, then 1 batched UNNEST per table!
+  recordedSql = [];
+  const resolveRes = await service.executeAction(sessions[PLAYER_COUNT - 1]!.roomSessionToken, {
+    schemaVersion: 1,
+    actionId: randomUUID(),
+    roomId,
+    turnId: 't1',
+    type: 'END_TURN',
+    payload: {},
+  });
+  assert.equal(resolveRes.ack.success, true);
+  const resolveEndTurnCount = recordedSql.length;
+  assert.ok(resolveEndTurnCount <= 12, `END_TURN (#40 resolve) used ${resolveEndTurnCount} queries`);
+  assert.equal(recordedSql.filter((q) => q.startsWith('UPDATE cities AS c SET')).length, 1);
+  assert.equal(recordedSql.filter((q) => q.startsWith('UPDATE room_players AS rp SET')).length, 1);
+  assert.equal(recordedSql.filter((q) => q.startsWith('INSERT INTO room_snapshots')).length, 1);
+
+  // getRoomStateByToken (resume): loads ONLY 1 city row + 0 session DB queries.
+  recordedSql = [];
+  const state = await service.getRoomStateByToken(roomId, host.roomSessionToken);
+  assert.ok('city' in state);
+  assert.equal(state.turn.turnNumber, 2);
+  assert.ok(recordedSql.length <= 3, `getRoomStateByToken used ${recordedSql.length} queries`);
+  assert.equal(
+    recordedSql.some((q) => q.includes('WHERE room_id = $1 AND owner_player_id = $2')),
+    true,
+  );
+
+  t.diagnostic(
+    `40-player Postgres SQL budget: END_TURN(1..39)=${nonResolveEndTurnCount} queries, END_TURN(#40 resolve)=${resolveEndTurnCount} queries, resume=${recordedSql.length} queries`,
+  );
+});
