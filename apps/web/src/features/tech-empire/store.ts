@@ -337,7 +337,10 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
       }
       set((s) => ({
         pendingAction: false,
-        notice: { kind: 'success', text: successText },
+        notice:
+          s.liveState?.room.status === 'finished'
+            ? s.notice
+            : { kind: 'success', text: successText },
         actionLog: appendLog(s.actionLog, `${logSummary} (ack seq #${ack.sequence})`),
       }));
       return true;
