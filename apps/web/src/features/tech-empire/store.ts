@@ -235,6 +235,7 @@ interface TechEmpireStore {
   // Sandbox-only helpers (hidden in Live M2)
   expandMapLocal: (direction: 'right' | 'down') => void;
   repairBuildingLocal: (buildingId: string) => void;
+  repairAllBuildingsLocal: () => void;
   upgradeBuildingLocal: (buildingId: string) => void;
   toggleBuildingPauseLocal: (buildingId: string) => void;
   applyDefenseMitigationLocal: (
@@ -1344,6 +1345,48 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
           text: `เริ่มซ่อมแซม ${BUILDING_META[b.type].labelTh} (-${repairCost}G, -1 AP) จะกลับมาทำงานในเทิร์นถัดไป`,
         },
         actionLog: appendLog(actionLog, `REPAIR ${b.buildingId} (-${repairCost}G)`),
+      });
+    },
+
+    repairAllBuildingsLocal: () => {
+      const { sessionMode, state, actionLog } = get();
+      if (sessionMode !== 'sandbox' || !('city' in state)) return;
+      const damaged = state.city.buildings.filter((b) => b.status === 'damaged');
+      if (damaged.length === 0) return;
+
+      const totalCost = damaged.reduce((sum, b) => sum + (b.repairCost ?? 60), 0);
+      if (state.city.company.resources.money < totalCost) {
+        playPixelSfx('error', get().sfxEnabled);
+        get().pushToast(
+          'เงินทุนไม่พอ',
+          `ต้องใช้ ${totalCost}G เพื่อซ่อมครบ ${damaged.length} หลัง`,
+          'error',
+        );
+        return;
+      }
+
+      const next = structuredClone(state);
+      for (const b of next.city.buildings) {
+        if (b.status === 'damaged') {
+          b.status = 'repair';
+          delete b.repairCost;
+          get().pushFloatingText(b.x, b.y, 'REPAIRING!', 'cyan');
+        }
+      }
+      next.city.company.resources.money -= totalCost;
+      next.lastSequence += 1;
+      syncSandboxScore(next);
+
+      const validated = TechEmpireV1.Snapshot.parse(next);
+      playPixelSfx('repair', get().sfxEnabled);
+      get().pushToast(
+        `ซ่อมแซมทั้งหมด ${damaged.length} หลัง`,
+        `ใช้เงิน ${totalCost}G · จะกลับมาทำงานวันถัดไป`,
+        'success',
+      );
+      set({
+        state: validated,
+        actionLog: appendLog(actionLog, `REPAIR_ALL (${damaged.length} buildings, -${totalCost}G)`),
       });
     },
 

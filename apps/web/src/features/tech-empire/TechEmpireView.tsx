@@ -18,6 +18,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BuildPalette, type DockTab } from './BuildPalette';
 import { AMENITY_META, DEFENSE_META, useCampusLivingStore } from './campusLivingStore';
 import { CityGridCanvas } from './CityGridCanvas';
+import { DailyReportCard } from './DailyReportCard';
 import type { FixtureMode } from './fixtures';
 import { HostProjectorModal } from './HostProjectorModal';
 import { HudBar } from './HudBar';
@@ -115,6 +116,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
   const focusTarget = useTechEmpireStore((s) => s.focusTarget);
   const dismissToast = useTechEmpireStore((s) => s.dismissToast);
   const repairBuildingLocal = useTechEmpireStore((s) => s.repairBuildingLocal);
+  const repairAllBuildingsLocal = useTechEmpireStore((s) => s.repairAllBuildingsLocal);
   const upgradeBuildingLocal = useTechEmpireStore((s) => s.upgradeBuildingLocal);
   const toggleBuildingPauseLocal = useTechEmpireStore((s) => s.toggleBuildingPauseLocal);
 
@@ -174,6 +176,10 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
   );
 
   const activeDisaster = snapshot?.activeEvents[0] ?? null;
+  const damagedBuildings = snapshot
+    ? snapshot.city.buildings.filter((b) => b.status === 'damaged')
+    : [];
+  const totalRepairCost = damagedBuildings.reduce((sum, b) => sum + (b.repairCost ?? 60), 0);
 
   const closeInspector = useCallback(() => {
     selectBuilding(null);
@@ -434,11 +440,48 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
             {/* Top-Left Collapsed Quest Tracker Chip */}
             <MissionTracker snapshot={snapshot} />
 
-            {/* Top-Center Compact Clickable Disaster Warning Chip */}
+            {/* Auto Daily Report Summary Card on New Day */}
+            <DailyReportCard snapshot={snapshot} />
+
+            {/* Damaged Buildings Quick Focus & Repair All Chip */}
+            {damagedBuildings.length > 0 && (
+              <div
+                className={`absolute left-3 z-40 flex items-center gap-1 transition-all ${
+                  dayPhase !== 'day' ? 'top-24' : 'top-14'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPixelSfx('click', sfxEnabled);
+                    const first = damagedBuildings[0];
+                    selectBuilding(first.buildingId);
+                    focusTarget('building', first.buildingId);
+                  }}
+                  title="โฟกัสอาคารที่เสียหาย"
+                  className="px-alert-banner flex items-center gap-1.5 !border-[5px] !px-2 !py-0.5 text-[11px] font-bold shadow-[2px_2px_0_#142233]"
+                >
+                  <PixelIcon name="ico_warning" size={13} />
+                  <span>เสียหาย {damagedBuildings.length} หลัง</span>
+                </button>
+                {sessionMode === 'sandbox' && (
+                  <button
+                    type="button"
+                    onClick={() => repairAllBuildingsLocal()}
+                    className="px-btn-gold !border-[5px] !px-2 !py-0.5 text-[11px] shadow-[2px_2px_0_#142233]"
+                  >
+                    <Wrench className="h-3 w-3" />
+                    <span>ซ่อมทั้งหมด ({totalRepairCost}G)</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Top-Center Compact Clickable Disaster Warning Chip (row 2 on <640px mobile so it never overlaps Quest chip) */}
             {activeDisaster && (
               <div
                 className={`absolute left-1/2 z-40 -translate-x-1/2 transition-all ${
-                  dayPhase !== 'day' ? 'top-12' : 'top-3'
+                  dayPhase !== 'day' ? 'top-24 sm:top-12' : 'top-14 sm:top-3'
                 }`}
               >
                 <button
@@ -510,9 +553,9 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
               </div>
             )}
 
-            {/* Compact Right Inspector (No Vertical Scrollbar, Direct Entity Title) */}
+            {/* Compact Right Inspector (Bottom Sheet on Mobile <640px, Right Card on Desktop) */}
             {hasInspectorSelection && (
-              <aside className="px-panel-light absolute top-14 right-3 z-45 w-72 max-w-[calc(100%-1.5rem)] !border-[8px] !p-0 shadow-[3px_3px_0_#142233]">
+              <aside className="px-panel-light absolute right-2 bottom-28 left-2 z-45 !border-[8px] !p-0 shadow-[3px_3px_0_#142233] sm:top-14 sm:right-3 sm:bottom-auto sm:left-auto sm:w-72">
                 {selectedBuilding && (
                   <div>
                     <div className="flex items-center justify-between gap-2 bg-[#1E324A] px-2.5 py-2 text-white">
@@ -798,10 +841,10 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
               </aside>
             )}
 
-            {/* Unified Bottom Game Dock: Left Mode Nav + Center/Right Inventory Build Slots */}
-            <div className="z-40 flex shrink-0 flex-wrap items-end justify-between gap-2 px-3 pt-1 pb-2.5">
-              {/* Pixel Game Mode Bar (Bottom-Left) */}
-              <nav className="px-panel-dark flex shrink-0 items-center gap-1 !border-[6px] !p-1 shadow-[3px_3px_0_#142233]">
+            {/* Unified Bottom Game Dock: Responsive Stack on Mobile, Side-by-Side on Desktop */}
+            <div className="z-40 flex shrink-0 flex-col-reverse gap-1.5 px-2 pt-1 pb-2 sm:flex-row sm:items-end sm:justify-between sm:gap-2 sm:px-3 sm:pb-2.5">
+              {/* Pixel Game Mode Bar (Full-Width on Mobile, Bottom-Left on Desktop) */}
+              <nav className="px-panel-dark grid shrink-0 grid-cols-4 gap-1 !border-[6px] !p-1 shadow-[3px_3px_0_#142233] sm:flex sm:items-center">
                 {WORKSPACE_TABS.map((tab) => {
                   const active = workspaceTab === tab.id;
                   return (
@@ -812,12 +855,12 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                         playPixelSfx('click', sfxEnabled);
                         setWorkspaceTab(tab.id);
                       }}
-                      className={`!border-[5px] !px-2.5 !py-1 text-[11px] ${
+                      className={`!border-[5px] !px-1.5 !py-1 text-[10px] sm:!px-2.5 sm:text-[11px] ${
                         active ? 'px-btn-gold' : 'px-btn-slate'
                       }`}
                     >
-                      <PixelIcon name={tab.icon} size={15} />
-                      <span>{tab.label}</span>
+                      <PixelIcon name={tab.icon} size={14} />
+                      <span className="truncate">{tab.label}</span>
                     </button>
                   );
                 })}

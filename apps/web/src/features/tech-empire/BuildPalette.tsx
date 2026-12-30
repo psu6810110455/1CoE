@@ -88,10 +88,10 @@ export function BuildPalette({
   const hasActiveTool =
     buildTool !== null || amenityBuildTool !== null || defenseBuildTool !== null;
 
-  const tabs: Array<{ id: DockTab; label: string; icon: UiIconName; alert?: boolean }> = [
-    { id: 'core', label: 'อาคารหลัก', icon: 'ico_build' },
-    { id: 'amenities', label: 'ร้านค้า & พักผ่อน', icon: 'ico_cafe' },
-    { id: 'defenses', label: 'ป้องกันภัย', icon: 'ico_shield', alert: hasActiveDisaster },
+  const tabs: Array<{ id: DockTab; label: string; shortLabel: string; icon: UiIconName; alert?: boolean }> = [
+    { id: 'core', label: 'อาคารหลัก', shortLabel: 'อาคาร', icon: 'ico_build' },
+    { id: 'amenities', label: 'ร้านค้า & พักผ่อน', shortLabel: 'ร้านค้า', icon: 'ico_cafe' },
+    { id: 'defenses', label: 'ป้องกันภัย', shortLabel: 'ป้องกัน', icon: 'ico_shield', alert: hasActiveDisaster },
   ];
 
   return (
@@ -112,11 +112,13 @@ export function BuildPalette({
               playPixelSfx('click', sfxEnabled);
               onToggleCollapse();
             }}
-            className="px-panel-dark flex items-center gap-1.5 !border-[5px] !px-2.5 !py-1 text-[11px] font-bold text-white"
+            className="px-panel-dark flex items-center gap-1 !border-[5px] !px-2 !py-1 text-[11px] font-bold text-white sm:gap-1.5 sm:!px-2.5"
           >
             <PixelIcon name="ico_build" size={14} />
-            <span>คลังก่อสร้าง</span>
-            <span className="px-font-pixel bg-[#142233] px-1 text-[9px] text-[#67E8F9]">B</span>
+            <span className="hidden sm:inline">คลังก่อสร้าง</span>
+            <span className="px-font-pixel hidden bg-[#142233] px-1 text-[9px] text-[#67E8F9] sm:inline">
+              B
+            </span>
             {collapsed ? (
               <ChevronUp className="h-3.5 w-3.5 text-[#9EB0C4]" />
             ) : (
@@ -135,12 +137,13 @@ export function BuildPalette({
                     playPixelSfx('click', sfxEnabled);
                     setTab(t.id);
                   }}
-                  className={`relative flex items-center gap-1.5 !border-[6px] !border-b-0 !px-2.5 !py-1 text-[11px] font-bold transition ${
+                  className={`relative flex items-center gap-1 !border-[5px] !border-b-0 !px-2 !py-1 text-[11px] font-bold transition sm:gap-1.5 sm:!border-[6px] sm:!px-2.5 ${
                     isActive ? 'px-tab-active' : 'px-tab-idle hover:text-white'
                   }`}
                 >
-                  <PixelIcon name={t.icon} size={14} />
-                  <span>{t.label}</span>
+                  <PixelIcon name={t.icon} size={13} />
+                  <span className="sm:hidden">{t.shortLabel}</span>
+                  <span className="hidden sm:inline">{t.label}</span>
                   {t.alert && (
                     <span className="h-2 w-2 border border-[#142233] bg-[#DC2626]" />
                   )}

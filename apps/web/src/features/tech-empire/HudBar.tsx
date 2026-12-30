@@ -254,7 +254,7 @@ export function HudBar({
   ];
 
   return (
-    <header className="px-panel-dark px-ui-root relative z-45 flex h-[54px] w-full shrink-0 items-center justify-between gap-2 px-1.5">
+    <header className="px-panel-dark px-ui-root relative z-45 flex w-full shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 !border-[6px] !px-1.5 !py-1 sm:h-[54px] sm:flex-nowrap sm:!border-[12px] sm:!py-0">
       {/* Left: Back + Company Name + Day/Time Badge */}
       <div className="flex min-w-0 shrink-0 items-center gap-1.5">
         {onOpenLegacyGame && (
@@ -273,7 +273,7 @@ export function HudBar({
         )}
 
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="max-w-[118px] truncate text-xs font-bold tracking-wide text-white xl:max-w-[165px]">
+          <span className="max-w-[96px] truncate text-xs font-bold tracking-wide text-white sm:max-w-[120px] xl:max-w-[165px]">
             {company.name}
           </span>
           <span
@@ -294,18 +294,19 @@ export function HudBar({
             cycleTimeOfDay();
           }}
           title="คลิกเพื่อสลับเวลา กลางวัน / เย็น / กลางคืน"
-          className="px-hud-slot inline-flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11px] font-bold transition"
+          className="px-hud-slot inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 text-[11px] font-bold transition sm:gap-1.5 sm:px-2 sm:py-1"
         >
-          <PixelIcon name={timeCfg.icon} size={15} />
+          <PixelIcon name={timeCfg.icon} size={14} />
           <span className={`px-font-num whitespace-nowrap ${timeCfg.textCls}`}>
-            DAY {displayDayNumber}/{turn.maxTurns}
+            D{displayDayNumber}
+            <span className="hidden sm:inline">/{turn.maxTurns}</span>
           </span>
           <span className="hidden text-[11px] text-[#CBD5E1] xl:inline">· {timeCfg.label}</span>
         </button>
       </div>
 
-      {/* Center: Compact Zero-Scroll Resource Slots */}
-      <div className="flex min-w-0 items-center gap-1">
+      {/* Center: Compact Zero-Scroll Resource Slots (wraps cleanly as row 2 on <640px mobile) */}
+      <div className="order-3 flex w-full min-w-0 items-center justify-between gap-1 sm:order-none sm:w-auto sm:justify-start">
         {primaryResources.map((chip) => {
           const isOpen = openPopoverKey === chip.key;
           return (
@@ -358,7 +359,7 @@ export function HudBar({
 
         {/* Compact Secondary Resources Chip (Components & Data) */}
         <div
-          className="relative shrink-0"
+          className="relative hidden shrink-0 sm:block"
           onMouseEnter={() => setOpenPopoverKey('secondary')}
           onMouseLeave={() => setOpenPopoverKey((prev) => (prev === 'secondary' ? null : prev))}
         >
@@ -448,7 +449,7 @@ export function HudBar({
         </button>
 
         {/* Compact Utility Icon Buttons (Projector, Leaderboard/Log, Mode Settings) */}
-        <div className="flex items-center gap-1 border-l border-white/15 pl-1.5">
+        <div className="flex items-center gap-1 border-l border-white/15 pl-1">
           {onOpenProjector && (
             <button
               type="button"
@@ -458,7 +459,7 @@ export function HudBar({
               }}
               title="เปิดจอโปรเจกเตอร์"
               aria-label="เปิดจอโปรเจกเตอร์"
-              className="px-btn-slate h-7 w-7 !border-[4px] !p-0"
+              className="px-btn-slate hidden h-7 w-7 !border-[4px] !p-0 sm:inline-flex"
             >
               <PixelIcon name="ico_projector" size={15} />
             </button>
