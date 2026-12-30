@@ -14,6 +14,7 @@ from gen_emotes import generate_all_emotes
 from gen_npcs import generate_all_npcs
 from gen_props import generate_all_props
 from gen_terrain import generate_all_terrain
+from gen_ui import generate_all_ui
 from gen_vehicles import generate_all_vehicles
 from qa_check import run_qa
 
@@ -39,9 +40,10 @@ def _card_html(rel: str, meta: dict) -> str:
 def write_preview_html(out_root: Path, manifest: dict) -> None:
     total_assets = sum(
         len(manifest[k])
-        for k in ("buildings", "amenities", "defenses", "terrain", "vehicles", "props", "emotes", "npcs", "disasters")
+        for k in ("buildings", "amenities", "defenses", "terrain", "vehicles", "props", "emotes", "npcs", "disasters", "ui")
     )
     sections = [
+        (f"Pixel Game UI — 9-Slice Frames, Buttons & 16×16 Icons ({len(manifest['ui'])})", "ui"),
         (f"Meadow Grass, Roads, Walkways, Coast & Edge Caps ({len(manifest['terrain'])})", "terrain"),
         (f"Disaster Defenses — Seawall, Ash Dome & EMP Jammer ({len(manifest['defenses'])})", "defenses"),
         (f"Wind-Swaying Nature, Wildlife & Night Lighting Props ({len(manifest['props'])})", "props"),
@@ -174,9 +176,10 @@ def main() -> int:
     emote_entries = generate_all_emotes(out_root / "emotes")
     npc_entries = generate_all_npcs(out_root / "npcs")
     disaster_files = generate_all_disasters(out_root / "disasters")
+    ui_entries = generate_all_ui(out_root / "ui")
 
     manifest = {
-        "schemaVersion": 4,
+        "schemaVersion": 5,
         "tileSize": 64,
         "buildings": _index_entries(building_entries),
         "amenities": _index_entries(amenity_entries),
@@ -186,6 +189,7 @@ def main() -> int:
         "props": _index_entries(prop_entries),
         "emotes": _index_entries(emote_entries),
         "npcs": _index_entries(npc_entries),
+        "ui": _index_entries(ui_entries),
         "disasters": {
             f"disasters/{name}": {
                 "frames": 4,
@@ -206,7 +210,8 @@ def main() -> int:
         f"Generated {len(building_entries)} buildings, {len(amenity_entries)} amenities, "
         f"{len(defense_entries)} defenses, {len(terrain_entries)} terrain, "
         f"{len(vehicle_entries)} vehicles, {len(prop_entries)} props, "
-        f"{len(emote_entries)} emotes, {len(npc_entries)} npcs, {len(disaster_files)} disasters."
+        f"{len(emote_entries)} emotes, {len(npc_entries)} npcs, "
+        f"{len(disaster_files)} disasters, {len(ui_entries)} UI assets."
     )
     ok = run_qa(out_root)
     return 0 if ok else 1

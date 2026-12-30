@@ -112,6 +112,7 @@ def run_qa(assets_root: Path) -> bool:
         ("vehicles", False, False),
         ("props", False, False),
         ("emotes", False, False),
+        ("ui", False, False),
     ]
 
     for section, is_building, default_opaque in section_rules:

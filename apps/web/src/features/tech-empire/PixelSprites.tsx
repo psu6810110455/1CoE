@@ -13,6 +13,7 @@ import {
   getNpcSpriteUrl,
   getPropSprite,
   getTerrainEdgeSpriteUrl,
+  getUiIconUrl,
   getVehicleSprite,
   getWalkwaySpriteUrl,
   type NpcActionState,
@@ -20,9 +21,34 @@ import {
   type SpriteDescriptor,
   type TerrainEdgeKind,
   type TerrainEdgeSide,
+  type UiIconName,
   type VehicleDirection,
   type VehicleType,
 } from './spriteManifest';
+
+export function PixelIcon({
+  name,
+  size = 16,
+  className = '',
+  alt = '',
+}: {
+  name: UiIconName;
+  size?: number;
+  className?: string;
+  alt?: string;
+}) {
+  return (
+    <img
+      src={getUiIconUrl(name)}
+      alt={alt}
+      width={size}
+      height={size}
+      draggable={false}
+      className={`px-icon ${className}`}
+      style={{ width: size, height: size }}
+    />
+  );
+}
 
 interface SpriteCSSProperties extends CSSProperties {
   '--sprite-w'?: string;

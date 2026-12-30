@@ -73,6 +73,21 @@ ALERT_RED = hex_to_rgba("#DC2626")
 ALERT_ORANGE = hex_to_rgba("#F97316")
 ALERT_YELLOW = hex_to_rgba("#FACC15")
 
+# CoE Slate & Sky Paper UI Palette
+UI_INK = hex_to_rgba("#142233")          # Outer Pixel Ink (deep slate-navy, never #000000)
+UI_DARK_BASE = hex_to_rgba("#1E324A")    # Dark HUD Frame base
+UI_DARK_MID = hex_to_rgba("#2B4666")     # Dark HUD Frame midtone
+UI_DARK_HI = hex_to_rgba("#4A709C")      # Dark HUD Frame top-left highlight
+UI_LIGHT_BG = hex_to_rgba("#EBF0F5")     # Light Panel surface
+UI_LIGHT_SLOT = hex_to_rgba("#D4DDE7")   # Inset slot surface
+UI_PURE_WHITE = hex_to_rgba("#FFFFFF")   # 1px crisp top-left bevel highlight
+UI_LIGHT_SHADOW = hex_to_rgba("#9EB0C4") # Light Panel bottom-right shadow
+UI_GOLD_HI = hex_to_rgba("#FBBF24")      # Gold CTA top bevel
+UI_GOLD_MID = hex_to_rgba("#F59E0B")     # Gold CTA midtone
+UI_GOLD_DARK = hex_to_rgba("#B45309")    # Gold CTA bottom shadow
+UI_BLUE_MID = hex_to_rgba("#2563EB")     # Blue CTA midtone
+UI_GREEN_MID = hex_to_rgba("#16A34A")    # Green OK / Progress midtone
+
 MASTER_PALETTE: set[RGBA] = {
     TRANSPARENT,
     NAVY, BLUE_DARK, BLUE_MID, BLUE_LIGHT,
@@ -85,6 +100,9 @@ MASTER_PALETTE: set[RGBA] = {
     SEA_DARK, SEA_SHADOW, SEA_MID, SAND_FOAM,
     EARTH_DARK, EARTH_SHADOW, EARTH_MID, EARTH_LIGHT,
     ALERT_DARK, ALERT_RED, ALERT_ORANGE, ALERT_YELLOW,
+    UI_INK, UI_DARK_BASE, UI_DARK_MID, UI_DARK_HI,
+    UI_LIGHT_BG, UI_LIGHT_SLOT, UI_PURE_WHITE, UI_LIGHT_SHADOW,
+    UI_GOLD_HI, UI_GOLD_MID, UI_GOLD_DARK, UI_BLUE_MID, UI_GREEN_MID,
 }
 
 MASTER_RGB_SET: set[tuple[int, int, int]] = {

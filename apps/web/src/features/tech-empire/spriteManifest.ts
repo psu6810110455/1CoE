@@ -278,3 +278,59 @@ export function getPropSprite(type: PropType): SpriteDescriptor {
 export function getEmoteSpriteUrl(type: EmoteType): string {
   return `${BASE_PATH}/emotes/emote_${type}.png`;
 }
+
+export type UiFrameName =
+  | 'panel_dark'
+  | 'panel_light'
+  | 'slot_inset'
+  | 'slot_selected'
+  | 'alert_banner'
+  | 'tooltip_dark'
+  | 'tab_active'
+  | 'tab_idle';
+
+export type UiButtonVariant = 'btn_gold' | 'btn_blue' | 'btn_slate' | 'btn_light' | 'btn_danger';
+
+export type UiButtonState = 'normal' | 'hover' | 'pressed';
+
+export type UiIconName =
+  | 'ico_gold'
+  | 'ico_material'
+  | 'ico_energy'
+  | 'ico_worker'
+  | 'ico_research'
+  | 'ico_component'
+  | 'ico_data'
+  | 'ico_sun'
+  | 'ico_sunset'
+  | 'ico_moon'
+  | 'ico_ap'
+  | 'ico_clock'
+  | 'ico_warning'
+  | 'ico_check'
+  | 'ico_checkbox_empty'
+  | 'ico_map'
+  | 'ico_tech'
+  | 'ico_market'
+  | 'ico_trophy'
+  | 'ico_build'
+  | 'ico_shield'
+  | 'ico_cafe'
+  | 'ico_projector'
+  | 'ico_settings'
+  | 'ico_close'
+  | 'ico_upgrade'
+  | 'ico_pause'
+  | 'ico_play';
+
+export function getUiFrameUrl(name: UiFrameName): string {
+  return `${BASE_PATH}/ui/frames/${name}.png`;
+}
+
+export function getUiButtonUrl(variant: UiButtonVariant, state: UiButtonState = 'normal'): string {
+  return `${BASE_PATH}/ui/buttons/${variant}_${state}.png`;
+}
+
+export function getUiIconUrl(name: UiIconName): string {
+  return `${BASE_PATH}/ui/icons/${name}.png`;
+}

@@ -461,7 +461,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
 
   return (
     <div
-      className="pt-panel relative flex flex-1 flex-col overflow-hidden bg-[#E2E8F0]/55"
+      className="px-world-backdrop relative flex flex-1 flex-col overflow-hidden"
       onContextMenu={(e) => {
         if (isPlacing) {
           e.preventDefault();
@@ -561,8 +561,8 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             setShortcutsOpen(false);
           }}
           title="ตัวเลือกมุมมองแผนที่ & คีย์ลัด"
-          className={`pt-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-black ${
-            viewOptionsOpen ? 'bg-[#0F2942] text-[#67E8F9]' : 'bg-white text-[#0F2942]'
+          className={`inline-flex items-center gap-1.5 !border-[5px] !px-2.5 !py-1 text-xs font-bold ${
+            viewOptionsOpen ? 'px-btn-blue' : 'px-btn-slate'
           }`}
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -570,7 +570,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
         </button>
 
         {viewOptionsOpen && (
-          <div className="pt-panel absolute top-full right-0 mt-1.5 w-60 bg-white p-3 text-xs">
+          <div className="px-panel-light absolute top-full right-0 mt-1.5 w-60 !border-[8px] !p-2.5 text-xs shadow-[3px_3px_0_#142233]">
             <div className="mb-2 flex items-center justify-between border-b border-[#E2E8F0] pb-1.5">
               <span className="font-mono-num text-[10px] font-black text-[#475569]">
                 VIEW OPTIONS · {map.width}×{map.height}
@@ -791,7 +791,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
       </div>
 
       {/* Floating Control Group 2 (Bottom-Right): Compact Zoom + Fit Cluster */}
-      <div className="pt-panel absolute right-3 bottom-3 z-40 flex items-center bg-white">
+      <div className="px-panel-dark absolute right-3 bottom-3 z-40 flex items-center !border-[5px] !p-0.5 text-white shadow-[2px_2px_0_#142233]">
         <button
           type="button"
           onClick={() => {
@@ -800,11 +800,11 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
           }}
           aria-label="Zoom out"
           title="ซูมออก (-)"
-          className="px-2 py-1.5 text-[#0F2942] hover:bg-[#F8FAFC]"
+          className="px-2 py-1 text-[#CBD5E1] hover:bg-white/10 hover:text-white"
         >
           <ZoomOut className="h-3.5 w-3.5" />
         </button>
-        <span className="font-mono-num w-10 border-x border-[#E2E8F0] text-center text-[10px] font-black text-[#0F2942]">
+        <span className="px-font-num w-10 border-x border-white/15 text-center text-[11px] font-bold text-[#67E8F9]">
           {Math.round(zoom * 100)}%
         </span>
         <button
@@ -815,7 +815,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
           }}
           aria-label="Zoom in"
           title="ซูมเข้า (+)"
-          className="px-2 py-1.5 text-[#0F2942] hover:bg-[#F8FAFC]"
+          className="px-2 py-1 text-[#CBD5E1] hover:bg-white/10 hover:text-white"
         >
           <ZoomIn className="h-3.5 w-3.5" />
         </button>
@@ -824,7 +824,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
           onClick={handleFitCenter}
           aria-label="Fit map"
           title="จัดกึ่งกลางและรีเซ็ต 100% (0)"
-          className="inline-flex items-center gap-1 border-l border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 font-mono-num text-[10px] font-black text-[#1D4ED8] hover:bg-[#EFF6FF]"
+          className="inline-flex items-center gap-1 border-l border-white/15 px-2 py-1 text-[10px] font-bold text-[#FBBF24] hover:bg-white/10"
         >
           <Maximize2 className="h-3 w-3" />
           <span>Fit</span>
@@ -841,13 +841,13 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
           handleViewportMouseUp();
           setHoveredTile(null);
         }}
-        className={`pt-panel-grid flex-1 overflow-auto p-4 sm:p-6 ${
+        className={`flex flex-1 items-center justify-center overflow-auto p-3 sm:p-4 ${
           isDragging ? 'cursor-grabbing select-none' : spacePressed ? 'cursor-grab' : ''
         }`}
       >
         <div
           key={activeDisasterId ?? 'calm'}
-          className={`relative mx-auto overflow-hidden border-[3px] border-[#0F2942] bg-[#5BA652] ring-4 ring-[#3C7843]/35 shadow-[4px_4px_0_#0F2942] ${
+          className={`relative shrink-0 overflow-hidden border-[3px] border-[#142233] bg-[#5BA652] ring-4 ring-[#0F2942]/45 shadow-[0_8px_24px_rgba(10,24,42,0.55)] ${
             activeDisasterId && ambientEffectsEnabled ? 'pt-disaster-shake' : ''
           }`}
           style={{

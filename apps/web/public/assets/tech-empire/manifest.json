@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "tileSize": 64,
   "buildings": {
     "buildings/office_active.png": {
@@ -1259,6 +1259,314 @@
       "frameWidth": 32,
       "frameHeight": 32,
       "durationMs": 320
+    }
+  },
+  "ui": {
+    "ui/frames/panel_dark.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/frames/panel_light.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/frames/slot_inset.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/frames/slot_selected.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/frames/alert_banner.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/frames/tooltip_dark.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/frames/tab_active.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/frames/tab_idle.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_gold_normal.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_gold_hover.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_gold_pressed.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_blue_normal.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_blue_hover.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_blue_pressed.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_slate_normal.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_slate_hover.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_slate_pressed.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_light_normal.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_light_hover.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_light_pressed.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_danger_normal.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_danger_hover.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_danger_pressed.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/icons/ico_gold.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_material.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_energy.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_worker.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_research.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_component.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_data.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_sun.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_sunset.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_moon.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_ap.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_clock.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_warning.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_check.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_checkbox_empty.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_map.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_tech.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_market.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_trophy.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_build.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_shield.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_cafe.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_projector.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_settings.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_close.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_upgrade.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_pause.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_play.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
     }
   },
   "disasters": {

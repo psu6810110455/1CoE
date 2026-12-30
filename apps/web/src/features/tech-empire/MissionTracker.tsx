@@ -1,8 +1,9 @@
 import type { TechEmpireV1 } from '@1coe/shared';
-import { CheckCircle2, ChevronDown, ChevronUp, Circle, Target } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useState } from 'react';
 import { useCampusLivingStore } from './campusLivingStore';
 import { playPixelSfx } from './pixelAudio';
+import { PixelIcon } from './PixelSprites';
 import { useTechEmpireStore } from './store';
 
 interface MissionTrackerProps {
@@ -13,12 +14,13 @@ export function MissionTracker({ snapshot }: MissionTrackerProps) {
   const sfxEnabled = useTechEmpireStore((s) => s.sfxEnabled);
   const defenses = useCampusLivingStore((s) => s.defenses);
   const dayPhase = useCampusLivingStore((s) => s.dayPhase);
-  const [open, setOpen] = useState(true);
+  // Collapsed by default so the quest tracker never blocks buildings on the map
+  const [open, setOpen] = useState(false);
 
   const missions = [
     {
       id: 'm-defense',
-      title: 'สกัดคลื่นสึนามิ / วางอุปกรณ์ป้องกัน',
+      title: 'วางอุปกรณ์ป้องกันภัยพิบัติ',
       done: defenses.length >= 1 || snapshot.activeEvents.length === 0,
     },
     {
@@ -42,50 +44,52 @@ export function MissionTracker({ snapshot }: MissionTrackerProps) {
 
   return (
     <div
-      className={`pt-panel absolute left-3 z-40 w-60 bg-white/96 transition-all ${
+      className={`px-ui-root absolute left-3 z-40 transition-all ${
         dayPhase !== 'day' ? 'top-12' : 'top-3'
       }`}
     >
+      {/* Compact Quest Tracker Chip */}
       <button
         type="button"
         onClick={() => {
           playPixelSfx('click', sfxEnabled);
           setOpen((v) => !v);
         }}
-        className="flex w-full items-center justify-between px-2.5 py-1.5 text-left"
+        className="px-panel-dark flex items-center gap-2 !border-[6px] !px-2.5 !py-1 text-left text-xs font-bold text-white shadow-[2px_2px_0_#142233]"
       >
-        <span className="inline-flex items-center gap-1.5 font-mono-num text-[11px] font-black text-[#0F2942]">
-          <Target className="h-3.5 w-3.5 text-[#1D4ED8]" />
-          <span>ภารกิจแคมปัส</span>
-          <span className="border border-[#E2E8F0] bg-[#F8FAFC] px-1 text-[10px] text-[#10B981]">
-            {completed}/{missions.length}
-          </span>
+        <PixelIcon name={completed === missions.length ? 'ico_check' : 'ico_trophy'} size={15} />
+        <span>ภารกิจ</span>
+        <span className="px-font-num bg-[#142233] px-1.5 py-0.5 text-[11px] font-bold text-[#4ADE80]">
+          {completed}/{missions.length}
         </span>
         {open ? (
-          <ChevronUp className="h-3.5 w-3.5 text-[#64748B]" />
+          <ChevronUp className="h-3.5 w-3.5 text-[#9EB0C4]" />
         ) : (
-          <ChevronDown className="h-3.5 w-3.5 text-[#64748B]" />
+          <ChevronDown className="h-3.5 w-3.5 text-[#9EB0C4]" />
         )}
       </button>
 
+      {/* Expandable Quest Checklist */}
       {open && (
-        <ul className="space-y-1 border-t border-[#E2E8F0] px-2.5 py-2 text-[11px]">
-          {missions.map((m) => (
-            <li
-              key={m.id}
-              className={`flex items-start gap-1.5 leading-snug ${
-                m.done ? 'text-[#64748B] line-through' : 'font-semibold text-[#0F2942]'
-              }`}
-            >
-              {m.done ? (
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#10B981]" />
-              ) : (
-                <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
-              )}
-              <span>{m.title}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="px-panel-light mt-1.5 w-64 !border-[8px] !p-2 shadow-[3px_3px_0_#142233]">
+          <ul className="space-y-1.5 text-[11px]">
+            {missions.map((m) => (
+              <li
+                key={m.id}
+                className={`flex items-start gap-2 leading-snug ${
+                  m.done ? 'text-[#64748B] line-through' : 'font-bold text-[#142233]'
+                }`}
+              >
+                <PixelIcon
+                  name={m.done ? 'ico_check' : 'ico_checkbox_empty'}
+                  size={15}
+                  className="mt-0.5"
+                />
+                <span>{m.title}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );
