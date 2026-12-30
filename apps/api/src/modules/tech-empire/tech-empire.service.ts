@@ -83,18 +83,42 @@ export interface ExecuteActionResult {
   eventsByPlayer: Map<string, TechEmpireV1.Event>;
 }
 
+export type RoomEventsListener = (
+  roomId: string,
+  eventsByPlayer: Map<string, TechEmpireV1.Event>,
+) => void;
+
 export interface TechEmpireServiceOptions {
   now?: () => Date;
+  onEvents?: RoomEventsListener;
 }
 
 export class TechEmpireService {
   private readonly now: () => Date;
+  private readonly eventListeners = new Set<RoomEventsListener>();
 
   constructor(
     private readonly repo: TechEmpireRepository,
     options?: TechEmpireServiceOptions,
   ) {
     this.now = options?.now ?? (() => new Date());
+    if (options?.onEvents) {
+      this.eventListeners.add(options.onEvents);
+    }
+  }
+
+  subscribeEvents(listener: RoomEventsListener): () => void {
+    this.eventListeners.add(listener);
+    return () => {
+      this.eventListeners.delete(listener);
+    };
+  }
+
+  private notifyEvents(roomId: string, eventsByPlayer: Map<string, TechEmpireV1.Event>): void {
+    if (eventsByPlayer.size === 0) return;
+    for (const listener of this.eventListeners) {
+      listener(roomId, eventsByPlayer);
+    }
   }
 
   private resolveOptionalUserId(authorizationHeader?: string): string | null {
@@ -215,7 +239,7 @@ export class TechEmpireService {
     const sessionTokenHash = hashRoomSessionToken(roomSessionToken);
     const sessionExpiresAt = new Date(nowDate.getTime() + ROOM_SESSION_TTL_MS).toISOString();
 
-    return this.repo.withRoomTransaction(roomLookup.room.roomId, async (tx) => {
+    const result = await this.repo.withRoomTransaction(roomLookup.room.roomId, async (tx) => {
       addPlayerToRoom({
         aggregate: tx.aggregate,
         playerId,
@@ -265,6 +289,9 @@ export class TechEmpireService {
         eventsByPlayer,
       };
     });
+
+    this.notifyEvents(roomLookup.room.roomId, result.eventsByPlayer);
+    return result;
   }
 
   async getRoomState(roomId: string, authorizationHeader?: string): Promise<TechEmpireV1.State> {
@@ -321,7 +348,7 @@ export class TechEmpireService {
       const payloadHash = computeActionPayloadHash(action);
       const nowIso = this.now().toISOString();
 
-      return await this.repo.withRoomTransaction(roomId, async (tx) => {
+      const result = await this.repo.withRoomTransaction(roomId, async (tx) => {
         const existingAction = await tx.findAction(playerId, action.actionId);
         if (existingAction) {
           if (existingAction.payloadHash === payloadHash) {
@@ -400,6 +427,9 @@ export class TechEmpireService {
           eventsByPlayer,
         };
       });
+
+      this.notifyEvents(roomId, result.eventsByPlayer);
+      return result;
     } catch (err) {
       if (err instanceof TechEmpireError) {
         return {
@@ -414,15 +444,25 @@ export class TechEmpireService {
     }
   }
 
-  async forceResolveTurn(roomId: string): Promise<Map<string, TechEmpireV1.Event>> {
+  async forceResolveTurn(
+    roomId: string,
+    expectedTurnId?: string,
+  ): Promise<Map<string, TechEmpireV1.Event>> {
     const nowIso = this.now().toISOString();
-    return this.repo.withRoomTransaction(roomId, async (tx) => {
-      resolveTurnTick(tx.aggregate, nowIso);
+    const eventsByPlayer = await this.repo.withRoomTransaction(roomId, async (tx) => {
+      if (tx.aggregate.room.status !== 'playing') {
+        return new Map<string, TechEmpireV1.Event>();
+      }
+      if (expectedTurnId && tx.aggregate.currentTurnId !== expectedTurnId) {
+        return new Map<string, TechEmpireV1.Event>();
+      }
+
+      const resolvedStatus = resolveTurnTick(tx.aggregate, nowIso);
 
       const snapshotsByPlayerId = new Map<string, TechEmpireV1.State>();
-      const eventsByPlayer = new Map<string, TechEmpireV1.Event>();
+      const nextEvents = new Map<string, TechEmpireV1.Event>();
       const eventType: TechEmpireV1.Event['type'] =
-        tx.aggregate.room.status === 'finished' ? 'MATCH_FINISHED' : 'STATE_UPDATED';
+        resolvedStatus === 'finished' ? 'MATCH_FINISHED' : 'STATE_UPDATED';
 
       for (const member of tx.aggregate.players) {
         member.lastSequence += 1;
@@ -441,7 +481,7 @@ export class TechEmpireService {
           type: eventType,
           payload: state,
         });
-        eventsByPlayer.set(member.playerId, event);
+        nextEvents.set(member.playerId, event);
       }
 
       await tx.save({
@@ -449,7 +489,70 @@ export class TechEmpireService {
         snapshotsByPlayerId,
       });
 
-      return eventsByPlayer;
+      return nextEvents;
     });
+
+    this.notifyEvents(roomId, eventsByPlayer);
+    return eventsByPlayer;
+  }
+
+  async setPlayerConnectionStatus(
+    roomId: string,
+    playerId: string,
+    connectionStatus: TechEmpireV1.Player['connectionStatus'],
+  ): Promise<Map<string, TechEmpireV1.Event>> {
+    const nowIso = this.now().toISOString();
+    const eventsByPlayer = await this.repo.withRoomTransaction(roomId, async (tx) => {
+      const target = tx.aggregate.players.find((p) => p.playerId === playerId);
+      if (!target) {
+        return new Map<string, TechEmpireV1.Event>();
+      }
+      target.lastSeenAt = nowIso;
+      if (target.connectionStatus === connectionStatus) {
+        return new Map<string, TechEmpireV1.Event>();
+      }
+      target.connectionStatus = connectionStatus;
+      tx.aggregate.updatedAt = nowIso;
+
+      const snapshotsByPlayerId = new Map<string, TechEmpireV1.State>();
+      const nextEvents = new Map<string, TechEmpireV1.Event>();
+      const eventType: TechEmpireV1.Event['type'] =
+        tx.aggregate.room.status === 'waiting'
+          ? 'LOBBY_UPDATED'
+          : tx.aggregate.room.status === 'finished'
+            ? 'MATCH_FINISHED'
+            : 'STATE_UPDATED';
+      const eventTurnId = eventType === 'LOBBY_UPDATED' ? 'lobby' : tx.aggregate.currentTurnId;
+
+      for (const member of tx.aggregate.players) {
+        member.lastSequence += 1;
+        const state = buildStateForPlayer(tx.aggregate, member.playerId, nowIso);
+        snapshotsByPlayerId.set(member.playerId, state);
+
+        const eventId = `${tx.aggregate.room.roomId}_evt_${tx.aggregate.nextEventSeq}`;
+        tx.aggregate.nextEventSeq += 1;
+        const event = TechEmpireV1.Event.parse({
+          schemaVersion: 1,
+          eventId,
+          roomId: tx.aggregate.room.roomId,
+          turnId: eventTurnId,
+          sequence: member.lastSequence,
+          timestamp: nowIso,
+          type: eventType,
+          payload: state,
+        });
+        nextEvents.set(member.playerId, event);
+      }
+
+      await tx.save({
+        aggregate: tx.aggregate,
+        snapshotsByPlayerId,
+      });
+
+      return nextEvents;
+    });
+
+    this.notifyEvents(roomId, eventsByPlayer);
+    return eventsByPlayer;
   }
 }

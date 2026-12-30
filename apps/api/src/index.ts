@@ -1,4 +1,4 @@
-import { createApp } from './app.js';
+import { TechEmpireV1 } from '@1coe/shared';
 import { logJson } from './common/utils/logger.js';
 import {
   closePostgresPool,
@@ -7,6 +7,7 @@ import {
   initPostgresSchema,
 } from './config/database.js';
 import { env } from './config/env.js';
+import { createApiServer } from './server.js';
 
 async function bootstrap(): Promise<void> {
   let pgPool;
@@ -15,15 +16,16 @@ async function bootstrap(): Promise<void> {
     await initPostgresSchema(pgPool);
   }
 
-  const app = createApp(pgPool);
+  const runtime = createApiServer({ pgPool });
 
-  const server = app.listen(env.PORT, '0.0.0.0', () => {
+  runtime.httpServer.listen(env.PORT, '0.0.0.0', () => {
     logJson('INFO', 'server_started', {
       port: env.PORT,
       nodeEnv: env.NODE_ENV,
       cloudProvider: env.CLOUD_PROVIDER,
       storageMode: env.STORAGE_MODE,
       dbProvider: detectDbProvider(env.STORAGE_MODE, env.DATABASE_URL),
+      socketPath: TechEmpireV1.socketPath,
     });
   });
 
@@ -35,16 +37,20 @@ async function bootstrap(): Promise<void> {
     }, 10000);
     forceTimer.unref();
 
-    server.close(async (err) => {
-      clearTimeout(forceTimer);
-      await closePostgresPool().catch(() => undefined);
-      if (err) {
+    runtime
+      .close()
+      .then(async () => {
+        clearTimeout(forceTimer);
+        await closePostgresPool().catch(() => undefined);
+        logJson('INFO', 'shutdown_completed', { signal });
+        process.exit(0);
+      })
+      .catch(async () => {
+        clearTimeout(forceTimer);
+        await closePostgresPool().catch(() => undefined);
         logJson('ERROR', 'shutdown_error', { signal });
         process.exit(1);
-      }
-      logJson('INFO', 'shutdown_completed', { signal });
-      process.exit(0);
-    });
+      });
   }
 
   process.on('SIGTERM', () => shutdown('SIGTERM'));

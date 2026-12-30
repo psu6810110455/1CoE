@@ -1,0 +1,291 @@
+import type { Server as HttpServer } from 'node:http';
+import { TechEmpireV1 } from '@1coe/shared';
+import { Server, type Socket } from 'socket.io';
+import { logJson } from '../../common/utils/logger.js';
+import { TechEmpireError } from './tech-empire.errors.js';
+import type { TechEmpireService } from './tech-empire.service.js';
+
+interface SocketSessionData {
+  roomId: string;
+  playerId: string;
+  roomSessionToken: string;
+}
+
+type TechEmpireSocketServer = Server<
+  TechEmpireV1.ClientToServerEvents,
+  TechEmpireV1.ServerToClientEvents,
+  Record<string, never>,
+  SocketSessionData
+>;
+
+type TechEmpireSocket = Socket<
+  TechEmpireV1.ClientToServerEvents,
+  TechEmpireV1.ServerToClientEvents,
+  Record<string, never>,
+  SocketSessionData
+>;
+
+export interface TechEmpireSocketOptions {
+  allowedOrigins: string[];
+  disconnectGraceMs?: number;
+  now?: () => Date;
+}
+
+export interface TechEmpireRealtimeGateway {
+  io: TechEmpireSocketServer;
+  emitRoomEvents(roomId: string, eventsByPlayer: Map<string, TechEmpireV1.Event>): void;
+  close(): Promise<void>;
+}
+
+function playerChannel(roomId: string, playerId: string): string {
+  return `player:${roomId}:${playerId}`;
+}
+
+function roomChannel(roomId: string): string {
+  return `room:${roomId}`;
+}
+
+function memberKey(roomId: string, playerId: string): string {
+  return `${roomId}:${playerId}`;
+}
+
+export function attachTechEmpireSocket(
+  httpServer: HttpServer,
+  service: TechEmpireService,
+  options: TechEmpireSocketOptions,
+): TechEmpireRealtimeGateway {
+  const disconnectGraceMs = options.disconnectGraceMs ?? 15_000;
+  const now = options.now ?? (() => new Date());
+
+  const activeSocketsByMember = new Map<string, Set<string>>();
+  const disconnectTimers = new Map<string, NodeJS.Timeout>();
+  const turnTimers = new Map<string, { turnId: string; timer: NodeJS.Timeout }>();
+  let closing = false;
+
+  const io: TechEmpireSocketServer = new Server(httpServer, {
+    path: TechEmpireV1.socketPath,
+    cors: {
+      origin(origin, callback) {
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        if (options.allowedOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error('CORS_NOT_ALLOWED'));
+      },
+      credentials: true,
+      methods: ['GET', 'POST'],
+    },
+  });
+
+  function clearTurnTimer(roomId: string): void {
+    const existing = turnTimers.get(roomId);
+    if (existing) {
+      clearTimeout(existing.timer);
+      turnTimers.delete(roomId);
+    }
+  }
+
+  function syncTurnTimerFromEvents(
+    roomId: string,
+    eventsByPlayer: Map<string, TechEmpireV1.Event>,
+  ): void {
+    if (closing) return;
+    const sample = eventsByPlayer.values().next().value as TechEmpireV1.Event | undefined;
+    if (!sample) return;
+
+    if (sample.type === 'MATCH_FINISHED' || sample.payload.room.status !== 'playing') {
+      clearTurnTimer(roomId);
+      return;
+    }
+
+    if (!('turn' in sample.payload)) return;
+    const { turn } = sample.payload;
+    if (!turn.endsAt || turn.phase !== 'planning') {
+      clearTurnTimer(roomId);
+      return;
+    }
+
+    const existing = turnTimers.get(roomId);
+    if (existing && existing.turnId === turn.turnId) {
+      return;
+    }
+    clearTurnTimer(roomId);
+
+    const delayMs = Math.max(25, Date.parse(turn.endsAt) - now().getTime());
+    const scheduledTurnId = turn.turnId;
+    const timer = setTimeout(() => {
+      turnTimers.delete(roomId);
+      if (closing) return;
+      void service.forceResolveTurn(roomId, scheduledTurnId).catch((err: unknown) => {
+        if (err instanceof TechEmpireError && err.code === 'INVALID_ACTION') {
+          return;
+        }
+        logJson('ERROR', 'turn_timer_resolve_failed', {
+          roomId,
+          turnId: scheduledTurnId,
+          message: err instanceof Error ? err.message : 'Unknown error',
+        });
+      });
+    }, delayMs);
+    timer.unref();
+    turnTimers.set(roomId, { turnId: scheduledTurnId, timer });
+  }
+
+  function emitRoomEvents(roomId: string, eventsByPlayer: Map<string, TechEmpireV1.Event>): void {
+    for (const [playerId, event] of eventsByPlayer.entries()) {
+      io.to(playerChannel(roomId, playerId)).emit('game:event', event);
+    }
+    syncTurnTimerFromEvents(roomId, eventsByPlayer);
+  }
+
+  const unsubscribeService = service.subscribeEvents((roomId, eventsByPlayer) => {
+    emitRoomEvents(roomId, eventsByPlayer);
+  });
+
+  // Handshake middleware: validate SocketAuth strictly without leaking tokens in logs/URLs.
+  io.use(async (socket, next) => {
+    const parsedAuth = TechEmpireV1.SocketAuth.safeParse(socket.handshake.auth);
+    if (!parsedAuth.success) {
+      const err = new Error('UNAUTHORIZED') as Error & { data?: TechEmpireV1.Failure };
+      err.data = {
+        code: 'UNAUTHORIZED',
+        message: 'Missing or invalid roomSessionToken in socket auth',
+      };
+      next(err);
+      return;
+    }
+
+    try {
+      const verified = await service.verifyRoomSessionToken(parsedAuth.data.roomSessionToken);
+      socket.data.roomId = verified.roomId;
+      socket.data.playerId = verified.playerId;
+      socket.data.roomSessionToken = parsedAuth.data.roomSessionToken;
+      next();
+    } catch (err) {
+      const failure: TechEmpireV1.Failure =
+        err instanceof TechEmpireError
+          ? err.toFailure()
+          : { code: 'UNAUTHORIZED', message: 'Socket session verification failed' };
+      const authError = new Error(failure.code) as Error & { data?: TechEmpireV1.Failure };
+      authError.data = failure;
+      next(authError);
+    }
+  });
+
+  io.on('connection', (socket: TechEmpireSocket) => {
+    const { roomId, playerId, roomSessionToken } = socket.data;
+    const key = memberKey(roomId, playerId);
+
+    void socket.join(roomChannel(roomId));
+    void socket.join(playerChannel(roomId, playerId));
+
+    const pendingOffline = disconnectTimers.get(key);
+    if (pendingOffline) {
+      clearTimeout(pendingOffline);
+      disconnectTimers.delete(key);
+    }
+
+    let memberSockets = activeSocketsByMember.get(key);
+    if (!memberSockets) {
+      memberSockets = new Set<string>();
+      activeSocketsByMember.set(key, memberSockets);
+    }
+    memberSockets.add(socket.id);
+
+    void service.setPlayerConnectionStatus(roomId, playerId, 'online').catch((err: unknown) => {
+      logJson('WARNING', 'socket_online_status_failed', {
+        roomId,
+        playerId,
+        message: err instanceof Error ? err.message : 'Unknown error',
+      });
+    });
+
+    socket.on('game:action', async (rawAction, ack) => {
+      try {
+        const result = await service.executeAction(roomSessionToken, rawAction);
+        if (typeof ack === 'function') {
+          ack(result.ack);
+        } else if (!result.ack.success) {
+          socket.emit('game:error', result.ack.error);
+        }
+      } catch (err) {
+        const failure: TechEmpireV1.Failure =
+          err instanceof TechEmpireError
+            ? err.toFailure()
+            : { code: 'INVALID_ACTION', message: 'Failed to process action' };
+        if (typeof ack === 'function') {
+          ack({ success: false, error: failure });
+        } else {
+          socket.emit('game:error', failure);
+        }
+      }
+    });
+
+    socket.on('room:resume', async (rawResume) => {
+      try {
+        const state = await service.resumeRoom(roomSessionToken, rawResume);
+        socket.emit('room:state', state);
+      } catch (err) {
+        const failure: TechEmpireV1.Failure =
+          err instanceof TechEmpireError
+            ? err.toFailure()
+            : { code: 'INVALID_ACTION', message: 'Failed to resume room state' };
+        socket.emit('game:error', failure);
+      }
+    });
+
+    socket.on('disconnect', () => {
+      const currentSet = activeSocketsByMember.get(key);
+      if (currentSet) {
+        currentSet.delete(socket.id);
+        if (currentSet.size > 0) {
+          return;
+        }
+        activeSocketsByMember.delete(key);
+      }
+
+      if (closing) return;
+
+      void service
+        .setPlayerConnectionStatus(roomId, playerId, 'reconnecting')
+        .catch(() => undefined);
+
+      const timer = setTimeout(() => {
+        disconnectTimers.delete(key);
+        if (closing || (activeSocketsByMember.get(key)?.size ?? 0) > 0) {
+          return;
+        }
+        void service.setPlayerConnectionStatus(roomId, playerId, 'offline').catch(() => undefined);
+      }, disconnectGraceMs);
+      timer.unref();
+      disconnectTimers.set(key, timer);
+    });
+  });
+
+  async function close(): Promise<void> {
+    closing = true;
+    unsubscribeService();
+    for (const timer of disconnectTimers.values()) {
+      clearTimeout(timer);
+    }
+    disconnectTimers.clear();
+    for (const entry of turnTimers.values()) {
+      clearTimeout(entry.timer);
+    }
+    turnTimers.clear();
+    activeSocketsByMember.clear();
+    await new Promise<void>((resolve) => {
+      io.close(() => resolve());
+    });
+  }
+
+  return {
+    io,
+    emitRoomEvents,
+    close,
+  };
+}

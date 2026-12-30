@@ -18,7 +18,7 @@ import { createTechEmpireRepository } from './modules/tech-empire/tech-empire.re
 import { createTechEmpireRouter } from './modules/tech-empire/tech-empire.routes.js';
 import { TechEmpireService } from './modules/tech-empire/tech-empire.service.js';
 
-const allowedOrigins = env.ALLOWED_ORIGIN.split(',')
+export const allowedOrigins = env.ALLOWED_ORIGIN.split(',')
   .map((item) => item.trim())
   .filter(Boolean);
 
@@ -62,7 +62,11 @@ const memorialWriteLimiter = rateLimit({
   },
 });
 
-export function createApp(existingPool?: Pool) {
+export interface CreateAppOptions {
+  techEmpireService?: TechEmpireService;
+}
+
+export function createApp(existingPool?: Pool, options?: CreateAppOptions) {
   const app = express();
 
   app.set('trust proxy', 1);
@@ -108,8 +112,9 @@ export function createApp(existingPool?: Pool) {
   });
   const userRepository = createUserRepository(env.STORAGE_MODE, pgPool);
   const saveRepository = createSaveRepository(env.STORAGE_MODE, pgPool);
-  const techEmpireRepository = createTechEmpireRepository(env.STORAGE_MODE, pgPool);
-  const techEmpireService = new TechEmpireService(techEmpireRepository);
+  const techEmpireService =
+    options?.techEmpireService ??
+    new TechEmpireService(createTechEmpireRepository(env.STORAGE_MODE, pgPool));
 
   app.use('/api/health', createHealthRouter(pgPool));
   app.use('/api/auth', authLimiter, createAuthRouter(userRepository));

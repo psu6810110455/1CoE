@@ -929,7 +929,10 @@ function applyPlaceOrderToRoom(
   return executedTrades;
 }
 
-export function resolveTurnTick(aggregate: RoomAggregate, nowIso: string): void {
+export function resolveTurnTick(
+  aggregate: RoomAggregate,
+  nowIso: string,
+): TechEmpireV1.Room['status'] {
   if (aggregate.room.status !== 'playing') {
     throw new TechEmpireError('INVALID_ACTION', 'Cannot resolve turn when room is not playing');
   }
@@ -1102,4 +1105,5 @@ export function resolveTurnTick(aggregate: RoomAggregate, nowIso: string): void 
   }
 
   aggregate.updatedAt = nowIso;
+  return aggregate.room.status;
 }
