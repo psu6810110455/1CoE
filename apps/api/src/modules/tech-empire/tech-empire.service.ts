@@ -5,6 +5,7 @@ import {
   addPlayerToRoom,
   applyAction,
   buildStateForPlayer,
+  createBroadcastProjection,
   createInitialRoomAggregate,
   generateRoomCode,
   resolveTurnTick,
@@ -59,6 +60,62 @@ function assertSchemaVersion(raw: unknown, actionId?: string): void {
       actionId,
     );
   }
+}
+
+function buildValidatedEvent(params: {
+  eventId: string;
+  roomId: string;
+  turnId: string;
+  sequence: number;
+  timestamp: string;
+  type: TechEmpireV1.Event['type'];
+  payload: TechEmpireV1.State;
+}): TechEmpireV1.Event {
+  if (!Number.isSafeInteger(params.sequence) || params.sequence < 1) {
+    throw new TechEmpireError('INVALID_ACTION', 'Event sequence must be a positive integer');
+  }
+  if (
+    params.sequence !== params.payload.lastSequence ||
+    params.roomId !== params.payload.room.roomId
+  ) {
+    throw new TechEmpireError('INVALID_ACTION', 'Inconsistent event header');
+  }
+  if (params.type === 'LOBBY_UPDATED') {
+    if (
+      params.turnId !== 'lobby' ||
+      params.payload.room.status !== 'waiting' ||
+      'city' in params.payload
+    ) {
+      throw new TechEmpireError('INVALID_ACTION', 'Inconsistent LOBBY_UPDATED event');
+    }
+    return {
+      schemaVersion: 1,
+      eventId: params.eventId,
+      roomId: params.roomId,
+      turnId: 'lobby',
+      sequence: params.sequence,
+      timestamp: params.timestamp,
+      type: 'LOBBY_UPDATED',
+      payload: params.payload,
+    };
+  }
+  if (
+    !('city' in params.payload) ||
+    params.turnId !== params.payload.turn.turnId ||
+    (params.type === 'MATCH_FINISHED') !== (params.payload.room.status === 'finished')
+  ) {
+    throw new TechEmpireError('INVALID_ACTION', 'Inconsistent snapshot event header');
+  }
+  return {
+    schemaVersion: 1,
+    eventId: params.eventId,
+    roomId: params.roomId,
+    turnId: params.turnId,
+    sequence: params.sequence,
+    timestamp: params.timestamp,
+    type: params.type,
+    payload: params.payload,
+  };
 }
 
 function extractBearerToken(authorizationHeader?: string): string | null {
@@ -203,10 +260,10 @@ export class TechEmpireService {
     const initialState = buildStateForPlayer(aggregate, hostPlayerId, nowIso);
     await this.repo.createRoom(aggregate, initialState);
 
-    return TechEmpireV1.Session.parse({
+    return {
       roomSessionToken,
       state: initialState,
-    });
+    };
   }
 
   async joinRoom(
@@ -252,17 +309,17 @@ export class TechEmpireService {
 
       const snapshotsByPlayerId = new Map<string, TechEmpireV1.State>();
       const eventsByPlayer = new Map<string, TechEmpireV1.Event>();
+      const projection = createBroadcastProjection(tx.aggregate);
 
       for (const member of tx.aggregate.players) {
         member.lastSequence += 1;
-        const memberState = buildStateForPlayer(tx.aggregate, member.playerId, nowIso);
+        const memberState = buildStateForPlayer(tx.aggregate, member.playerId, nowIso, projection);
         snapshotsByPlayerId.set(member.playerId, memberState);
 
         if (memberState.room.status === 'waiting') {
           const eventId = `${tx.aggregate.room.roomId}_evt_${tx.aggregate.nextEventSeq}`;
           tx.aggregate.nextEventSeq += 1;
-          const event = TechEmpireV1.Event.parse({
-            schemaVersion: 1,
+          const event = buildValidatedEvent({
             eventId,
             roomId: tx.aggregate.room.roomId,
             turnId: 'lobby',
@@ -282,10 +339,10 @@ export class TechEmpireService {
 
       const joinedState = snapshotsByPlayerId.get(playerId)!;
       return {
-        session: TechEmpireV1.Session.parse({
+        session: {
           roomSessionToken,
           state: joinedState,
-        }),
+        },
         eventsByPlayer,
       };
     });
@@ -392,21 +449,21 @@ export class TechEmpireService {
         const effect = applyAction(tx.aggregate, playerId, action, nowIso);
         const snapshotsByPlayerId = new Map<string, TechEmpireV1.State>();
         const eventsByPlayer = new Map<string, TechEmpireV1.Event>();
+        const projection = createBroadcastProjection(tx.aggregate);
+        const eventTurnId =
+          effect.eventType === 'LOBBY_UPDATED' ? 'lobby' : tx.aggregate.currentTurnId;
 
         for (const recipientId of effect.recipientPlayerIds) {
-          const recipient = tx.aggregate.players.find((p) => p.playerId === recipientId);
+          const recipient = projection.playerById.get(recipientId);
           if (!recipient) continue;
           recipient.lastSequence += 1;
-          const state = buildStateForPlayer(tx.aggregate, recipientId, nowIso);
+          const state = buildStateForPlayer(tx.aggregate, recipientId, nowIso, projection);
           snapshotsByPlayerId.set(recipientId, state);
 
           const eventId = `${tx.aggregate.room.roomId}_evt_${tx.aggregate.nextEventSeq}`;
           tx.aggregate.nextEventSeq += 1;
-          const eventTurnId =
-            effect.eventType === 'LOBBY_UPDATED' ? 'lobby' : tx.aggregate.currentTurnId;
 
-          const event = TechEmpireV1.Event.parse({
-            schemaVersion: 1,
+          const event = buildValidatedEvent({
             eventId,
             roomId: tx.aggregate.room.roomId,
             turnId: eventTurnId,
@@ -418,7 +475,7 @@ export class TechEmpireService {
           eventsByPlayer.set(recipientId, event);
         }
 
-        const actor = tx.aggregate.players.find((p) => p.playerId === playerId)!;
+        const actor = projection.playerById.get(playerId)!;
         const actionRecord: StoredActionRecord = {
           id: randomUUID(),
           roomId,
@@ -440,11 +497,11 @@ export class TechEmpireService {
         });
 
         return {
-          ack: TechEmpireV1.Ack.parse({
-            success: true,
+          ack: {
+            success: true as const,
             actionId: action.actionId,
             sequence: actor.lastSequence,
-          }),
+          },
           eventsByPlayer,
         };
       });
@@ -454,10 +511,10 @@ export class TechEmpireService {
     } catch (err) {
       if (err instanceof TechEmpireError) {
         return {
-          ack: TechEmpireV1.Ack.parse({
-            success: false,
+          ack: {
+            success: false as const,
             error: err.toFailure(),
-          }),
+          },
           eventsByPlayer: new Map<string, TechEmpireV1.Event>(),
         };
       }
@@ -482,18 +539,18 @@ export class TechEmpireService {
 
       const snapshotsByPlayerId = new Map<string, TechEmpireV1.State>();
       const nextEvents = new Map<string, TechEmpireV1.Event>();
+      const projection = createBroadcastProjection(tx.aggregate);
       const eventType: TechEmpireV1.Event['type'] =
         resolvedStatus === 'finished' ? 'MATCH_FINISHED' : 'STATE_UPDATED';
 
       for (const member of tx.aggregate.players) {
         member.lastSequence += 1;
-        const state = buildStateForPlayer(tx.aggregate, member.playerId, nowIso);
+        const state = buildStateForPlayer(tx.aggregate, member.playerId, nowIso, projection);
         snapshotsByPlayerId.set(member.playerId, state);
 
         const eventId = `${tx.aggregate.room.roomId}_evt_${tx.aggregate.nextEventSeq}`;
         tx.aggregate.nextEventSeq += 1;
-        const event = TechEmpireV1.Event.parse({
-          schemaVersion: 1,
+        const event = buildValidatedEvent({
           eventId,
           roomId: tx.aggregate.room.roomId,
           turnId: tx.aggregate.currentTurnId,
@@ -537,6 +594,7 @@ export class TechEmpireService {
 
       const snapshotsByPlayerId = new Map<string, TechEmpireV1.State>();
       const nextEvents = new Map<string, TechEmpireV1.Event>();
+      const projection = createBroadcastProjection(tx.aggregate);
       const eventType: TechEmpireV1.Event['type'] =
         tx.aggregate.room.status === 'waiting'
           ? 'LOBBY_UPDATED'
@@ -547,13 +605,12 @@ export class TechEmpireService {
 
       for (const member of tx.aggregate.players) {
         member.lastSequence += 1;
-        const state = buildStateForPlayer(tx.aggregate, member.playerId, nowIso);
+        const state = buildStateForPlayer(tx.aggregate, member.playerId, nowIso, projection);
         snapshotsByPlayerId.set(member.playerId, state);
 
         const eventId = `${tx.aggregate.room.roomId}_evt_${tx.aggregate.nextEventSeq}`;
         tx.aggregate.nextEventSeq += 1;
-        const event = TechEmpireV1.Event.parse({
-          schemaVersion: 1,
+        const event = buildValidatedEvent({
           eventId,
           roomId: tx.aggregate.room.roomId,
           turnId: eventTurnId,

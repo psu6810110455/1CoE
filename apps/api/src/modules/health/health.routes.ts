@@ -7,6 +7,17 @@ import { env } from '../../config/env.js';
 export function createHealthRouter(pgPool?: Pool): Router {
   const router = Router();
 
+  // Lightweight liveness probe (zero DB I/O) for Kubernetes / container orchestrators.
+  router.get('/live', (_req, res) => {
+    res.status(200).json(
+      ok({
+        status: 'ok',
+        service: 'coe-life-api',
+        uptimeSeconds: Math.floor(process.uptime()),
+      }),
+    );
+  });
+
   router.get('/', async (_req, res) => {
     let dbStatus: 'connected' | 'not_applicable' | 'degraded' = 'not_applicable';
 

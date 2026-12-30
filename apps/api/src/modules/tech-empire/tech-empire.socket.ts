@@ -61,6 +61,8 @@ export function attachTechEmpireSocket(
   const activeSocketsByMember = new Map<string, Set<string>>();
   const disconnectTimers = new Map<string, NodeJS.Timeout>();
   const turnTimers = new Map<string, { turnId: string; timer: NodeJS.Timeout }>();
+  const emitChainByRoom = new Map<string, Promise<void>>();
+  const BROADCAST_CHUNK_SIZE = 10;
   let closing = false;
 
   const io: TechEmpireSocketServer = new Server(httpServer, {
@@ -158,10 +160,40 @@ export function attachTechEmpireSocket(
   }
 
   function emitRoomEvents(roomId: string, eventsByPlayer: Map<string, TechEmpireV1.Event>): void {
-    for (const [playerId, event] of eventsByPlayer.entries()) {
-      io.to(playerChannel(roomId, playerId)).emit('game:event', event);
-    }
     syncTurnTimerFromEvents(roomId, eventsByPlayer);
+    if (eventsByPlayer.size === 0 || closing) return;
+
+    const entries = Array.from(eventsByPlayer.entries());
+    const existingChain = emitChainByRoom.get(roomId);
+
+    // Fast path for small rooms when no chunked broadcast is currently queued.
+    if (!existingChain && entries.length <= BROADCAST_CHUNK_SIZE) {
+      for (const [playerId, event] of entries) {
+        io.to(playerChannel(roomId, playerId)).emit('game:event', event);
+      }
+      return;
+    }
+
+    // Preserve strict per-room FIFO ordering while yielding event loop between chunks for 20-40 player broadcasts.
+    const nextChain = (existingChain ?? Promise.resolve()).then(async () => {
+      for (let i = 0; i < entries.length; i += BROADCAST_CHUNK_SIZE) {
+        if (closing) return;
+        const end = Math.min(i + BROADCAST_CHUNK_SIZE, entries.length);
+        for (let j = i; j < end; j += 1) {
+          const [playerId, event] = entries[j]!;
+          io.to(playerChannel(roomId, playerId)).emit('game:event', event);
+        }
+        if (end < entries.length) {
+          await new Promise<void>((resolve) => setImmediate(resolve));
+        }
+      }
+    });
+    emitChainByRoom.set(roomId, nextChain);
+    void nextChain.finally(() => {
+      if (emitChainByRoom.get(roomId) === nextChain) {
+        emitChainByRoom.delete(roomId);
+      }
+    });
   }
 
   const unsubscribeService = service.subscribeEvents((roomId, eventsByPlayer) => {
@@ -301,6 +333,7 @@ export function attachTechEmpireSocket(
       clearTimeout(entry.timer);
     }
     turnTimers.clear();
+    emitChainByRoom.clear();
     activeSocketsByMember.clear();
     await new Promise<void>((resolve) => {
       io.close(() => resolve());

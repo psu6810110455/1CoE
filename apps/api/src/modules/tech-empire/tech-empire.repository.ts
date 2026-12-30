@@ -92,7 +92,7 @@ export class MemoryTechEmpireRepository implements TechEmpireRepository {
       });
       this.snapshotsByPlayerKey.set(
         this.playerKey(copy.room.roomId, player.playerId),
-        structuredClone(initialSnapshot),
+        initialSnapshot,
       );
     }
   }
@@ -156,7 +156,7 @@ export class MemoryTechEmpireRepository implements TechEmpireRepository {
         throw new TechEmpireError('ROOM_NOT_FOUND', 'Room not found');
       }
 
-      // Work on a deep clone so any thrown error leaves committed state untouched.
+      // Work on a single fast structural clone so any thrown error leaves committed state untouched.
       const workingAggregate = cloneAggregate(stored);
       let committedAggregate: RoomAggregate | null = null;
       let committedSnapshots: Map<string, TechEmpireV1.State> | null = null;
@@ -166,17 +166,15 @@ export class MemoryTechEmpireRepository implements TechEmpireRepository {
       const tx: RoomTransactionContext = {
         aggregate: workingAggregate,
         findAction: async (playerId, actionId) => {
-          const found = this.actionsByKey.get(this.actionKey(roomId, playerId, actionId));
-          return found ? structuredClone(found) : null;
+          return this.actionsByKey.get(this.actionKey(roomId, playerId, actionId)) ?? null;
         },
         save: async ({ aggregate, snapshotsByPlayerId, actionRecord, trades }) => {
-          committedAggregate = cloneAggregate(aggregate);
-          committedSnapshots = new Map<string, TechEmpireV1.State>();
-          for (const [pid, snap] of snapshotsByPlayerId.entries()) {
-            committedSnapshots.set(pid, structuredClone(snap));
-          }
-          committedAction = actionRecord ? structuredClone(actionRecord) : undefined;
-          committedTrades = trades ? structuredClone(trades) : [];
+          // workingAggregate is already exclusively owned by this transaction; avoid redundant re-cloning.
+          committedAggregate =
+            aggregate === workingAggregate ? aggregate : cloneAggregate(aggregate);
+          committedSnapshots = snapshotsByPlayerId;
+          committedAction = actionRecord;
+          committedTrades = trades ?? [];
         },
       };
 
