@@ -16,6 +16,7 @@ def check_asset(
     frame_h: int,
     is_building: bool = False,
     require_opaque: bool = False,
+    allow_translucent: bool = False,
 ) -> list[str]:
     errors: list[str] = []
     if not path.exists():
@@ -36,17 +37,21 @@ def check_asset(
     for y in range(h):
         for x in range(w):
             c = px[x, y]
-            if c[3] not in (0, 255):
-                semi_transparent += 1
-            elif c[3] == 0:
+            if c[3] == 0:
                 transparent_count += 1
-            elif c not in P.MASTER_PALETTE:
-                invalid_colors.add(c)
+            elif c[3] == 255:
+                if c not in P.MASTER_PALETTE:
+                    invalid_colors.add(c)
+            else:
+                if not allow_translucent:
+                    semi_transparent += 1
+                elif (c[0], c[1], c[2]) not in P.MASTER_RGB_SET:
+                    invalid_colors.add(c)
 
     if semi_transparent > 0:
         errors.append(f"{path.name}: found {semi_transparent} semi-transparent AA pixels")
     if require_opaque and transparent_count > 0:
-        errors.append(f"{path.name}: found {transparent_count} transparent pixels in terrain tile")
+        errors.append(f"{path.name}: found {transparent_count} transparent pixels in opaque terrain tile")
     if invalid_colors:
         errors.append(
             f"{path.name}: found {len(invalid_colors)} out-of-palette colors (sample: {next(iter(invalid_colors))})"
@@ -108,8 +113,10 @@ def run_qa(assets_root: Path) -> bool:
         ("emotes", False, False),
     ]
 
-    for section, is_building, require_opaque in section_rules:
+    for section, is_building, default_opaque in section_rules:
         for rel, meta in manifest.get(section, {}).items():
+            require_opaque = meta.get("opaque", default_opaque)
+            allow_translucent = bool(meta.get("translucent", False))
             all_errors.extend(
                 check_asset(
                     assets_root / rel,
@@ -118,6 +125,7 @@ def run_qa(assets_root: Path) -> bool:
                     frame_h=meta["frameHeight"],
                     is_building=is_building,
                     require_opaque=require_opaque,
+                    allow_translucent=allow_translucent,
                 )
             )
             checked += 1
@@ -132,7 +140,7 @@ def run_qa(assets_root: Path) -> bool:
 
     print(
         f"[QA PASS] All {checked} assets ({animated_count} animated sprite strips) passed "
-        "dimensions, binary-alpha, 32-color palette, margin, unique-frame, and base-stability checks."
+        "dimensions, alpha/translucency, curated CoE+Meadow palette, margin, unique-frame, and base-stability checks."
     )
     return True
 

@@ -16,10 +16,13 @@ import {
   PauseCircle,
   SkipForward,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   Sunset,
+  Tag,
   Volume2,
   VolumeX,
+  Wind,
   Wrench,
   X,
   ZoomIn,
@@ -30,8 +33,11 @@ import {
   AMENITY_META,
   checkAmenityPlacement,
   computeDeterministicProps,
+  computeTerrainEdges,
+  computeWalkwayOverlays,
   useCampusLivingStore,
 } from './campusLivingStore';
+import { CampusParticlesLayer } from './CampusParticlesLayer';
 import { playPixelSfx } from './pixelAudio';
 import {
   AmenityPixelSprite,
@@ -39,9 +45,12 @@ import {
   DisasterOverlaySprite,
   EmotePixelSprite,
   NpcPixelSprite,
+  NpcRiderOverlaySprite,
   PropPixelSprite,
+  TerrainEdgeSprite,
   TerrainPixelSprite,
   VehiclePixelSprite,
+  WalkwayPixelSprite,
 } from './PixelSprites';
 import {
   type EmoteType,
@@ -148,10 +157,14 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
   const amenityBuildTool = useCampusLivingStore((s) => s.amenityBuildTool);
   const selectedAmenityId = useCampusLivingStore((s) => s.selectedAmenityId);
   const selectedVehicleId = useCampusLivingStore((s) => s.selectedVehicleId);
+  const selectedScooterId = useCampusLivingStore((s) => s.selectedScooterId);
   const dayPhase = useCampusLivingStore((s) => s.dayPhase);
   const transitionTurnNumber = useCampusLivingStore((s) => s.transitionTurnNumber);
   const transitionSpeed = useCampusLivingStore((s) => s.transitionSpeed);
+  const ambientEffectsEnabled = useCampusLivingStore((s) => s.ambientEffectsEnabled);
+  const showBuildingLabels = useCampusLivingStore((s) => s.showBuildingLabels);
   const vehicles = useCampusLivingStore((s) => s.vehicles);
+  const parkedScooters = useCampusLivingStore((s) => s.parkedScooters);
   const npcRoutines = useCampusLivingStore((s) => s.npcRoutines);
   const moraleBoostUntil = useCampusLivingStore((s) => s.moraleBoostUntil);
 
@@ -159,10 +172,13 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
   const setAmenityBuildTool = useCampusLivingStore((s) => s.setAmenityBuildTool);
   const selectAmenity = useCampusLivingStore((s) => s.selectAmenity);
   const selectVehicle = useCampusLivingStore((s) => s.selectVehicle);
+  const selectScooter = useCampusLivingStore((s) => s.selectScooter);
   const placeAmenity = useCampusLivingStore((s) => s.placeAmenity);
   const triggerDayNightTransition = useCampusLivingStore((s) => s.triggerDayNightTransition);
   const skipNightTransition = useCampusLivingStore((s) => s.skipNightTransition);
   const toggleTransitionSpeed = useCampusLivingStore((s) => s.toggleTransitionSpeed);
+  const toggleAmbientEffects = useCampusLivingStore((s) => s.toggleAmbientEffects);
+  const toggleBuildingLabels = useCampusLivingStore((s) => s.toggleBuildingLabels);
   const stepSimulation = useCampusLivingStore((s) => s.stepSimulation);
 
   const [hoveredTile, setHoveredTile] = useState<{ x: number; y: number } | null>(null);
@@ -327,6 +343,15 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
     () => computeDeterministicProps(snapshot, amenities, effectiveIsNight),
     [snapshot, amenities, effectiveIsNight],
   );
+
+  const walkwayMasks = useMemo(
+    () => computeWalkwayOverlays(snapshot, amenities),
+    [snapshot, amenities],
+  );
+
+  const terrainEdges = useMemo(() => computeTerrainEdges(snapshot), [snapshot]);
+
+  const activeDisasterId = snapshot.activeEvents[0]?.eventId ?? null;
 
   const hoverPlacement = useMemo(() => {
     if (!hoveredTile) return null;
@@ -495,7 +520,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
       )}
 
       {/* Floating Control Group 1 (Top-Right): Single View Options Popover */}
-      <div className="absolute top-3 right-3 z-40">
+      <div className={`absolute right-3 z-40 ${dayPhase !== 'day' ? 'top-12' : 'top-3'}`}>
         <button
           type="button"
           onClick={() => {
@@ -618,6 +643,48 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   }`}
                 >
                   {showCoords ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playPixelSfx('click', sfxEnabled);
+                  toggleAmbientEffects();
+                }}
+                className="flex w-full items-center justify-between border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 font-bold text-[#0F2942] hover:bg-white"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Wind className="h-3.5 w-3.5 text-[#06B6D4]" />
+                  <span>Ambient &amp; Wind</span>
+                </span>
+                <span
+                  className={`font-mono-num text-[10px] font-black ${
+                    ambientEffectsEnabled ? 'text-[#10B981]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  {ambientEffectsEnabled ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playPixelSfx('click', sfxEnabled);
+                  toggleBuildingLabels();
+                }}
+                className="flex w-full items-center justify-between border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 font-bold text-[#0F2942] hover:bg-white"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Tag className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                  <span>ป้ายชื่ออาคารตลอด</span>
+                </span>
+                <span
+                  className={`font-mono-num text-[10px] font-black ${
+                    showBuildingLabels ? 'text-[#10B981]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  {showBuildingLabels ? 'ON' : 'OFF'}
                 </span>
               </button>
 
@@ -747,7 +814,10 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
         }`}
       >
         <div
-          className="relative mx-auto overflow-hidden border-2 border-[#0F2942] bg-[#BBF7D0] shadow-[3px_3px_0_#0F2942]"
+          key={activeDisasterId ?? 'calm'}
+          className={`relative mx-auto overflow-hidden border-[3px] border-[#0F2942] bg-[#5BA652] ring-4 ring-[#3C7843]/35 shadow-[4px_4px_0_#0F2942] ${
+            activeDisasterId && ambientEffectsEnabled ? 'pt-disaster-shake' : ''
+          }`}
           style={{
             width: map.width * tileSize,
             height: map.height * tileSize,
@@ -795,9 +865,15 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   <TerrainPixelSprite
                     sprite={terrainSprite}
                     alt={`${tile.terrain} (${x},${y})`}
-                    animated
+                    animated={ambientEffectsEnabled}
                     animDelayMs={terrainDelay}
                   />
+
+                  {walkwayMasks.has(`${x},${y}`) && (
+                    <div className="pointer-events-none absolute inset-0 z-4">
+                      <WalkwayPixelSprite mask={walkwayMasks.get(`${x},${y}`) ?? 0} />
+                    </div>
+                  )}
 
                   {disasterType && (
                     <div className="pointer-events-none absolute inset-0 z-15">
@@ -815,7 +891,23 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             }),
           )}
 
-          {/* Layer 1.5: Deterministic Ambient Props */}
+          {/* Layer 1.2: Soft Edge Transition Caps (Meadow <-> Concrete / Seawall Shadows) */}
+          {terrainEdges.map((edge) => (
+            <div
+              key={edge.id}
+              style={{
+                left: edge.x * tileSize,
+                top: edge.y * tileSize,
+                width: tileSize,
+                height: tileSize,
+              }}
+              className="pointer-events-none absolute z-6"
+            >
+              <TerrainEdgeSprite kind={edge.kind} side={edge.side} />
+            </div>
+          ))}
+
+          {/* Layer 1.5: Deterministic Natural Clusters & Wind-Wave Props */}
           {mapProps.map((prop) => {
             const spec = getPropSprite(prop.type);
             const ratio = (spec.frameWidth ?? 32) / 64;
@@ -823,6 +915,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             const wPx = Math.round(tileSize * ratio * prop.scale * 1.45);
             const hPx = Math.round(wPx * aspect);
             const isNightLamp = prop.type === 'streetlight_night';
+            const windWaveDelay = prop.windWave ? -((prop.x + prop.y) * 220) : 0;
 
             return (
               <div
@@ -838,6 +931,8 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   type={prop.type}
                   widthPx={wPx}
                   heightPx={hPx}
+                  animated={ambientEffectsEnabled}
+                  animDelayMs={windWaveDelay}
                   className={isNightLamp ? 'pt-night-lamp-glow' : ''}
                 />
               </div>
@@ -911,7 +1006,13 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   )}
                 </div>
 
-                <span className="pointer-events-none absolute bottom-1 max-w-[90%] truncate bg-[#0F2942]/88 px-1.5 text-[9px] font-bold text-white">
+                <span
+                  className={`pointer-events-none absolute bottom-0.5 max-w-[90%] truncate bg-[#0F2942]/88 px-1.5 text-[9px] font-bold text-white transition-opacity ${
+                    showBuildingLabels || isSelected
+                      ? 'opacity-100'
+                      : 'opacity-0 group-hover:opacity-100'
+                  }`}
+                >
                   {meta.labelTh}
                 </span>
               </button>
@@ -956,13 +1057,42 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   animDelayMs={delay}
                 />
 
+                {/* Warm Door Glow & Meal Table Set when venue is active/occupied */}
+                {(visitors > 0 || effectiveIsNight) &&
+                  (venue.type === 'restaurant' || venue.type === 'cafe' || venue.type === 'tech_mart') && (
+                    <div className="pointer-events-none absolute bottom-1 left-1/2 z-11 -translate-x-1/2 opacity-80">
+                      <PropPixelSprite
+                        type="door_glow_warm"
+                        widthPx={Math.round(tileSize * 0.34)}
+                        heightPx={Math.round(tileSize * 0.34)}
+                      />
+                    </div>
+                  )}
+
+                {visitors > 0 && (venue.type === 'restaurant' || venue.type === 'cafe') && (
+                  <div className="pointer-events-none absolute right-1 bottom-0.5 z-13">
+                    <PropPixelSprite
+                      type="table_meal_set"
+                      widthPx={Math.round(tileSize * 0.34)}
+                      heightPx={Math.round(tileSize * 0.34)}
+                      animated={ambientEffectsEnabled}
+                    />
+                  </div>
+                )}
+
                 {visitors > 0 && (
                   <span className="font-mono-num pointer-events-none absolute top-1 right-1 bg-[#F59E0B] px-1 text-[8px] font-black text-[#0F2942]">
                     {visitors} พักเบรก
                   </span>
                 )}
 
-                <span className="pointer-events-none absolute bottom-1 max-w-[92%] truncate border border-[#0F2942]/30 bg-white/95 px-1.5 text-[9px] font-extrabold text-[#0F2942]">
+                <span
+                  className={`pointer-events-none absolute bottom-0.5 max-w-[92%] truncate border border-[#0F2942]/30 bg-white/95 px-1.5 text-[9px] font-extrabold text-[#0F2942] transition-opacity ${
+                    showBuildingLabels || isSelected
+                      ? 'opacity-100'
+                      : 'opacity-0 group-hover:opacity-100'
+                  }`}
+                >
                   {meta.labelTh}
                 </span>
               </button>
@@ -1012,7 +1142,45 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             </div>
           )}
 
-          {/* Layer 3: Animated 4-Frame NPCs + Living Campus Pixel Emotes */}
+          {/* Layer 2.8: Parked Scooters beside Shops (Clickable with Tooltip) */}
+          {parkedScooters.map((sc) => {
+            const isSelected = selectedScooterId === sc.id;
+            return (
+              <div
+                key={sc.id}
+                style={{ left: sc.x * tileSize, top: sc.y * tileSize }}
+                className="absolute z-28 -translate-x-1/2 -translate-y-1/2"
+              >
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    playPixelSfx('click', sfxEnabled);
+                    selectScooter(isSelected ? null : sc.id);
+                  }}
+                  title={`E-Scooter ของ ${sc.ownerName} — จอดพักที่ ${sc.venueLabel}`}
+                  className="pt-map-entity block"
+                >
+                  <PropPixelSprite
+                    type="parked_scooter"
+                    widthPx={Math.round(tileSize * 0.34)}
+                    heightPx={Math.round(tileSize * 0.34)}
+                  />
+                </button>
+                {isSelected && (
+                  <div className="absolute bottom-full left-1/2 z-50 mb-1 w-44 -translate-x-1/2 border-2 border-[#0F2942] bg-[#0F2942] p-2 text-left text-[10px] text-white shadow-[2px_2px_0_#06B6D4]">
+                    <div className="flex items-center gap-1 font-mono-num font-black text-[#67E8F9]">
+                      <Sparkles className="h-3 w-3 shrink-0" />
+                      <span>E-Scooter ({sc.ownerName})</span>
+                    </div>
+                    <div className="mt-0.5 text-[#E2E8F0]">จอดพักที่ {sc.venueLabel}</div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Layer 3: Animated 4-Frame NPCs (8 Actions + Scooter Riders + Staged Boarding) */}
           {employees.map((employee, idx) => {
             const routine = npcRoutines[employee.employeeId];
             const leftPx = Math.max(
@@ -1027,19 +1195,13 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             const isSelected = selectedEmployeeId === employee.employeeId;
             const isFocused =
               focusedTarget?.kind === 'employee' && focusedTarget.id === employee.employeeId;
+            const isBoarded = Boolean(routine?.boarded);
+            const ridingDir = routine?.ridingScooter ?? null;
 
-            const spriteState: TechEmpireV1.Employee['state'] =
+            const spriteState =
               employee.state === 'evacuating'
                 ? 'evacuating'
-                : routine?.mode === 'work_patrol' ||
-                    routine?.mode === 'break_commute' ||
-                    routine?.mode === 'break_return' ||
-                    routine?.mode === 'dusk_commute' ||
-                    routine?.mode === 'dawn_arrive'
-                  ? 'commuting'
-                  : routine?.mode === 'break_at_venue' || routine?.mode === 'night_rest'
-                    ? 'resting'
-                    : employee.state;
+                : (routine?.actionState ?? employee.state);
 
             const activeEmote: EmoteType | null =
               dayPhase === 'night'
@@ -1061,6 +1223,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   playPixelSfx('click', sfxEnabled);
                   selectAmenity(null);
                   selectVehicle(null);
+                  selectScooter(null);
                   selectEmployee(employee.employeeId);
                 }}
                 style={{
@@ -1070,7 +1233,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 className={`pt-map-entity absolute z-30 -translate-x-1/2 -translate-y-1/2 p-0.5 transition-all duration-1000 ease-in-out ${
                   isSelected ? 'bg-[#06B6D4]/25 ring-2 ring-[#06B6D4]' : ''
                 } ${isFocused ? 'pt-focus-ping z-35' : ''} ${
-                  dayPhase === 'night' ? 'opacity-80' : ''
+                  isBoarded ? 'pointer-events-none scale-0 opacity-0' : dayPhase === 'night' ? 'opacity-80' : ''
                 }`}
               >
                 <div className="relative flex flex-col items-center">
@@ -1082,20 +1245,39 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                       {employee.name}
                     </span>
                   </div>
-                  <NpcPixelSprite
-                    role={employee.role}
-                    state={spriteState}
-                    seedIndex={idx}
-                    sizePx={npcSizePx}
-                  />
+                  {ridingDir ? (
+                    <div className="relative" style={{ width: npcSizePx, height: npcSizePx }}>
+                      <VehiclePixelSprite type="scooter" direction={ridingDir} sizePx={npcSizePx} />
+                      <div className="pointer-events-none absolute inset-0">
+                        <NpcRiderOverlaySprite
+                          role={employee.role}
+                          direction={ridingDir}
+                          sizePx={npcSizePx}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <NpcPixelSprite
+                      role={employee.role}
+                      state={spriteState}
+                      seedIndex={idx}
+                      sizePx={npcSizePx}
+                    />
+                  )}
                 </div>
               </button>
             );
           })}
 
-          {/* Layer 3.5: Commute Vehicles on Road Tiles */}
+          {/* Layer 3.5: Commute Vehicles on Road Tiles (Brake Glow + Headlight Cone + Suspension Dip) */}
           {vehicles.map((veh) => {
             const isSelected = selectedVehicleId === veh.id;
+            const easingCls =
+              veh.easing === 'ease-in'
+                ? 'ease-in'
+                : veh.easing === 'ease-out'
+                  ? 'ease-out'
+                  : 'ease-linear';
             return (
               <div
                 key={veh.id}
@@ -1103,8 +1285,37 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                   left: veh.x * tileSize,
                   top: veh.y * tileSize,
                 }}
-                className="absolute z-32 -translate-x-1/2 -translate-y-1/2 transition-all duration-1000 ease-linear"
+                className={`absolute z-32 -translate-x-1/2 -translate-y-1/2 transition-all duration-1000 ${easingCls}`}
               >
+                {/* Headlight Cone at Dusk / Dawn */}
+                {veh.headlights && (
+                  <div
+                    className="pointer-events-none absolute top-1/2 z-31 -translate-y-1/2 opacity-80"
+                    style={{
+                      left: veh.direction === 'left' ? -Math.round(vehicleSizePx * 1.1) : Math.round(vehicleSizePx * 0.65),
+                      transform: veh.direction === 'left' ? 'translateY(-50%) scaleX(-1)' : 'translateY(-50%)',
+                    }}
+                  >
+                    <PropPixelSprite
+                      type="headlight_cone"
+                      widthPx={Math.round(vehicleSizePx * 1.2)}
+                      heightPx={Math.round(vehicleSizePx * 0.6)}
+                    />
+                  </div>
+                )}
+
+                {/* Red Brake Glow when stopping for pickup/dropoff */}
+                {veh.braking && (
+                  <div
+                    className="pointer-events-none absolute top-1/2 z-33 -translate-y-1/2"
+                    style={{
+                      left: veh.direction === 'left' ? Math.round(vehicleSizePx * 0.72) : -6,
+                    }}
+                  >
+                    <PropPixelSprite type="brake_glow" widthPx={16} heightPx={16} />
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={(e) => {
@@ -1113,7 +1324,9 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                     selectVehicle(isSelected ? null : veh.id);
                   }}
                   title={`${veh.labelTh} — ${veh.statusTh}`}
-                  className="pt-map-entity relative flex flex-col items-center"
+                  className={`pt-map-entity relative flex flex-col items-center ${
+                    veh.bouncing ? 'pt-vehicle-dip' : ''
+                  }`}
                 >
                   <VehiclePixelSprite
                     type={veh.type}
@@ -1139,25 +1352,35 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
             className={`pointer-events-none absolute inset-0 z-35 transition-colors duration-700 ${timeOverlayCls}`}
           />
 
-          {/* Layer 4.2: Drifting Pixel Cloud Shadows (Daytime Only) */}
-          {effectiveIsDay && (
+          {/* Layer 4.2: Soft Translucent Pixel Cloud Shadows (opacity 0.11, never dims buildings!) */}
+          {effectiveIsDay && ambientEffectsEnabled && (
             <div className="pointer-events-none absolute inset-0 z-36 overflow-hidden">
-              <div className="pt-cloud-drift absolute top-[12%] left-0 w-full opacity-50">
+              <div className="pt-cloud-drift absolute top-[10%] left-0 w-full opacity-[0.12]">
                 <PropPixelSprite
-                  type="cloud_shadow"
-                  widthPx={Math.round(tileSize * 1.9)}
-                  heightPx={Math.round(tileSize * 0.95)}
+                  type="cloud_shadow_soft"
+                  widthPx={Math.round(tileSize * 2.4)}
+                  heightPx={Math.round(tileSize * 1.2)}
                 />
               </div>
-              <div className="pt-cloud-drift-slow absolute top-[58%] left-0 w-full opacity-40">
+              <div className="pt-cloud-drift-slow absolute top-[55%] left-0 w-full opacity-[0.10]">
                 <PropPixelSprite
-                  type="cloud_shadow"
-                  widthPx={Math.round(tileSize * 1.6)}
-                  heightPx={Math.round(tileSize * 0.8)}
+                  type="cloud_shadow_soft"
+                  widthPx={Math.round(tileSize * 2.0)}
+                  heightPx={Math.round(tileSize * 1.0)}
                 />
               </div>
             </div>
           )}
+
+          {/* Layer 4.5: World-Space Particles, Wind Streaks, Roof Smoke, Seagulls & Night Halos */}
+          <CampusParticlesLayer
+            snapshot={snapshot}
+            amenities={amenities}
+            mapProps={mapProps}
+            tileSize={tileSize}
+            isNight={effectiveIsNight}
+            enabled={ambientEffectsEnabled}
+          />
 
           {/* Layer 5: Floating Feedback Text Layer */}
           {floatingTexts.map((ft) => (

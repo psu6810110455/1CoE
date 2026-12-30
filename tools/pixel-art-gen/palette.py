@@ -1,13 +1,13 @@
-"""CoE Daylight Master Palette (32 Curated Colors) for 1CoE: Tech Empire."""
+"""CoE Daylight Master Palette + Rich Campus Meadow & Stone Extension for 1CoE: Tech Empire."""
 
 from __future__ import annotations
 
 RGBA = tuple[int, int, int, int]
 
 
-def hex_to_rgba(hex_color: str) -> RGBA:
+def hex_to_rgba(hex_color: str, alpha: int = 255) -> RGBA:
     h = hex_color.lstrip("#")
-    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), alpha)
 
 
 TRANSPARENT: RGBA = (0, 0, 0, 0)
@@ -36,11 +36,24 @@ STEEL_SHADOW = hex_to_rgba("#334155")
 STEEL_MID = hex_to_rgba("#64748B")
 STEEL_LIGHT = hex_to_rgba("#CBD5E1")
 
-# Campus Foliage
+# Campus Foliage (Legacy CoE accents)
 GREEN_DARK = hex_to_rgba("#14532D")
 GREEN_SHADOW = hex_to_rgba("#15803D")
 GREEN_MID = hex_to_rgba("#4ADE80")
 GREEN_LIGHT = hex_to_rgba("#BBF7D0")
+
+# Rich Campus Meadow Green (High-contrast ground so White-Blue CoE buildings pop)
+MEADOW_DEEP = hex_to_rgba("#3C7843")
+MEADOW_SHADOW = hex_to_rgba("#498E48")
+MEADOW_BASE_1 = hex_to_rgba("#5BA652")
+MEADOW_BASE_2 = hex_to_rgba("#66B257")
+MEADOW_HI = hex_to_rgba("#82C963")
+MEADOW_TIP = hex_to_rgba("#A1DB73")
+
+# Warm Earth / Campus Stone Walkways
+STONE_SHADOW = hex_to_rgba("#9E8D72")
+STONE_MID = hex_to_rgba("#B5A486")
+STONE_LIGHT = hex_to_rgba("#C8B89A")
 
 # Southern Coast Sea
 SEA_DARK = hex_to_rgba("#0369A1")
@@ -67,12 +80,18 @@ MASTER_PALETTE: set[RGBA] = {
     WHITE_DARK, WHITE_SHADOW, WHITE_MID, WHITE_BRIGHT,
     STEEL_DARK, STEEL_SHADOW, STEEL_MID, STEEL_LIGHT,
     GREEN_DARK, GREEN_SHADOW, GREEN_MID, GREEN_LIGHT,
+    MEADOW_DEEP, MEADOW_SHADOW, MEADOW_BASE_1, MEADOW_BASE_2, MEADOW_HI, MEADOW_TIP,
+    STONE_SHADOW, STONE_MID, STONE_LIGHT,
     SEA_DARK, SEA_SHADOW, SEA_MID, SAND_FOAM,
     EARTH_DARK, EARTH_SHADOW, EARTH_MID, EARTH_LIGHT,
     ALERT_DARK, ALERT_RED, ALERT_ORANGE, ALERT_YELLOW,
 }
 
-# Dimming / paused shift map (strictly within the 32-color palette)
+MASTER_RGB_SET: set[tuple[int, int, int]] = {
+    (c[0], c[1], c[2]) for c in MASTER_PALETTE if c[3] == 255
+}
+
+# Dimming / paused shift map (strictly within the curated palette)
 PAUSED_REMAP: dict[RGBA, RGBA] = {
     WHITE_BRIGHT: WHITE_MID,
     WHITE_MID: STEEL_LIGHT,
@@ -86,6 +105,10 @@ PAUSED_REMAP: dict[RGBA, RGBA] = {
     CYAN_DARK: STEEL_DARK,
     GREEN_LIGHT: GREEN_SHADOW,
     GREEN_MID: GREEN_DARK,
+    MEADOW_TIP: MEADOW_BASE_1,
+    MEADOW_HI: MEADOW_SHADOW,
+    MEADOW_BASE_2: MEADOW_SHADOW,
+    MEADOW_BASE_1: MEADOW_DEEP,
     ALERT_YELLOW: WHITE_SHADOW,
     ALERT_ORANGE: STEEL_MID,
     ALERT_RED: STEEL_SHADOW,
