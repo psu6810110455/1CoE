@@ -255,6 +255,15 @@ export const useTechEmpireStore = create<TechEmpireStore>((set, get) => {
           actionLog: appendLog(s.actionLog, `ERROR ${failure.code}: ${failure.message}`),
         }));
       },
+      onInitialConnect: () => {
+        const currentLive = get().liveState;
+        if (!currentLive) return;
+        emitRoomResume({
+          schemaVersion: 1,
+          roomId: currentLive.room.roomId,
+          lastSequence: currentLive.lastSequence,
+        });
+      },
       onReconnectNeeded: () => {
         const currentLive = get().liveState;
         if (!currentLive) return;

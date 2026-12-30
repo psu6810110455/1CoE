@@ -6,6 +6,7 @@ import {
   FlaskConical,
   LogOut,
   Map as MapIcon,
+  Monitor,
   Radio,
   RefreshCw,
   RotateCcw,
@@ -20,6 +21,7 @@ import { useState } from 'react';
 import { BuildPalette } from './BuildPalette';
 import { CityGridCanvas } from './CityGridCanvas';
 import type { FixtureMode } from './fixtures';
+import { HostProjectorModal } from './HostProjectorModal';
 import { HudBar } from './HudBar';
 import { LobbyPreview } from './LobbyPreview';
 import { MarketPanel } from './MarketPanel';
@@ -97,6 +99,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
   const repairBuildingLocal = useTechEmpireStore((s) => s.repairBuildingLocal);
 
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('city');
+  const [showProjector, setShowProjector] = useState(false);
 
   const showRoomPortal = sessionMode === 'live' && liveState === null;
   const activeState = sessionMode === 'live' ? liveState : state;
@@ -111,48 +114,48 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
     : undefined;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-10 text-[#334155]">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
+    <div className="game-bg-campus min-h-screen pb-24 text-[#334155] lg:pb-10">
+      {/* Dark Vibrant Game Header */}
+      <header className="sticky top-0 z-40 border-b-2 border-[#1E3A8A] bg-gradient-to-r from-[#0B1120] via-[#0F2942] to-[#1E3A8A] text-white shadow-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-2.5 py-1 text-xs font-extrabold tracking-tight text-white">
+            <span className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#38BDF8] to-[#2563EB] px-3 py-1 text-xs font-black tracking-wide text-white shadow-xs">
               1CoE: TECH EMPIRE
             </span>
 
             {/* Live vs Sandbox Switcher */}
-            <div className="flex items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
+            <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/10 p-0.5">
               <button
                 type="button"
                 onClick={() => setSessionMode('live')}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
                   sessionMode === 'live'
-                    ? 'bg-[#1D4ED8] text-white shadow-2xs'
-                    : 'text-[#64748B] hover:text-[#1D4ED8]'
+                    ? 'bg-[#38BDF8] text-[#0B1120] shadow-2xs'
+                    : 'text-[#BAE6FD] hover:text-white'
                 }`}
               >
                 <Radio className="h-3 w-3" />
-                <span>Live Room (A-002)</span>
+                <span>Live Room</span>
               </button>
               <button
                 type="button"
                 onClick={() => setSessionMode('sandbox')}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
                   sessionMode === 'sandbox'
-                    ? 'bg-[#0F2942] text-white shadow-2xs'
-                    : 'text-[#64748B] hover:text-[#0F2942]'
+                    ? 'bg-[#FACC15] text-[#451A03] shadow-2xs'
+                    : 'text-[#BAE6FD] hover:text-white'
                 }`}
               >
-                Fixture Sandbox
+                Sandbox
               </button>
             </div>
 
             {sessionMode === 'live' && liveState && (
               <span
-                className={`hidden items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold sm:inline-flex ${
+                className={`hidden items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold sm:inline-flex ${
                   connectionState === 'connected'
-                    ? 'border-[#86EFAC] bg-[#DCFCE7] text-[#166534]'
-                    : 'border-[#FCD34D] bg-[#FEF3C7] text-[#92400E]'
+                    ? 'border-[#4ADE80]/50 bg-[#052E16]/70 text-[#86EFAC]'
+                    : 'border-[#FACC15]/50 bg-[#451A03]/70 text-[#FDE047]'
                 }`}
               >
                 {connectionState === 'connected' ? (
@@ -166,18 +169,29 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            {activeState && (
+              <button
+                type="button"
+                onClick={() => setShowProjector(true)}
+                className="game-btn-gold inline-flex items-center gap-1 rounded-xl bg-gradient-to-b from-[#FACC15] to-[#F59E0B] px-2.5 py-1.5 text-xs font-black text-[#451A03]"
+              >
+                <Monitor className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">จอโปรเจกเตอร์</span>
+              </button>
+            )}
+
             {sessionMode === 'sandbox' ? (
               <>
-                <div className="flex items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1">
+                <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/10 p-1">
                   {FIXTURE_TABS.map((tab) => (
                     <button
                       key={tab.id}
                       type="button"
                       onClick={() => loadFixture(tab.id)}
-                      className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+                      className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
                         fixtureMode === tab.id
-                          ? 'bg-[#1D4ED8] text-white shadow-2xs'
-                          : 'text-[#64748B] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]'
+                          ? 'bg-white text-[#0F2942] shadow-2xs'
+                          : 'text-[#BAE6FD] hover:bg-white/10 hover:text-white'
                       }`}
                     >
                       {tab.label}
@@ -189,7 +203,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                   type="button"
                   onClick={resetFixture}
                   title="รีเซ็ต Fixture"
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#475569] transition hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
+                  className="inline-flex items-center gap-1 rounded-xl border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-white/20"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">รีเซ็ต</span>
@@ -201,7 +215,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                   <button
                     type="button"
                     onClick={() => void refreshLiveState()}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#475569] hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
+                    className="inline-flex items-center gap-1 rounded-xl border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-white/20"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">ซิงก์</span>
@@ -209,7 +223,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                   <button
                     type="button"
                     onClick={leaveLiveRoom}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] px-2.5 py-1.5 text-xs font-semibold text-[#991B1B] hover:bg-[#FEE2E2]"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#FCA5A5]/40 bg-[#DC2626]/80 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#DC2626]"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">ออกห้อง</span>
@@ -221,10 +235,10 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
             <button
               type="button"
               onClick={onOpenLegacyGame}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#64748B] transition hover:border-[#BFDBFE] hover:text-[#0F2942]"
+              className="inline-flex items-center gap-1 rounded-xl border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-bold text-[#E0F2FE] transition hover:bg-white/20 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>เกมเดิม (Life Sim)</span>
+              <span className="hidden md:inline">เกมเดิม (Life Sim)</span>
             </button>
           </div>
         </div>
@@ -251,7 +265,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
         {showRoomPortal ? (
           <RoomPortal />
         ) : lobby ? (
-          <LobbyPreview lobby={lobby} />
+          <LobbyPreview lobby={lobby} onOpenProjector={() => setShowProjector(true)} />
         ) : snapshot ? (
           <>
             <HudBar snapshot={snapshot} />
@@ -589,6 +603,33 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
           </>
         ) : null}
       </main>
+
+      {/* Mobile Sticky Bottom Game Tab Bar */}
+      {snapshot && (
+        <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-4 border-t-2 border-[#BFDBFE] bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur lg:hidden">
+          {WORKSPACE_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = workspaceTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setWorkspaceTab(tab.id)}
+                className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-extrabold transition ${
+                  active ? 'bg-[#1D4ED8] text-white shadow-xs' : 'text-[#64748B]'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span className="truncate">{tab.label.split(' ')[0]}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      {showProjector && activeState && (
+        <HostProjectorModal state={activeState} onClose={() => setShowProjector(false)} />
+      )}
     </div>
   );
 }

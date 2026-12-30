@@ -204,9 +204,9 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
     snapshot.city.company.resources.money >= expandCost;
 
   return (
-    <div className="rounded-2xl border border-[#DBEAFE] bg-white shadow-sm">
+    <div className="game-panel rounded-2xl bg-white">
       {/* Map Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-gradient-to-r from-[#F8FAFC] to-[#EFF6FF] px-4 py-2.5">
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold text-[#0F2942]">
             2D Tech Campus ({map.width}×{map.height}) · 64×64 Pixel Art
@@ -281,9 +281,9 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
       </div>
 
       {/* Scrollable 2D Grid Viewport */}
-      <div className="overflow-auto bg-[#F8FAFC] p-4 sm:p-6">
+      <div className="overflow-auto bg-[#E2E8F0]/55 p-3 sm:p-5">
         <div
-          className="relative mx-auto overflow-hidden rounded-xl border-2 border-[#0F2942]/25 bg-[#BBF7D0] shadow-md"
+          className="relative mx-auto overflow-hidden rounded-2xl border-4 border-[#0F2942] bg-[#BBF7D0] shadow-[0_8px_0_rgba(15,41,66,0.2)]"
           style={{
             width: map.width * tileSize,
             height: map.height * tileSize,
@@ -404,7 +404,7 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 </div>
 
                 {/* Bottom Compact Label */}
-                <span className="pointer-events-none absolute bottom-0.5 max-w-[92%] truncate rounded bg-[#0F2942]/80 px-1.5 py-0.2 text-[9px] font-bold text-white">
+                <span className="pointer-events-none absolute bottom-1 max-w-[90%] truncate rounded-md bg-[#0F2942]/85 px-1.5 py-0.2 text-[9px] font-extrabold text-white shadow-2xs">
                   {meta.labelTh}
                 </span>
               </button>
@@ -459,15 +459,15 @@ export function CityGridCanvas({ snapshot }: CityGridCanvasProps) {
                 }`}
               >
                 <div className="relative flex flex-col items-center">
+                  <span className="-mb-1 rounded-full bg-[#0F172A]/90 px-1.5 text-[8px] font-extrabold whitespace-nowrap text-[#FDE047] shadow-xs">
+                    {employee.name}
+                  </span>
                   <NpcPixelSprite
                     role={employee.role}
                     state={employee.state}
                     seedIndex={idx}
                     sizePx={npcSizePx}
                   />
-                  <span className="-mt-1 rounded bg-[#0F2942]/90 px-1.5 text-[9px] font-semibold whitespace-nowrap text-white shadow-xs">
-                    {employee.name}
-                  </span>
                 </div>
               </button>
             );
