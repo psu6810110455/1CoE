@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: arena }
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: arena }
+  template:
+    metadata:
+      labels: { app: arena }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: api
+          image: coe-local:3126daf
+          imagePullPolicy: Never
+          env:
+            - { name: NODE_OPTIONS, value: "--require=/tools/probe.cjs" }
+            - { name: STORAGE_MODE, value: memory }
+            - { name: NODE_ENV, value: test }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 384Mi }
+          readinessProbe:
+            httpGet: { path: /api/health, port: 8080 }
+            periodSeconds: 3
+          volumeMounts: [{ name: tools, mountPath: /tools, readOnly: true }]
+      volumes:
+        - name: tools
+          configMap: { name: tools }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: arena }
+spec:
+  selector: { app: arena }
+  sessionAffinity: ClientIP
+  ports: [{ port: 8080 }]
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: relay }
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: relay
+      image: coe-local:3126daf
+      imagePullPolicy: Never
+      command: ["node","/tools/relay.cjs"]
+      volumeMounts: [{ name: tools, mountPath: /tools, readOnly: true }]
+  volumes:
+    - name: tools
+      configMap: { name: tools }
