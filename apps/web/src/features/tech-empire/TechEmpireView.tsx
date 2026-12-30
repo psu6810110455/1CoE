@@ -14,7 +14,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BuildPalette, type DockTab } from './BuildPalette';
 import { AMENITY_META, DEFENSE_META, useCampusLivingStore } from './campusLivingStore';
 import { CityGridCanvas } from './CityGridCanvas';
@@ -175,13 +175,13 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
 
   const activeDisaster = snapshot?.activeEvents[0] ?? null;
 
-  function closeInspector() {
+  const closeInspector = useCallback(() => {
     selectBuilding(null);
     selectEmployee(null);
     selectAmenity(null);
     selectDefense(null);
     selectVehicle(null);
-  }
+  }, [selectBuilding, selectEmployee, selectAmenity, selectDefense, selectVehicle]);
 
   // Global keyboard shortcuts (ESC, B, +, -, 0) — disabled while typing in form inputs
   useEffect(() => {
@@ -253,6 +253,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
     selectAmenity,
     selectDefense,
     selectVehicle,
+    closeInspector,
     setZoom,
   ]);
 
@@ -265,7 +266,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
           ? 'px-world-backdrop h-screen w-screen overflow-hidden'
           : !snapshot
             ? 'min-h-screen bg-[#1E324A]'
-            : 'pt-backdrop min-h-screen pb-16'
+            : 'px-world-backdrop min-h-screen pb-16'
       }`}
     >
       {/* Portal / Lobby Header (only shown before entering a match) */}

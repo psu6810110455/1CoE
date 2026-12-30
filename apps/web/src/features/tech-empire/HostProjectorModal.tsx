@@ -1,6 +1,7 @@
 import type { TechEmpireV1 } from '@1coe/shared';
-import { Check, CheckCircle2, Clock, Copy, Crown, Monitor, Trophy, Users, X } from 'lucide-react';
+import { Check, Copy, Crown } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { PixelIcon } from './PixelSprites';
 import { QrCodeSvg } from './QrCodeSvg';
 
 interface HostProjectorModalProps {
@@ -36,21 +37,21 @@ export function HostProjectorModal({ state, onClose }: HostProjectorModalProps) 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-auto bg-[#0B1730] p-6 text-white">
+    <div className="px-ui-root px-world-backdrop fixed inset-0 z-50 flex flex-col overflow-auto p-5 text-white">
       {/* Top Broadcast Header */}
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 border-b-2 border-[#06B6D4]/50 pb-4">
+      <div className="px-panel-dark mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 !border-[8px] !px-4 !py-3 shadow-[4px_4px_0_#142233]">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center border-2 border-[#06B6D4] bg-[#1E293B]">
-            <Monitor className="h-5 w-5 text-[#67E8F9]" />
+          <div className="px-hud-slot flex h-10 w-10 items-center justify-center">
+            <PixelIcon name="ico_projector" size={22} />
           </div>
           <div>
-            <div className="font-mono-num text-[11px] font-extrabold tracking-widest text-[#67E8F9] uppercase">
-              1CoE: TECH EMPIRE · CLASSROOM PROJECTOR VIEW
+            <div className="px-font-pixel text-[10px] tracking-widest text-[#67E8F9]">
+              1CoE: TECH EMPIRE · CLASSROOM PROJECTOR
             </div>
-            <h2 className="text-2xl font-black tracking-tight text-white">
+            <h2 className="text-xl font-bold text-white sm:text-2xl">
               {isSnapshot
-                ? `Live Match — Day ${state.turn.turnNumber}/${state.turn.maxTurns} (${state.turn.phase})`
-                : `Lobby — รอผู้เล่นเข้าร่วม (${state.players.length}/${state.room.maxPlayers})`}
+                ? `การแข่งขันสด — วันที่ ${state.turn.turnNumber}/${state.turn.maxTurns}`
+                : `ห้องรอเริ่มเกม — ผู้เล่น ${state.players.length}/${state.room.maxPlayers} คน`}
             </h2>
           </div>
         </div>
@@ -58,60 +59,60 @@ export function HostProjectorModal({ state, onClose }: HostProjectorModalProps) 
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex items-center gap-1.5 border border-white/25 bg-[#1E293B] px-3.5 py-2 text-xs font-black text-white transition hover:border-[#06B6D4]"
+          className="px-btn-slate !border-[5px] !px-3 !py-1.5 text-xs"
         >
-          <X className="h-4 w-4" />
+          <PixelIcon name="ico_close" size={14} />
           <span>ปิดจอโปรเจกเตอร์ (ESC)</span>
         </button>
       </div>
 
       {/* Main Projector Body */}
-      <div className="mx-auto mt-6 grid w-full max-w-6xl flex-1 gap-6 lg:grid-cols-12">
+      <div className="mx-auto mt-5 grid w-full max-w-6xl flex-1 gap-5 lg:grid-cols-12">
         {/* Left: Giant QR + Room Code */}
-        <div className="flex flex-col items-center justify-center border-2 border-white/20 bg-[#0F2942] p-6 text-center lg:col-span-5">
-          <span className="border border-[#06B6D4]/60 bg-[#06B6D4]/15 px-3 py-1 font-mono-num text-[11px] font-extrabold tracking-widest text-[#67E8F9] uppercase">
+        <div className="px-panel-dark flex flex-col items-center justify-center !border-[10px] !p-5 text-center shadow-[4px_4px_0_#142233] lg:col-span-5">
+          <span className="px-font-pixel bg-[#142233] px-3 py-1 text-[10px] text-[#67E8F9]">
             สแกน QR หรือกรอกรหัสเข้าห้อง
           </span>
 
-          <div className="mt-4 border-2 border-[#06B6D4] bg-white p-3">
-            <QrCodeSvg value={joinUrl} size={220} />
+          <div className="px-slot mt-4 !border-[8px] !p-2.5">
+            <QrCodeSvg value={joinUrl} size={210} />
           </div>
 
-          <div className="mt-5 font-mono-num text-xs font-bold tracking-widest text-[#94A3B8] uppercase">
+          <div className="px-font-pixel mt-4 text-[10px] tracking-widest text-[#9EB0C4]">
             ROOM CODE
           </div>
-          <div className="font-mono-num mt-1 text-5xl font-black tracking-[0.22em] text-[#F59E0B]">
+          <div className="px-font-pixel mt-1 text-4xl font-bold tracking-[0.2em] text-[#FBBF24] sm:text-5xl">
             {state.room.roomCode}
           </div>
 
           <button
             type="button"
             onClick={handleCopy}
-            className="mt-4 inline-flex items-center gap-2 border border-white/25 bg-[#1E293B] px-4 py-2 text-xs font-bold text-white transition hover:border-[#06B6D4]"
+            className="px-btn-blue mt-4 !border-[5px] !px-4 !py-1.5 text-xs"
           >
             {copied ? (
               <>
-                <Check className="h-4 w-4 text-[#10B981]" />
+                <Check className="h-4 w-4 text-[#4ADE80]" />
                 <span>คัดลอกลิงก์เข้าห้องแล้ว</span>
               </>
             ) : (
               <>
-                <Copy className="h-4 w-4 text-[#67E8F9]" />
+                <Copy className="h-4 w-4" />
                 <span>คัดลอกลิงก์ ?join={state.room.roomCode}</span>
               </>
             )}
           </button>
 
           <div className="mt-5 grid w-full grid-cols-2 gap-3 text-left">
-            <div className="border border-white/15 bg-[#0B1730] p-3">
-              <div className="text-[11px] font-semibold text-[#94A3B8]">ผู้เล่นในห้อง</div>
-              <div className="font-mono-num mt-0.5 text-2xl font-black text-white">
+            <div className="px-hud-slot p-3">
+              <div className="text-[11px] font-semibold text-[#9EB0C4]">ผู้เล่นในห้อง</div>
+              <div className="px-font-num mt-0.5 text-2xl font-bold text-white">
                 {state.players.length}/{state.room.maxPlayers}
               </div>
             </div>
-            <div className="border border-white/15 bg-[#0B1730] p-3">
-              <div className="text-[11px] font-semibold text-[#94A3B8]">พร้อมแล้ว</div>
-              <div className="font-mono-num mt-0.5 text-2xl font-black text-[#10B981]">
+            <div className="px-hud-slot p-3">
+              <div className="text-[11px] font-semibold text-[#9EB0C4]">พร้อมแล้ว</div>
+              <div className="px-font-num mt-0.5 text-2xl font-bold text-[#4ADE80]">
                 {readyCount}/{state.players.length}
               </div>
             </div>
@@ -119,16 +120,16 @@ export function HostProjectorModal({ state, onClose }: HostProjectorModalProps) 
         </div>
 
         {/* Right: Live Leaderboard OR Lobby Roster */}
-        <div className="border-2 border-white/20 bg-[#0F2942] p-6 lg:col-span-7">
+        <div className="px-panel-dark !border-[10px] !p-5 shadow-[4px_4px_0_#142233] lg:col-span-7">
           {isSnapshot ? (
             <>
               <div className="flex items-center justify-between border-b border-white/15 pb-3">
-                <h3 className="flex items-center gap-2 font-mono-num text-base font-black text-[#F59E0B]">
-                  <Trophy className="h-5 w-5" />
-                  <span>LIVE CLASSROOM LEADERBOARD</span>
+                <h3 className="flex items-center gap-2 text-base font-bold text-[#FBBF24]">
+                  <PixelIcon name="ico_trophy" size={18} />
+                  <span>กระดานคะแนนสด (Live Leaderboard)</span>
                 </h3>
-                <span className="font-mono-num border border-white/20 bg-[#1E293B] px-3 py-1 text-xs font-bold text-[#67E8F9]">
-                  {state.room.maxTurns} Days · {state.room.turnDurationSec}s/day
+                <span className="px-hud-slot px-font-num px-2.5 py-1 text-xs font-bold text-[#67E8F9]">
+                  {state.room.maxTurns} วัน · {state.room.turnDurationSec}s/วัน
                 </span>
               </div>
 
@@ -136,34 +137,34 @@ export function HostProjectorModal({ state, onClose }: HostProjectorModalProps) 
                 {state.leaderboard.slice(0, 12).map((row) => {
                   const medal =
                     row.rank === 1
-                      ? 'bg-[#F59E0B] text-[#0F2942]'
+                      ? 'bg-[#FBBF24] text-[#142233]'
                       : row.rank === 2
-                        ? 'bg-[#E2E8F0] text-[#0F2942]'
+                        ? 'bg-[#EBF0F5] text-[#142233]'
                         : row.rank === 3
-                          ? 'bg-[#EA580C] text-white'
-                          : 'bg-[#1E293B] text-white';
+                          ? 'bg-[#F97316] text-white'
+                          : 'bg-[#2B4666] text-white';
                   return (
                     <div
                       key={row.playerId}
-                      className="flex items-center justify-between border border-white/15 bg-[#0B1730] px-4 py-3"
+                      className="px-hud-slot flex items-center justify-between px-4 py-2.5"
                     >
                       <div className="flex items-center gap-3">
                         <span
-                          className={`font-mono-num flex h-8 w-8 items-center justify-center text-sm font-black ${medal}`}
+                          className={`px-font-pixel flex h-8 w-8 items-center justify-center text-sm font-bold ${medal}`}
                         >
                           #{row.rank}
                         </span>
                         <div>
-                          <div className="text-base font-black text-white">{row.companyName}</div>
-                          <div className="text-xs text-[#94A3B8]">
-                            {row.displayName} · Tech {row.techCount} · Valuation{' '}
+                          <div className="text-base font-bold text-white">{row.companyName}</div>
+                          <div className="text-xs text-[#9EB0C4]">
+                            {row.displayName} · Tech {row.techCount} · มูลค่า{' '}
                             {row.valuation.toLocaleString()}G
                           </div>
                         </div>
                       </div>
-                      <div className="font-mono-num text-right">
-                        <div className="text-2xl font-black text-[#67E8F9]">
-                          {row.totalScore} <span className="text-xs font-bold">pts</span>
+                      <div className="px-font-num text-right">
+                        <div className="text-2xl font-bold text-[#67E8F9]">
+                          {row.totalScore} <span className="text-xs">pts</span>
                         </div>
                       </div>
                     </div>
@@ -174,12 +175,12 @@ export function HostProjectorModal({ state, onClose }: HostProjectorModalProps) 
           ) : (
             <>
               <div className="flex items-center justify-between border-b border-white/15 pb-3">
-                <h3 className="flex items-center gap-2 font-mono-num text-base font-black text-[#67E8F9]">
-                  <Users className="h-5 w-5" />
+                <h3 className="flex items-center gap-2 text-base font-bold text-[#67E8F9]">
+                  <PixelIcon name="ico_worker" size={18} />
                   <span>รายชื่อผู้ก่อตั้งในห้อง ({state.players.length})</span>
                 </h3>
-                <span className="font-mono-num border border-[#10B981]/50 bg-[#052E16] px-3 py-1 text-xs font-bold text-[#6EE7B7]">
-                  Ready {readyCount}/{state.players.length}
+                <span className="px-font-num bg-[#14532D] px-2.5 py-1 text-xs font-bold text-[#4ADE80]">
+                  พร้อมแล้ว {readyCount}/{state.players.length}
                 </span>
               </div>
 
@@ -187,26 +188,20 @@ export function HostProjectorModal({ state, onClose }: HostProjectorModalProps) 
                 {state.players.map((p) => (
                   <div
                     key={p.playerId}
-                    className="flex items-center justify-between border border-white/15 bg-[#0B1730] px-3.5 py-2.5"
+                    className="px-hud-slot flex items-center justify-between px-3.5 py-2.5"
                   >
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 truncate text-sm font-black text-white">
+                      <div className="flex items-center gap-1.5 truncate text-sm font-bold text-white">
                         <span>{p.displayName}</span>
-                        {p.isHost && <Crown className="h-3.5 w-3.5 shrink-0 text-[#F59E0B]" />}
+                        {p.isHost && <Crown className="h-3.5 w-3.5 shrink-0 text-[#FBBF24]" />}
                       </div>
-                      <div className="truncate text-xs text-[#94A3B8]">{p.companyName}</div>
+                      <div className="truncate text-xs text-[#9EB0C4]">{p.companyName}</div>
                     </div>
-                    <span
-                      className={`inline-flex shrink-0 items-center gap-1 px-2.5 py-0.5 font-mono-num text-[10px] font-black ${
-                        p.isReady ? 'bg-[#10B981] text-white' : 'bg-[#1E293B] text-[#94A3B8]'
-                      }`}
-                    >
-                      {p.isReady ? (
-                        <CheckCircle2 className="h-3 w-3" />
-                      ) : (
-                        <Clock className="h-3 w-3" />
-                      )}
-                      {p.isReady ? 'READY' : 'WAIT'}
+                    <span className="inline-flex shrink-0 items-center gap-1 bg-[#142233] px-2 py-0.5 text-[10px] font-bold">
+                      <PixelIcon name={p.isReady ? 'ico_check' : 'ico_clock'} size={12} />
+                      <span className={p.isReady ? 'text-[#4ADE80]' : 'text-[#9EB0C4]'}>
+                        {p.isReady ? 'พร้อม' : 'รอ'}
+                      </span>
                     </span>
                   </div>
                 ))}
