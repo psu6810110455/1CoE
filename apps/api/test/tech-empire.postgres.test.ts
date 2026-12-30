@@ -521,6 +521,7 @@ test(
     t.after(() => cleanup());
 
     let queryCounter = 0;
+    const wrappedClients = new WeakSet<object>();
     const origPoolQuery = pool.query.bind(pool);
     const origPoolConnect = pool.connect.bind(pool);
     const instrumentedPool = new Proxy(pool, {
@@ -534,11 +535,14 @@ test(
         if (prop === 'connect') {
           return async () => {
             const client = await origPoolConnect();
-            const origClientQuery = client.query.bind(client);
-            client.query = ((...args: Parameters<typeof client.query>) => {
-              queryCounter += 1;
-              return origClientQuery(...args);
-            }) as typeof client.query;
+            if (!wrappedClients.has(client)) {
+              wrappedClients.add(client);
+              const origClientQuery = client.query.bind(client);
+              client.query = ((...args: Parameters<typeof client.query>) => {
+                queryCounter += 1;
+                return origClientQuery(...args);
+              }) as typeof client.query;
+            }
             return client;
           };
         }
