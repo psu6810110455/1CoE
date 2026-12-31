@@ -43,7 +43,7 @@ flowchart TB
     end
 
     subgraph DevSecOps["CI/CD and Security Pipeline (.github/workflows)"]
-        CI["GitHub Actions Tech Empire CI · 41/41 Tests (Real Postgres + Redis)"]
+        CI["GitHub Actions Tech Empire CI · 40/40 Tests (Real Postgres + Redis)"]
         Sec["Trivy Vulnerability Scan + Husky check-secrets.mjs"]
     end
 
@@ -79,7 +79,7 @@ flowchart TB
     Sec -.->|"scans filesystem and commits"| Cluster
 ```
 
-> **หมายเหตุสถานะการใช้งานจริง:** โครงสร้าง Multi-Pod (3 API Pods + Kubernetes Service + HPA + PostgreSQL 16 + Redis 7) และ CI 41/41 Tests ได้รับการทดสอบจริงแล้วใน Docker Desktop Kubernetes และ GitHub Actions ([MULTIPOD.md](../../infrastructure/local496/MULTIPOD.md), [SERVICE-HPA.md](../../infrastructure/local496/SERVICE-HPA.md)) ส่วนการเลือก Cloud Provider ปลายทางสำหรับ Deploy Production อยู่ระหว่างรอผลการทดสอบเล่นร่วมกัน 3 คนและมติทีม
+> **หมายเหตุสถานะการใช้งานจริง:** โครงสร้าง Multi-Pod (3 API Pods + Kubernetes Service + HPA + PostgreSQL 16 + Redis 7) และชุดทดสอบรวม 41/41 (40 Tests ใน GitHub Actions CI + 1 Kubernetes Failover Test ที่รันในเครื่อง) ได้รับการทดสอบจริงแล้วใน Docker Desktop Kubernetes และ GitHub Actions ([MULTIPOD.md](../../infrastructure/local496/MULTIPOD.md), [SERVICE-HPA.md](../../infrastructure/local496/SERVICE-HPA.md)) ส่วนการเลือก Cloud Provider ปลายทางสำหรับ Deploy Production อยู่ระหว่างรอผลการทดสอบเล่นร่วมกัน 3 คนและมติทีม
 
 ---
 
@@ -141,10 +141,10 @@ flowchart LR
 | **Frontend UI** | `apps/web/src/features/tech-empire/` | React 18, TypeScript, Vite, 2D Pixel Art | HTTPS / WSS | รับอินพุตจาก Host, Guest มือถือ (QR) และจอ Projector ส่ง REST ผ่าน `roomClient.ts` และ WebSocket ผ่าน `socketClient.ts` | ✅ Build + 2-Browser E2E + Responsive 390/1440px |
 | **Shared Contract** | `packages/shared/` (`TechEmpireV1`) | Zod `.strict()` + TypeScript | Compile + Runtime | เป็น Single Source of Truth เชื่อม `apps/web` กับ `apps/api` ป้องกัน schema drift และ validate ทุกคำสั่ง | ✅ 8/8 Contract & Fixture Tests |
 | **Load Balancer & Auto Scaling** | `infrastructure/local496/api.yaml`, `SERVICE-HPA.md` | Kubernetes Service (`ClusterIP`) + HPA `autoscaling/v2` + Metrics Server | TCP / HTTP `:8080` | กระจายทราฟฟิกเข้า API Pods และปรับจำนวน Pod อัตโนมัติ `1 → 3 → 1` ตาม CPU Utilization เป้าหมาย 60% | ✅ ผ่านบน Docker Desktop K8s (7,280 actions, 0% error) |
-| **Backend API & Gateway** | `apps/api/src/modules/tech-empire/*` | Node.js 22, Express, Socket.IO 4, Helmet | HTTP + WS `:8080` / `:4000` | คุมเกมแบบ Server-Authoritative, ตรวจสิทธิ์/Idempotency, ส่ง event หลัง Commit ผ่าน Coalescing Buffer และแยก `/api/health` ออกจาก Rate Limiter | ✅ 27/27 API Tests + C-003 Realtime + Socket Proxy |
-| **Cluster Messaging & Locks** | `tech-empire.cluster.ts` | `@socket.io/redis-adapter`, `redis` v5 (`redis:7-alpine`) | Redis TCP `:6379` | กระจาย `game:event` ข้าม Pod (`te1:sio`), ซิงก์สถานะออนไลน์/Timer (`te1:ctrl`) และล็อกการจบเทิร์นด้วย `SET NX PX` + Lua (`te1:turnlock:*`) โดย fallback เป็น Single-Pod ได้เมื่อไม่ตั้ง `REDIS_URL` | ✅ ผ่าน Multi-Pod Tests + Real Redis CI + K8s 3 Pods |
+| **Backend API & Gateway** | `apps/api/src/modules/tech-empire/*` | Node.js 22, Express, Socket.IO 4, Helmet | HTTP + WS `:8080` / `:4000` | คุมเกมแบบ Server-Authoritative, ตรวจสิทธิ์/Idempotency, ส่ง event หลัง Commit ผ่าน Coalescing Buffer และแยก `/api/health` ออกจาก Rate Limiter | ✅ 29/29 API Tests + C-003 Realtime + Socket Proxy |
+| **Cluster Messaging & Locks** | `tech-empire.cluster.ts` | `@socket.io/redis-adapter`, `redis` (`^6.4.0` / `redis:7-alpine`) | Redis TCP `:6379` | กระจาย `game:event` ข้าม Pod (`te1:sio`), ซิงก์สถานะออนไลน์/Timer (`te1:ctrl`) และล็อกการจบเทิร์นด้วย `SET NX PX` + Lua (`te1:turnlock:*`) โดย fallback เป็น Single-Pod ได้เมื่อไม่ตั้ง `REDIS_URL` | ✅ ผ่าน Multi-Pod Tests + Real Redis CI + K8s 3 Pods |
 | **Persistent Database** | `apps/api/sql/migrations/001_tech_empire_v1.sql` | PostgreSQL 16 (`pg` Pool + `UNNEST`) | PostgreSQL TCP `:5432` | เก็บความจริงถาวร 7 ตาราง Tech Empire + 3 ตารางเดิม (Hybrid Relational + JSONB), ล็อกระดับห้องด้วย `FOR UPDATE` และกู้ Turn Timer หลัง Restart | ✅ Real Postgres 16 CI + K8s 3 Pods + Rollback Tested |
-| **CI/CD & Security** | `.github/workflows/tech-empire-ci.yml`, `trivy-scan.yml`, `scripts/check-secrets.mjs` | GitHub Actions, Trivy, Husky, ESLint | Git Push / PR | รัน Build, Typecheck, Lint, Real Postgres + Redis Tests และสแกนช่องโหว่/ความลับอัตโนมัติก่อน Merge | ✅ 41/41 Tests PASS + Trivy PASS บน `14f7d58` |
+| **CI/CD & Security** | `.github/workflows/tech-empire-ci.yml`, `trivy-scan.yml`, `scripts/check-secrets.mjs` | GitHub Actions, Trivy, Husky, ESLint | Git Push / PR | รัน Build, Typecheck, Lint, Real Postgres + Redis Tests และสแกนช่องโหว่/ความลับอัตโนมัติก่อน Merge | ✅ 40/40 CI Tests PASS (+ 1 Local K8s Failover Test = 41/41) + Trivy PASS บน `14f7d58` |
 | **Cloud Production Hosting** | `vercel.json`, `render.yaml`, `HYBRID_CLOUD_DEPLOY.md`, `DEPLOY_CHECKLIST.md` | Hybrid Cloud (Vercel + Cloud Provider ตามมติทีม) | HTTPS / WSS | เชื่อม Frontend Edge กับ Backend + Managed Postgres/Redis + Monitoring/Alert/IAM/FinOps | ⏳ รอผลทดสอบเล่น 3 คนและประชุมทีมเลือกผู้ให้บริการ |
 
 ---
