@@ -568,7 +568,7 @@ Branch protection / ownership / merge rules
 | redesign/tech-empire | integration branch สำหรับเกมใหม่; สร้างจาก main/ฐานที่ทีมตกลง |
 | feat/AG1-<issue>-<slug> | งาน UI/2D ของ Antigravity A |
 | feat/AG2-<issue>-<slug> | งาน simulation/backend ของ Antigravity B |
-| feat/CODEX-<issue>-<slug> | งาน contracts/infra/integration ของ Codex |
+| feat/<slug> | งาน contracts/infra/integration ของ 496 เช่น `feat/monitoring` ระบุเลข Issue ใน PR |
 | release/tech-empire-v1 | สร้างภายหลังเมื่อผ่าน gate และเจ้าของอนุมัติ |
 
 ### File ownership (ตรวจสอบ path จริงก่อนใช้)
