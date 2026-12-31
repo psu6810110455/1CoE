@@ -5,6 +5,10 @@ import { allowedOrigins, createApp } from './app.js';
 import { getPostgresPool } from './config/database.js';
 import { env } from './config/env.js';
 import {
+  createRedisClusterCoordinator,
+  type TechEmpireClusterCoordinator,
+} from './modules/tech-empire/tech-empire.cluster.js';
+import {
   createTechEmpireRepository,
   type TechEmpireRepository,
 } from './modules/tech-empire/tech-empire.repository.js';
@@ -19,6 +23,10 @@ export interface CreateApiServerOptions {
   techEmpireRepository?: TechEmpireRepository;
   disconnectGraceMs?: number;
   now?: () => Date;
+  redisUrl?: string;
+  redisKeyPrefix?: string;
+  cluster?: TechEmpireClusterCoordinator;
+  turnSweepIntervalMs?: number;
 }
 
 export interface ApiServerRuntime {
@@ -26,6 +34,7 @@ export interface ApiServerRuntime {
   httpServer: HttpServer;
   realtime: TechEmpireRealtimeGateway;
   techEmpireService: TechEmpireService;
+  ready: Promise<void>;
   close(): Promise<void>;
 }
 
@@ -40,12 +49,38 @@ export function createApiServer(options?: CreateApiServerOptions): ApiServerRunt
     options?.techEmpireRepository ?? createTechEmpireRepository(env.STORAGE_MODE, pgPool);
   const techEmpireService = new TechEmpireService(techEmpireRepo, { now: options?.now });
 
-  const app = createApp(pgPool, { techEmpireService });
+  // Auto-enable Redis Adapter from env.REDIS_URL in normal server mode;
+  // explicit injected in-memory repos stay single-pod unless redisUrl or cluster is provided.
+  const effectiveRedisUrl =
+    options && 'redisUrl' in options
+      ? options.redisUrl
+      : options?.techEmpireRepository
+        ? undefined
+        : env.REDIS_URL;
+
+  const cluster =
+    options?.cluster ??
+    (effectiveRedisUrl
+      ? createRedisClusterCoordinator({
+          redisUrl: effectiveRedisUrl,
+          keyPrefix: options?.redisKeyPrefix,
+        })
+      : undefined);
+
+  const app = createApp(pgPool, {
+    techEmpireService,
+    getRedisStatus: () => {
+      if (!cluster) return 'not_applicable';
+      return cluster.isReady() ? 'connected' : 'degraded';
+    },
+  });
   const httpServer = createServer(app);
   const realtime = attachTechEmpireSocket(httpServer, techEmpireService, {
     allowedOrigins,
     disconnectGraceMs: options?.disconnectGraceMs,
     now: options?.now,
+    cluster,
+    turnSweepIntervalMs: options?.turnSweepIntervalMs,
   });
 
   async function close(): Promise<void> {
@@ -65,6 +100,7 @@ export function createApiServer(options?: CreateApiServerOptions): ApiServerRunt
     httpServer,
     realtime,
     techEmpireService,
+    ready: realtime.ready(),
     close,
   };
 }

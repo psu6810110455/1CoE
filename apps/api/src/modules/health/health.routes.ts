@@ -4,7 +4,13 @@ import { ok } from '../../common/utils/response.js';
 import { detectDbProvider } from '../../config/database.js';
 import { env } from '../../config/env.js';
 
-export function createHealthRouter(pgPool?: Pool): Router {
+export type RedisHealthStatus = 'connected' | 'not_applicable' | 'degraded';
+
+export interface HealthRouterOptions {
+  getRedisStatus?: () => RedisHealthStatus;
+}
+
+export function createHealthRouter(pgPool?: Pool, options?: HealthRouterOptions): Router {
   const router = Router();
 
   // Lightweight liveness probe (zero DB I/O) for Kubernetes / container orchestrators.
@@ -30,15 +36,19 @@ export function createHealthRouter(pgPool?: Pool): Router {
       }
     }
 
+    const redisStatus: RedisHealthStatus = options?.getRedisStatus?.() ?? 'not_applicable';
+    const overallStatus = dbStatus === 'degraded' || redisStatus === 'degraded' ? 'degraded' : 'ok';
+
     res.status(200).json(
       ok({
-        status: dbStatus === 'degraded' ? 'degraded' : 'ok',
+        status: overallStatus,
         service: 'coe-life-api',
         hybridCloud: {
           apiProvider: env.CLOUD_PROVIDER,
           dbProvider: detectDbProvider(env.STORAGE_MODE, env.DATABASE_URL),
           storageMode: env.STORAGE_MODE,
           dbStatus,
+          redisStatus,
         },
         uptimeSeconds: Math.floor(process.uptime()),
       }),
