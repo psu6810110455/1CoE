@@ -507,3 +507,142 @@ test(
     assert.equal(Number(legacyMemorialsCount.rows[0]?.count), 1);
   },
 );
+
+test(
+  'PostgreSQL 40-player batching integration: UNNEST upserts, jsonb_set, lazy city loading, and <=12 SQL queries/action',
+  {
+    skip: !TEST_DATABASE_URL
+      ? 'Set TEST_DATABASE_URL to run live PostgreSQL integration tests'
+      : false,
+    timeout: 30000,
+  },
+  async (t) => {
+    const { pool, cleanup } = await createIsolatedTestPool(TEST_DATABASE_URL!);
+    t.after(() => cleanup());
+
+    let queryCounter = 0;
+    const wrappedClients = new WeakSet<object>();
+    const origPoolQuery = pool.query.bind(pool);
+    const origPoolConnect = pool.connect.bind(pool);
+    const instrumentedPool = new Proxy(pool, {
+      get(target, prop, receiver) {
+        if (prop === 'query') {
+          return (...args: Parameters<typeof pool.query>) => {
+            queryCounter += 1;
+            return origPoolQuery(...args);
+          };
+        }
+        if (prop === 'connect') {
+          return async () => {
+            const client = await origPoolConnect();
+            if (!wrappedClients.has(client)) {
+              wrappedClients.add(client);
+              const origClientQuery = client.query.bind(client);
+              client.query = ((...args: Parameters<typeof client.query>) => {
+                queryCounter += 1;
+                return origClientQuery(...args);
+              }) as typeof client.query;
+            }
+            return client;
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+
+    const repo = new PostgresTechEmpireRepository(instrumentedPool);
+    const service = new TechEmpireService(repo);
+    const PLAYER_COUNT = 40;
+
+    const host = await service.createRoom({
+      schemaVersion: 1,
+      mode: 'classroom',
+      maxPlayers: PLAYER_COUNT,
+      turnDurationSec: 60,
+      maxTurns: 2,
+      profile: { displayName: 'PG40_0', companyName: 'PG40Co0', specialization: 'hardware' },
+    });
+    const roomId = host.state.room.roomId;
+    const roomCode = host.state.room.roomCode;
+
+    const sessions: TechEmpireV1.Session[] = [host];
+    for (let i = 1; i < PLAYER_COUNT; i += 1) {
+      const joined = await service.joinRoom(roomCode, {
+        schemaVersion: 1,
+        profile: { displayName: `PG40_${i}`, companyName: `PG40Co${i}` },
+      });
+      sessions.push(joined.session);
+    }
+
+    queryCounter = 0;
+    const readyRes = await service.executeAction(sessions[1]!.roomSessionToken, {
+      schemaVersion: 1,
+      actionId: randomUUID(),
+      roomId,
+      turnId: 'lobby',
+      type: 'SET_READY',
+      payload: { ready: true },
+    });
+    assert.equal(readyRes.ack.success, true);
+    const readyQueries = queryCounter;
+    assert.ok(readyQueries <= 8, `Expected <=8 queries on SET_READY, got ${readyQueries}`);
+
+    queryCounter = 0;
+    const startRes = await service.executeAction(host.roomSessionToken, {
+      schemaVersion: 1,
+      actionId: randomUUID(),
+      roomId,
+      turnId: 'lobby',
+      type: 'START_GAME',
+      payload: {},
+    });
+    assert.equal(startRes.ack.success, true);
+    const startQueries = queryCounter;
+    assert.ok(startQueries <= 10, `Expected <=10 queries on START_GAME, got ${startQueries}`);
+
+    // End Turn 1 for all 40 players on real PostgreSQL 16.
+    let singleEndTurnQueries = 0;
+    for (let i = 0; i < PLAYER_COUNT - 1; i += 1) {
+      queryCounter = 0;
+      const res = await service.executeAction(sessions[i]!.roomSessionToken, {
+        schemaVersion: 1,
+        actionId: randomUUID(),
+        roomId,
+        turnId: 't1',
+        type: 'END_TURN',
+        payload: {},
+      });
+      assert.equal(res.ack.success, true);
+      if (i === 0) singleEndTurnQueries = queryCounter;
+    }
+    assert.ok(
+      singleEndTurnQueries <= 9,
+      `Expected <=9 queries on END_TURN(1..39), got ${singleEndTurnQueries}`,
+    );
+
+    queryCounter = 0;
+    const resolveRes = await service.executeAction(sessions[PLAYER_COUNT - 1]!.roomSessionToken, {
+      schemaVersion: 1,
+      actionId: randomUUID(),
+      roomId,
+      turnId: 't1',
+      type: 'END_TURN',
+      payload: {},
+    });
+    assert.equal(resolveRes.ack.success, true);
+    const resolveQueries = queryCounter;
+    assert.ok(resolveQueries <= 12, `Expected <=12 queries on END_TURN(#40), got ${resolveQueries}`);
+
+    // Reload from brand-new service (cold cache) and verify Turn 2 persisted cleanly for all 40 players.
+    const freshService = new TechEmpireService(new PostgresTechEmpireRepository(pool));
+    const hostState = await freshService.getRoomStateByToken(roomId, host.roomSessionToken);
+    assert.ok('city' in hostState);
+    assert.equal(hostState.turn.turnNumber, 2);
+    assert.equal(hostState.players.length, PLAYER_COUNT);
+    assert.equal(hostState.leaderboard.length, PLAYER_COUNT);
+
+    t.diagnostic(
+      `Real PG16 40-player SQL count: SET_READY=${readyQueries}, START_GAME=${startQueries}, END_TURN(1..39)=${singleEndTurnQueries}, END_TURN(#40)=${resolveQueries}`,
+    );
+  },
+);

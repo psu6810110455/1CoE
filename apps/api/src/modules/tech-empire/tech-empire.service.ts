@@ -11,7 +11,13 @@ import {
   resolveTurnTick,
 } from './tech-empire.engine.js';
 import { TechEmpireError } from './tech-empire.errors.js';
-import type { ActiveTimedRoom, TechEmpireRepository } from './tech-empire.repository.js';
+import type {
+  ActiveTimedRoom,
+  PlayerSessionLookup,
+  RoomSaveHints,
+  RoomTransactionOptions,
+  TechEmpireRepository,
+} from './tech-empire.repository.js';
 import type { StoredActionRecord } from './tech-empire.types.js';
 
 const ROOM_SESSION_PREFIX = 'te1_';
@@ -151,8 +157,10 @@ export interface TechEmpireServiceOptions {
 }
 
 export class TechEmpireService {
+  private static readonly MAX_SESSION_CACHE_ENTRIES = 4096;
   private readonly now: () => Date;
   private readonly eventListeners = new Set<RoomEventsListener>();
+  private readonly sessionCache = new Map<string, PlayerSessionLookup>();
 
   constructor(
     private readonly repo: TechEmpireRepository,
@@ -162,6 +170,16 @@ export class TechEmpireService {
     if (options?.onEvents) {
       this.eventListeners.add(options.onEvents);
     }
+  }
+
+  private cachePlayerSession(tokenHash: string, lookup: PlayerSessionLookup): void {
+    if (this.sessionCache.size >= TechEmpireService.MAX_SESSION_CACHE_ENTRIES) {
+      const oldestKey = this.sessionCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.sessionCache.delete(oldestKey);
+      }
+    }
+    this.sessionCache.set(tokenHash, lookup);
   }
 
   subscribeEvents(listener: RoomEventsListener): () => void {
@@ -202,11 +220,16 @@ export class TechEmpireService {
       throw new TechEmpireError('UNAUTHORIZED', 'Invalid room session token');
     }
     const tokenHash = hashRoomSessionToken(roomSessionToken);
-    const session = await this.repo.findPlayerSessionByTokenHash(tokenHash);
+    let session = this.sessionCache.get(tokenHash) ?? null;
     if (!session) {
-      throw new TechEmpireError('UNAUTHORIZED', 'Unknown room session token');
+      session = await this.repo.findPlayerSessionByTokenHash(tokenHash);
+      if (!session) {
+        throw new TechEmpireError('UNAUTHORIZED', 'Unknown room session token');
+      }
+      this.cachePlayerSession(tokenHash, session);
     }
     if (Date.parse(session.sessionExpiresAt) <= this.now().getTime()) {
+      this.sessionCache.delete(tokenHash);
       throw new TechEmpireError('UNAUTHORIZED', 'Room session token has expired');
     }
     if (expectedRoomId && session.roomId !== expectedRoomId) {
@@ -259,6 +282,11 @@ export class TechEmpireService {
 
     const initialState = buildStateForPlayer(aggregate, hostPlayerId, nowIso);
     await this.repo.createRoom(aggregate, initialState);
+    this.cachePlayerSession(sessionTokenHash, {
+      roomId,
+      playerId: hostPlayerId,
+      sessionExpiresAt,
+    });
 
     return {
       roomSessionToken,
@@ -284,8 +312,10 @@ export class TechEmpireService {
     }
 
     const userId = this.resolveOptionalUserId(optionalAuthHeader);
-    const roomLookup = await this.repo.findRoomByCode(parsedParams.data.roomCode);
-    if (!roomLookup) {
+    const roomId = this.repo.findRoomIdByCode
+      ? await this.repo.findRoomIdByCode(parsedParams.data.roomCode)
+      : ((await this.repo.findRoomByCode(parsedParams.data.roomCode))?.room.roomId ?? null);
+    if (!roomId) {
       throw new TechEmpireError('ROOM_NOT_FOUND', 'Room not found');
     }
 
@@ -296,58 +326,75 @@ export class TechEmpireService {
     const sessionTokenHash = hashRoomSessionToken(roomSessionToken);
     const sessionExpiresAt = new Date(nowDate.getTime() + ROOM_SESSION_TTL_MS).toISOString();
 
-    const result = await this.repo.withRoomTransaction(roomLookup.room.roomId, async (tx) => {
-      addPlayerToRoom({
-        aggregate: tx.aggregate,
-        playerId,
-        userId,
-        sessionTokenHash,
-        sessionExpiresAt,
-        input: parsed.data,
-        nowIso,
-      });
+    const result = await this.repo.withRoomTransaction(
+      roomId,
+      async (tx) => {
+        addPlayerToRoom({
+          aggregate: tx.aggregate,
+          playerId,
+          userId,
+          sessionTokenHash,
+          sessionExpiresAt,
+          input: parsed.data,
+          nowIso,
+        });
 
-      const snapshotsByPlayerId = new Map<string, TechEmpireV1.State>();
-      const eventsByPlayer = new Map<string, TechEmpireV1.Event>();
-      const projection = createBroadcastProjection(tx.aggregate);
+        const snapshotsByPlayerId = new Map<string, TechEmpireV1.State>();
+        const eventsByPlayer = new Map<string, TechEmpireV1.Event>();
+        const projection = createBroadcastProjection(tx.aggregate);
 
-      for (const member of tx.aggregate.players) {
-        member.lastSequence += 1;
-        const memberState = buildStateForPlayer(tx.aggregate, member.playerId, nowIso, projection);
-        snapshotsByPlayerId.set(member.playerId, memberState);
+        for (const member of tx.aggregate.players) {
+          member.lastSequence += 1;
+          const memberState = buildStateForPlayer(tx.aggregate, member.playerId, nowIso, projection);
+          snapshotsByPlayerId.set(member.playerId, memberState);
 
-        if (memberState.room.status === 'waiting') {
-          const eventId = `${tx.aggregate.room.roomId}_evt_${tx.aggregate.nextEventSeq}`;
-          tx.aggregate.nextEventSeq += 1;
-          const event = buildValidatedEvent({
-            eventId,
-            roomId: tx.aggregate.room.roomId,
-            turnId: 'lobby',
-            sequence: member.lastSequence,
-            timestamp: nowIso,
-            type: 'LOBBY_UPDATED',
-            payload: memberState,
-          });
-          eventsByPlayer.set(member.playerId, event);
+          if (memberState.room.status === 'waiting') {
+            const eventId = `${tx.aggregate.room.roomId}_evt_${tx.aggregate.nextEventSeq}`;
+            tx.aggregate.nextEventSeq += 1;
+            const event = buildValidatedEvent({
+              eventId,
+              roomId: tx.aggregate.room.roomId,
+              turnId: 'lobby',
+              sequence: member.lastSequence,
+              timestamp: nowIso,
+              type: 'LOBBY_UPDATED',
+              payload: memberState,
+            });
+            eventsByPlayer.set(member.playerId, event);
+          }
         }
-      }
 
-      await tx.save({
-        aggregate: tx.aggregate,
-        snapshotsByPlayerId,
-      });
+        await tx.save({
+          aggregate: tx.aggregate,
+          snapshotsByPlayerId,
+          hints: {
+            dirtyPlayerIds: 'all',
+            insertPlayers: true,
+            dirtyCityOwnerIds: [],
+            marketOrdersDirty: false,
+            persistSnapshots: false,
+            roomMetaDirty: false,
+          },
+        });
 
-      const joinedState = snapshotsByPlayerId.get(playerId)!;
-      return {
-        session: {
-          roomSessionToken,
-          state: joinedState,
-        },
-        eventsByPlayer,
-      };
+        const joinedState = snapshotsByPlayerId.get(playerId)!;
+        return {
+          session: {
+            roomSessionToken,
+            state: joinedState,
+          },
+          eventsByPlayer,
+        };
+      },
+      { loadCities: 'none' },
+    );
+
+    this.cachePlayerSession(sessionTokenHash, {
+      roomId,
+      playerId,
+      sessionExpiresAt,
     });
-
-    this.notifyEvents(roomLookup.room.roomId, result.eventsByPlayer);
+    this.notifyEvents(roomId, result.eventsByPlayer);
     return result;
   }
 
@@ -361,7 +408,9 @@ export class TechEmpireService {
 
   async getRoomStateByToken(roomId: string, roomSessionToken: string): Promise<TechEmpireV1.State> {
     const { playerId } = await this.verifyRoomSessionToken(roomSessionToken, roomId);
-    const aggregate = await this.repo.findRoomById(roomId);
+    const aggregate = this.repo.findRoomForPlayer
+      ? await this.repo.findRoomForPlayer(roomId, playerId)
+      : await this.repo.findRoomById(roomId);
     if (!aggregate) {
       throw new TechEmpireError('ROOM_NOT_FOUND', 'Room not found');
     }
@@ -426,85 +475,181 @@ export class TechEmpireService {
       const payloadHash = computeActionPayloadHash(action);
       const nowIso = this.now().toISOString();
 
-      const result = await this.repo.withRoomTransaction(roomId, async (tx) => {
-        const existingAction = await tx.findAction(playerId, action.actionId);
-        if (existingAction) {
-          if (existingAction.payloadHash === payloadHash) {
-            return {
-              ack: TechEmpireV1.Ack.parse({
-                success: true,
-                actionId: action.actionId,
-                sequence: existingAction.resultSequence,
-              }),
-              eventsByPlayer: new Map<string, TechEmpireV1.Event>(),
-            };
+      const txOptions: RoomTransactionOptions =
+        action.type === 'SET_READY' || action.type === 'START_GAME'
+          ? { loadCities: 'none' }
+          : action.type === 'END_TURN'
+            ? { loadCities: { onlyPlayerId: playerId } }
+            : { loadCities: 'all' };
+
+      const result = await this.repo.withRoomTransaction(
+        roomId,
+        async (tx) => {
+          const existingAction = await tx.findAction(playerId, action.actionId);
+          if (existingAction) {
+            if (existingAction.payloadHash === payloadHash) {
+              return {
+                ack: TechEmpireV1.Ack.parse({
+                  success: true,
+                  actionId: action.actionId,
+                  sequence: existingAction.resultSequence,
+                }),
+                eventsByPlayer: new Map<string, TechEmpireV1.Event>(),
+              };
+            }
+            throw new TechEmpireError(
+              'DUPLICATE_ACTION',
+              'Action ID was already used with a different payload',
+              action.actionId,
+            );
           }
-          throw new TechEmpireError(
-            'DUPLICATE_ACTION',
-            'Action ID was already used with a different payload',
-            action.actionId,
-          );
-        }
 
-        const effect = applyAction(tx.aggregate, playerId, action, nowIso);
-        const snapshotsByPlayerId = new Map<string, TechEmpireV1.State>();
-        const eventsByPlayer = new Map<string, TechEmpireV1.Event>();
-        const projection = createBroadcastProjection(tx.aggregate);
-        const eventTurnId =
-          effect.eventType === 'LOBBY_UPDATED' ? 'lobby' : tx.aggregate.currentTurnId;
+          if (
+            action.type === 'END_TURN' &&
+            tx.aggregate.room.status === 'playing' &&
+            tx.aggregate.turnPhase === 'planning' &&
+            action.turnId === tx.aggregate.currentTurnId &&
+            tx.aggregate.players.every(
+              (p) =>
+                p.playerId === playerId || p.endedTurnNumber === tx.aggregate.currentTurnNumber,
+            )
+          ) {
+            await tx.ensureAllCitiesLoaded();
+          }
 
-        for (const recipientId of effect.recipientPlayerIds) {
-          const recipient = projection.playerById.get(recipientId);
-          if (!recipient) continue;
-          recipient.lastSequence += 1;
-          const state = buildStateForPlayer(tx.aggregate, recipientId, nowIso, projection);
-          snapshotsByPlayerId.set(recipientId, state);
+          const effect = applyAction(tx.aggregate, playerId, action, nowIso);
+          const snapshotsByPlayerId = new Map<string, TechEmpireV1.State>();
+          const eventsByPlayer = new Map<string, TechEmpireV1.Event>();
+          const projection = createBroadcastProjection(tx.aggregate);
+          const eventTurnId =
+            effect.eventType === 'LOBBY_UPDATED' ? 'lobby' : tx.aggregate.currentTurnId;
 
-          const eventId = `${tx.aggregate.room.roomId}_evt_${tx.aggregate.nextEventSeq}`;
-          tx.aggregate.nextEventSeq += 1;
+          for (const recipientId of effect.recipientPlayerIds) {
+            const recipient = projection.playerById.get(recipientId);
+            if (!recipient) continue;
+            recipient.lastSequence += 1;
+            const state = buildStateForPlayer(tx.aggregate, recipientId, nowIso, projection);
+            snapshotsByPlayerId.set(recipientId, state);
 
-          const event = buildValidatedEvent({
-            eventId,
-            roomId: tx.aggregate.room.roomId,
-            turnId: eventTurnId,
-            sequence: recipient.lastSequence,
-            timestamp: nowIso,
-            type: effect.eventType,
-            payload: state,
-          });
-          eventsByPlayer.set(recipientId, event);
-        }
+            const eventId = `${tx.aggregate.room.roomId}_evt_${tx.aggregate.nextEventSeq}`;
+            tx.aggregate.nextEventSeq += 1;
 
-        const actor = projection.playerById.get(playerId)!;
-        const actionRecord: StoredActionRecord = {
-          id: randomUUID(),
-          roomId,
-          playerId,
-          actionId: action.actionId,
-          turnId: action.turnId,
-          actionType: action.type,
-          payloadHash,
-          payloadJson: action.payload as Record<string, unknown>,
-          resultSequence: actor.lastSequence,
-          createdAt: nowIso,
-        };
+            const event = buildValidatedEvent({
+              eventId,
+              roomId: tx.aggregate.room.roomId,
+              turnId: eventTurnId,
+              sequence: recipient.lastSequence,
+              timestamp: nowIso,
+              type: effect.eventType,
+              payload: state,
+            });
+            eventsByPlayer.set(recipientId, event);
+          }
 
-        await tx.save({
-          aggregate: tx.aggregate,
-          snapshotsByPlayerId,
-          actionRecord,
-          trades: effect.trades,
-        });
-
-        return {
-          ack: {
-            success: true as const,
+          const actor = projection.playerById.get(playerId)!;
+          const actionRecord: StoredActionRecord = {
+            id: randomUUID(),
+            roomId,
+            playerId,
             actionId: action.actionId,
-            sequence: actor.lastSequence,
-          },
-          eventsByPlayer,
-        };
-      });
+            turnId: action.turnId,
+            actionType: action.type,
+            payloadHash,
+            payloadJson: action.payload as Record<string, unknown>,
+            resultSequence: actor.lastSequence,
+            createdAt: nowIso,
+          };
+
+          const saveHints: RoomSaveHints = (() => {
+            switch (action.type) {
+              case 'SET_READY':
+                return {
+                  dirtyPlayerIds: 'all',
+                  insertPlayers: false,
+                  dirtyCityOwnerIds: [],
+                  marketOrdersDirty: false,
+                  persistSnapshots: false,
+                  roomMetaDirty: false,
+                };
+              case 'START_GAME':
+                return {
+                  dirtyPlayerIds: 'all',
+                  insertPlayers: false,
+                  dirtyCityOwnerIds: 'all',
+                  insertCities: true,
+                  marketOrdersDirty: false,
+                  persistSnapshots: true,
+                  roomMetaDirty: true,
+                };
+              case 'BUILD':
+              case 'RESEARCH':
+                return {
+                  dirtyPlayerIds: 'all',
+                  insertPlayers: false,
+                  dirtyCityOwnerIds: [playerId],
+                  insertCities: false,
+                  marketOrdersDirty: false,
+                  persistSnapshots: false,
+                  roomMetaDirty: true,
+                };
+              case 'PLACE_ORDER': {
+                const touchedCities = new Set<string>([playerId]);
+                for (const trade of effect.trades) {
+                  touchedCities.add(trade.buyerPlayerId);
+                  touchedCities.add(trade.sellerPlayerId);
+                }
+                return {
+                  dirtyPlayerIds: 'all',
+                  insertPlayers: false,
+                  dirtyCityOwnerIds: Array.from(touchedCities),
+                  insertCities: false,
+                  marketOrdersDirty: true,
+                  persistSnapshots: false,
+                  roomMetaDirty: true,
+                };
+              }
+              case 'END_TURN':
+                if (effect.turnResolved) {
+                  return {
+                    dirtyPlayerIds: 'all',
+                    insertPlayers: false,
+                    dirtyCityOwnerIds: 'all',
+                    insertCities: false,
+                    marketOrdersDirty: false,
+                    persistSnapshots: true,
+                    roomMetaDirty: true,
+                  };
+                }
+                return {
+                  dirtyPlayerIds: [playerId],
+                  insertPlayers: false,
+                  dirtyCityOwnerIds: [],
+                  marketOrdersDirty: false,
+                  persistSnapshots: false,
+                  roomMetaDirty: false,
+                };
+            }
+          })();
+
+          await tx.save({
+            aggregate: tx.aggregate,
+            snapshotsByPlayerId,
+            actionRecord,
+            trades: effect.trades,
+            hints: saveHints,
+          });
+
+          return {
+            ack: {
+              success: true as const,
+              actionId: action.actionId,
+              sequence: actor.lastSequence,
+            },
+            eventsByPlayer,
+          };
+        },
+        txOptions,
+      );
 
       this.notifyEvents(roomId, result.eventsByPlayer);
       return result;
@@ -565,6 +710,15 @@ export class TechEmpireService {
       await tx.save({
         aggregate: tx.aggregate,
         snapshotsByPlayerId,
+        hints: {
+          dirtyPlayerIds: 'all',
+          insertPlayers: false,
+          dirtyCityOwnerIds: 'all',
+          insertCities: false,
+          marketOrdersDirty: false,
+          persistSnapshots: true,
+          roomMetaDirty: true,
+        },
       });
 
       return nextEvents;
@@ -625,6 +779,14 @@ export class TechEmpireService {
       await tx.save({
         aggregate: tx.aggregate,
         snapshotsByPlayerId,
+        hints: {
+          dirtyPlayerIds: 'all',
+          insertPlayers: false,
+          dirtyCityOwnerIds: [],
+          marketOrdersDirty: false,
+          persistSnapshots: false,
+          roomMetaDirty: false,
+        },
       });
 
       return nextEvents;
