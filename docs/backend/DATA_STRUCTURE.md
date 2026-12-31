@@ -65,3 +65,18 @@ Backend แยกคอลัมน์ออกเป็น 2 กลุ่มเ
 - `TechEmpireService` ยิง `notifyEvents(...)` ไปยัง Socket.IO **หลังจาก `withRoomTransaction` commit สำเร็จแล้วเท่านั้น** ป้องกัน client ได้รับ event ของ transaction ที่ถูก rollback หรืออ่าน state เก่าก่อน commit
 - `forceResolveTurn(roomId, expectedTurnId)` ตรวจ `currentTurnId === expectedTurnId` ภายใน transaction lock เพื่อไม่ให้ Turn Timer กับ `END_TURN` resolve เทิร์นเดียวกันซ้ำ
 - เมื่อเซิร์ฟเวอร์รีสตาร์ท `index.ts` และ `tech-empire.socket.ts` จะเรียก `recoverTurnTimers()` ดึง `rooms` ที่ยัง `playing` จากฐานข้อมูลมากู้ timer ตาม `turn_ends_at` ทันที (และตรวจซ้ำอีกครั้งตอนผู้เล่น reconnect หรือส่ง `room:resume`)
+
+---
+
+## 4. โครงสร้างข้อมูลสำหรับ Multi-Pod Redis และ PostgreSQL Batching (PR #14, #16, #17)
+
+| โครงสร้าง / กลไก | ที่อยู่ไฟล์ | รูปแบบข้อมูล / Key | บทบาทสำคัญ |
+|---|---|---|---|
+| **Redis Control Channel** | `tech-empire.cluster.ts` | `te1:ctrl` (`presence:online`, `turn:sync`, `turn:clear`) | ซิงก์สถานะการกลับมาออนไลน์และอายุ Turn Timer ข้ามทุก API Pod โดยไม่สร้างสถานะซ้อน |
+| **Redis Distributed Turn Lock** | `tech-empire.cluster.ts` | `te1:turnlock:<roomId>:<turnId>` (`SET NX PX` + Lua release) | ให้มี Pod เดียวที่ยิง `forceResolveTurn` เมื่อครบเวลาเทิร์น และลบ lock เฉพาะเมื่อค่าตรงกับ `podId` ของเจ้าของ |
+| **Per-Player Coalescing Buffer** | `tech-empire.socket.ts` | `pendingEventsByRoom: Map<roomId, Map<playerId, Event>>` + `deliveredSeqByRoom` | จำกัดขนาดคิวที่ `O(players)` ยุบ `STATE_UPDATED` ระหว่างทาง, รักษาลำดับ `sequence` เพิ่มขึ้นเสมอ และกัน `MATCH_FINISHED` ไม่ให้หายหรือค้าง |
+| **Bounded Session Cache** | `tech-empire.service.ts` | `sessionCache` (สูงสุด `4,096` entries, key = SHA-256 hash) | ลด SQL lookup ของ `roomSessionToken` ซ้ำในทุก action โดยยังตรวจวันหมดอายุ `sessionExpiresAt` ทุกครั้ง |
+| **Lazy City Load & Dirty-Set `UNNEST`** | `tech-empire.repository.ts` | `loadCities: 'none' \| { onlyPlayerId } \| 'all'` + `ensureAllCitiesLoaded()` | โหลดเฉพาะเมืองที่จำเป็นในแต่ละ action, อัปเดตเฉพาะแถวที่เปลี่ยนด้วย `UNNEST` 1 query (ข้าม static `map_json` ที่ไม่เปลี่ยน), ใช้ `jsonb_set` กับ `rooms` และเขียน `room_snapshots` เฉพาะจุด checkpoint (สร้างห้อง/เริ่มเกม/จบเทิร์น/จบเกม) |
+| **Pool Sizing** | `apps/api/src/config/database.ts` | `PG_POOL_MAX` (`2..50`, default `10`) | ปรับจำนวน connection pool ให้เหมาะกับจำนวน Pod และโควต้าฐานข้อมูลโดยไม่ต้องแก้โค้ด |
+
+ดูภาพรวมการเชื่อมโยงทุกองค์ประกอบใน [SYSTEM_ARCHITECTURE.md](./SYSTEM_ARCHITECTURE.md) และรายละเอียด Failover/FinOps ของทีม Infra ใน [infrastructure/local496/architecture-finops.md](../../infrastructure/local496/architecture-finops.md)

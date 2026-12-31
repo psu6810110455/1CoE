@@ -31,22 +31,24 @@ stateDiagram-v2
 
 ---
 
-## 2. Player Connection State Diagram
+## 2. Player Connection State Diagram (Single-Pod & Multi-Pod Fail-Safe)
 
 ```mermaid
 stateDiagram-v2
     [*] --> online : Create/Join Room & Socket.IO connect
 
-    online --> online : Multi-tab extra socket connect / one tab closes (activeSockets > 0)
-    online --> reconnecting : Last active socket disconnects (activeSockets == 0)
+    online --> online : Multi-tab extra socket / cross-Pod socket active (presence == "active")
+    online --> reconnecting : Last local socket disconnects & cluster check confirms "inactive"
 
-    reconnecting --> online : Socket reconnects before disconnectGraceMs (cancels offline timer)
-    reconnecting --> offline : disconnectGraceMs expires (default 15s) with 0 sockets
+    reconnecting --> online : Socket reconnects on same or another Pod (presence:online cancels timer)
+    reconnecting --> reconnecting : Grace timer fires but Redis check returns "unknown" (retry <= 2, fail-safe)
+    reconnecting --> offline : Grace timer expires (default 15s) & cluster check confirms "inactive"
 
     offline --> online : Socket reconnects with valid roomSessionToken + room:resume
 ```
 
-- **Multi-Tab Safety:** `tech-empire.socket.ts` นับจำนวน socket ที่ยังเปิดอยู่ด้วย `Set<socketId>` ต่อคู่ `(roomId, playerId)` เพื่อไม่ให้การปิดแท็บสำรองเปลี่ยนสถานะผู้เล่นเป็น `reconnecting` ขณะอีกแท็บยังเชื่อมต่ออยู่
+- **Multi-Tab & Multi-Pod Safety:** `tech-empire.socket.ts` นับจำนวน socket ในเครื่องด้วย `Set<socketId>` และตรวจข้าม Pod ด้วย `checkPlayerPresenceClusterWide()` (`io.in(playerChannel).fetchSockets()`) พร้อมรับข้อความ `presence:online` ผ่านช่อง `te1:ctrl` และตรวจ `presenceEpochByMember` เพื่อยกเลิก timer เก่าทันทีเมื่อผู้เล่นย้ายไปเชื่อมอีก Pod
+- **Redis Outage Fail-Safe (PR #16 `008d73c`):** แยกผลลัพธ์เป็น 3 สถานะ (`'active' | 'inactive' | 'unknown'`) หาก Redis ขัดข้องหรือ `fetchSockets()` ล้มเหลวจะคืน `'unknown'` และทำ bounded retry สูงสุด `MAX_PRESENCE_RETRY_ATTEMPTS = 2` โดย **ไม่เปลี่ยนผู้เล่นเป็น `offline` โดยไม่มีหลักฐานยืนยัน**
 - **Session Recovery:** ผู้เล่นที่อยู่สถานะ `reconnecting` หรือ `offline` ยังคงเป็นสมาชิกห้องเดิม (ไม่ถูกเตะออก) และกลับเข้าเกมด้วย `roomSessionToken` เดิม + ส่ง `room:resume` เพื่อรับ `room:state` ล่าสุด
 
 ---
