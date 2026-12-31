@@ -1,0 +1,109 @@
+=== hpa17 ===
+00:10:27 ramp ready=1 desired=0 cpuPct=
+00:10:32 ramp ready=1 desired=0 cpuPct=
+00:10:37 ramp ready=1 desired=0 cpuPct=
+00:10:42 ramp ready=1 desired=0 cpuPct=
+00:10:48 ramp ready=1 desired=0 cpuPct=
+00:10:53 ramp ready=1 desired=0 cpuPct=
+00:10:58 ramp ready=1 desired=0 cpuPct=
+00:11:03 ramp ready=1 desired=0 cpuPct=
+00:11:09 ramp ready=1 desired=0 cpuPct=
+00:11:14 ramp ready=1 desired=0 cpuPct=
+00:11:19 ramp ready=1 desired=0 cpuPct=
+{"players":20,"turns":90,"spacingMs":0,"attempts":1820,"errors":0,"errorPct":0,"p50Ms":257.7,"overWebTimeout":0,"p95Ms":490.08,"maxMs":1112.89,"seconds":47.92,"acksPerSec":37.98,"finished":20}
+00:11:19 repeat ready=1 desired=0 cpuPct=
+00:11:25 repeat ready=1 desired=3 cpuPct=440
+00:11:30 repeat ready=3 desired=3 cpuPct=440
+00:11:35 repeat ready=3 desired=3 cpuPct=440
+00:11:40 repeat ready=3 desired=3 cpuPct=440
+00:11:45 repeat ready=3 desired=3 cpuPct=440
+00:11:51 repeat ready=3 desired=3 cpuPct=440
+00:11:56 repeat ready=3 desired=3 cpuPct=440
+00:12:01 repeat ready=3 desired=3 cpuPct=440
+00:12:06 repeat ready=3 desired=3 cpuPct=440
+00:12:12 repeat ready=3 desired=3 cpuPct=440
+{"players":20,"turns":90,"spacingMs":0,"attempts":1820,"errors":0,"errorPct":0,"p50Ms":261.19,"overWebTimeout":0,"p95Ms":505.97,"maxMs":1355.76,"seconds":49.57,"acksPerSec":36.72,"finished":20}
+00:12:12 idle ready=3 desired=3 cpuPct=440
+00:12:17 idle ready=3 desired=3 cpuPct=440
+00:12:22 idle ready=3 desired=3 cpuPct=78
+00:12:27 idle ready=3 desired=3 cpuPct=78
+00:12:32 idle ready=3 desired=3 cpuPct=78
+00:12:37 idle ready=3 desired=3 cpuPct=78
+00:12:43 idle ready=3 desired=3 cpuPct=78
+00:12:48 idle ready=3 desired=3 cpuPct=78
+00:12:53 idle ready=3 desired=3 cpuPct=78
+00:12:58 idle ready=3 desired=3 cpuPct=78
+00:13:03 idle ready=3 desired=3 cpuPct=78
+00:13:08 idle ready=3 desired=3 cpuPct=78
+00:13:14 idle ready=3 desired=3 cpuPct=78
+00:13:19 idle ready=3 desired=3 cpuPct=78
+00:13:24 idle ready=1 desired=1 cpuPct=2
+  Normal  SuccessfulRescale  2m4s  horizontal-pod-autoscaler  New size: 3; reason: cpu resource utilization (percentage of request) above target
+  Normal  SuccessfulRescale  3s    horizontal-pod-autoscaler  New size: 1; reason: All metrics below target
+=== hpa17b ===
+00:14:34 ramp ready=1 desired=0 cpuPct=
+00:14:39 ramp ready=1 desired=0 cpuPct=
+00:14:44 ramp ready=1 desired=0 cpuPct=
+00:14:49 ramp ready=1 desired=0 cpuPct=
+00:14:55 ramp ready=1 desired=0 cpuPct=
+00:15:00 ramp ready=1 desired=0 cpuPct=
+00:15:05 ramp ready=1 desired=0 cpuPct=
+00:15:10 ramp ready=1 desired=0 cpuPct=
+00:15:16 ramp ready=1 desired=0 cpuPct=
+00:15:21 ramp ready=1 desired=0 cpuPct=
+00:15:26 ramp ready=1 desired=0 cpuPct=
+{"players":20,"turns":90,"spacingMs":0,"attempts":1820,"errors":0,"errorPct":0,"p50Ms":265.17,"overWebTimeout":0,"p95Ms":553.15,"maxMs":1204.64,"seconds":50.39,"acksPerSec":36.12,"finished":20}
+Service endpoints ready=3
+00:15:33 repeat ready=3 desired=3 cpuPct=491
+arena-5595f987f6-ppd9p   491m   52Mi
+00:15:39 repeat ready=3 desired=3 cpuPct=491
+arena-5595f987f6-ppd9p   240m   50Mi
+00:15:45 repeat ready=3 desired=3 cpuPct=491
+arena-5595f987f6-ppd9p   240m   50Mi
+00:15:50 repeat ready=3 desired=3 cpuPct=491
+arena-5595f987f6-6wlz8   240m   49Mi
+arena-5595f987f6-dzzkj   302m   49Mi
+arena-5595f987f6-ppd9p   184m   51Mi
+00:15:56 repeat ready=3 desired=3 cpuPct=491
+arena-5595f987f6-6wlz8   240m   49Mi
+arena-5595f987f6-dzzkj   302m   49Mi
+arena-5595f987f6-ppd9p   184m   51Mi
+00:16:02 repeat ready=3 desired=3 cpuPct=491
+arena-5595f987f6-6wlz8   240m   49Mi
+arena-5595f987f6-dzzkj   302m   49Mi
+arena-5595f987f6-ppd9p   184m   51Mi
+00:16:07 repeat ready=3 desired=3 cpuPct=491
+arena-5595f987f6-6wlz8   231m   51Mi
+arena-5595f987f6-dzzkj   384m   51Mi
+arena-5595f987f6-ppd9p   111m   51Mi
+00:16:13 repeat ready=3 desired=3 cpuPct=491
+arena-5595f987f6-6wlz8   231m   51Mi
+arena-5595f987f6-dzzkj   384m   51Mi
+arena-5595f987f6-ppd9p   111m   51Mi
+00:16:18 repeat ready=3 desired=3 cpuPct=491
+arena-5595f987f6-6wlz8   231m   51Mi
+arena-5595f987f6-dzzkj   384m   51Mi
+arena-5595f987f6-ppd9p   111m   51Mi
+00:16:24 repeat ready=3 desired=3 cpuPct=491
+arena-5595f987f6-6wlz8   185m   51Mi
+arena-5595f987f6-dzzkj   401m   52Mi
+arena-5595f987f6-ppd9p   98m    52Mi
+00:16:29 repeat ready=3 desired=3 cpuPct=228
+arena-5595f987f6-6wlz8   185m   51Mi
+arena-5595f987f6-dzzkj   401m   52Mi
+arena-5595f987f6-ppd9p   98m    52Mi
+{"players":20,"turns":90,"spacingMs":0,"attempts":1820,"errors":0,"errorPct":0,"p50Ms":181.11,"overWebTimeout":0,"p95Ms":505.24,"maxMs":1206.71,"seconds":48.62,"acksPerSec":37.43,"finished":20}
+00:16:30 idle ready=3 desired=3 cpuPct=228
+00:16:35 idle ready=3 desired=3 cpuPct=228
+00:16:40 idle ready=3 desired=3 cpuPct=228
+00:16:46 idle ready=3 desired=3 cpuPct=228
+00:16:51 idle ready=3 desired=3 cpuPct=228
+00:16:56 idle ready=3 desired=3 cpuPct=228
+00:17:01 idle ready=3 desired=3 cpuPct=228
+00:17:07 idle ready=3 desired=3 cpuPct=228
+00:17:12 idle ready=3 desired=3 cpuPct=228
+00:17:17 idle ready=3 desired=3 cpuPct=228
+00:17:22 idle ready=3 desired=3 cpuPct=228
+00:17:28 idle ready=1 desired=1 cpuPct=2
+SuccessfulRescale   New size: 3; reason: cpu resource utilization (percentage of request) above target
+SuccessfulRescale   New size: 1; reason: All metrics below target

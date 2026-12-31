@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1CoE · Tech Empire | ผลทดสอบ 3 Pod</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172742;font:16px/1.6 "Leelawadee UI",sans-serif}
+main{max-width:1040px;margin:auto;padding:32px 5%}header,section{padding:24px;border-radius:16px;background:white;margin-bottom:18px;border:1px solid #dde4ef}
+header{background:#142844;color:white}small{color:#85eed9;letter-spacing:2px}h1,h2,p{margin:5px 0 12px}h1{font-size:clamp(25px,4vw,38px)}h2{font-size:21px}
+button,input{font:inherit;padding:6px 12px;border:1px solid #bbc9dc;background:white;border-radius:8px;color:inherit}
+button{cursor:pointer}button[aria-pressed=true]{background:#18365a;color:white}nav,.inputs{display:flex;gap:8px;flex-wrap:wrap}
+.bar{display:grid;grid-template-columns:75px 1fr 105px;align-items:center;margin:6px 0}.track{background:#eef2f7;border-radius:4px}.track div{height:16px;border-radius:4px}
+b,td{text-align:right;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px;border-bottom:1px solid #dde4ef;text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+.scroll{overflow:auto}input{display:block;width:145px}label{font-size:14px}output{display:block;font-weight:bold;color:#00695c;margin:14px 0}
+@media(max-width:540px){main{padding:10px}section,header{padding:14px}.bar{font-size:14px;grid-template-columns:60px 1fr 88px}input{width:124px}}
+@media print{section,header{break-inside:avoid}*{print-color-adjust:exact}main{padding:0}}
+</style>
+<main>
+<header><small>1COE / TECH EMPIRE &nbsp; · &nbsp; LOCAL KUBERNETES</small>
+<h1>ที่ 40 คน เวลารอ P95 ลดลง 60–75%</h1>
+หลังปรับการเขียน PostgreSQL ทั้งสองรอบรวม 560 คำสั่ง สำเร็จทั้งหมด ไม่มีคำสั่งถึง 8 วินาที</header>
+<section><h2>เวลารอการตอบรับคำสั่ง (P95)</h2>
+<p>ประมาณ 95% ของคำสั่งได้รับคำตอบภายในเวลาที่แสดง ยิ่งสั้นยิ่งดี เลือกจำนวนผู้เล่นเพื่อเปรียบเทียบ</p>
+<nav aria-label="ผู้เล่น"><button>10 คน</button><button>20 คน</button><button>40 คน</button></nav>
+<div id="bars" aria-live="polite"></div>
+<div class="scroll"><table><thead><tr><th>รอบ</th><th>สำเร็จ</th><th>P50 (ms)</th><th>สูงสุด (ms)</th><th>ตอบรับ/วินาที</th><th>จบเกม</th></tr></thead><tbody id="stats"></tbody></table></div>
+<p>ก่อนปรับใช้ #16 รอบที่แยกรันจากงานอื่น หลัง A และ B ใช้ #16 + #17 ทดสอบครั้งละ 3 เทิร์น ส่งพร้อมกัน ผ่านพอร์ตแยกของ API 3 Pod ที่ใช้ PostgreSQL 16 และ Redis 7 ร่วมกัน</p>
+<p>ที่ 10 คนผลต่างน้อยกว่า 2% ที่ 40 คนยังมีหนึ่งรอบเกิน 2 วินาที ควรทดสอบต่อเนื่องก่อนรับรองเวลาตอบสนอง</p></section>
+<section><h2>FinOps · ประเมินงบตามทรัพยากรที่ขอ</h2>
+<p>สมมติคิดค่าบริการตาม CPU และ RAM ที่จอง รวม PostgreSQL กับ Redis อย่างละ 1 Pod กรอกอัตราในสกุลเงินบาท หากคิดตามเครื่องให้ใช้ราคาเครื่องแทนแบบจำลองนี้</p>
+<form class="inputs" onsubmit="return false">
+<label>ชั่วโมงต่อเดือน<input type="number" min="0" max="744" step="any" value="60"></label>
+<label>บาท/vCPU-hour<input type="number" min="0" step="any" placeholder="กรอกราคา" required></label>
+<label>บาท/GiB-hour<input type="number" min="0" step="any" placeholder="กรอกราคา" required></label>
+<label>ค่าอื่น ๆ บาท/เดือน<input type="number" min="0" step="any" value="0" required></label>
+</form><output aria-live="polite"></output>
+<p>API 1 Pod รวมฐานข้อมูลใช้ 0.2 vCPU และ 0.25 GiB ส่วน API 3 Pod รวมฐานข้อมูลใช้ 0.4 vCPU และ 0.5 GiB ชั่วโมงตั้งต้นเป็นตัวอย่าง ใส่ค่าดิสก์ เครือข่าย และค่าคงที่ในค่าอื่น ๆ โดยไม่คิดซ้ำ</p>
+<p>เวลาทำงานที่ลดลงอาจไม่ลดบิลหากเปิดเครื่องจำนวนเดิมตลอดเวลา ตัวเลขนี้ใช้วางแผน ไม่มีการเรียกใช้ Cloud</p></section>
+</main>
+<script>
+const runs=[{"players":10,"turns":3,"spacingMs":0,"attempts":40,"errors":0,"errorPct":0,"p50Ms":306.46,"overWebTimeout":0,"p95Ms":693.77,"maxMs":789.77,"seconds":2.38,"acksPerSec":16.82,"finished":10},{"players":20,"turns":3,"spacingMs":0,"attempts":80,"errors":0,"errorPct":0,"p50Ms":869.14,"overWebTimeout":0,"p95Ms":1673.25,"maxMs":1899.33,"seconds":6.79,"acksPerSec":11.78,"finished":20},{"players":40,"turns":3,"spacingMs":0,"attempts":160,"errors":0,"errorPct":0,"p50Ms":2917.99,"overWebTimeout":0,"p95Ms":5690.52,"maxMs":7259.8,"seconds":24.83,"acksPerSec":6.44,"finished":40},{"players":10,"turns":3,"spacingMs":0,"attempts":40,"errors":0,"errorPct":0,"p50Ms":93.86,"overWebTimeout":0,"p95Ms":688.76,"maxMs":721.81,"seconds":1.35,"acksPerSec":29.52,"finished":10},{"players":20,"turns":3,"spacingMs":0,"attempts":80,"errors":0,"errorPct":0,"p50Ms":214.46,"overWebTimeout":0,"p95Ms":400.76,"maxMs":598.51,"seconds":2.1,"acksPerSec":38.05,"finished":20},{"players":40,"turns":3,"spacingMs":0,"attempts":160,"errors":0,"errorPct":0,"p50Ms":364.23,"overWebTimeout":0,"p95Ms":2245.99,"maxMs":2557.97,"seconds":5.63,"acksPerSec":28.43,"finished":40},{"players":10,"turns":3,"spacingMs":0,"attempts":40,"errors":0,"errorPct":0,"p50Ms":152.34,"overWebTimeout":0,"p95Ms":683.85,"maxMs":726.53,"seconds":1.66,"acksPerSec":24.13,"finished":10},{"players":20,"turns":3,"spacingMs":0,"attempts":80,"errors":0,"errorPct":0,"p50Ms":161.28,"overWebTimeout":0,"p95Ms":648.86,"maxMs":785.72,"seconds":1.96,"acksPerSec":40.83,"finished":20},{"players":40,"turns":3,"spacingMs":0,"attempts":160,"errors":0,"errorPct":0,"p50Ms":383.24,"overWebTimeout":0,"p95Ms":1413.76,"maxMs":1721.21,"seconds":4.95,"acksPerSec":32.35,"finished":40}]
+const buttons=[...document.querySelectorAll('button')]
+function show(index){
+ buttons.forEach((button,i)=>button.setAttribute('aria-pressed',i===index))
+ const rows=runs.filter(r=>r.players===[10,20,40][index])
+ const names=['ก่อน','หลัง A','หลัง B'],colors=['#647792','#007f79','#3060cb']
+ const max=Math.max(...rows.map(r=>r.p95Ms))
+ document.querySelector('#bars').innerHTML=rows.map((r,i)=>'<div class="bar">'+names[i]+'<div class="track"><div style="background:'+colors[i]+';width:'+100*r.p95Ms/max+'%"></div></div><b>'+r.p95Ms.toFixed(2)+' ms</b></div>').join('')
+ document.querySelector('#stats').innerHTML=rows.map((r,i)=>'<tr>'+[names[i],(r.attempts-r.errors)+'/'+r.attempts,r.p50Ms,r.maxMs,r.acksPerSec,r.finished+'/'+r.players].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')
+}
+buttons.forEach((b,i)=>b.onclick=()=>show(i))
+show(2)
+const form=document.querySelector('form')
+function estimate(){
+ const [h,c,m,f]=[...form.querySelectorAll('input')].map(i=>i.valueAsNumber)
+ const cost=n=>(h*(0.1*c+0.125*m)*(n+1)+f).toFixed(2)
+ document.querySelector('output').textContent=form.checkValidity()&&Number.isFinite(h)?'API 1 Pod ≈ '+cost(1)+' บาท/เดือน · API 3 Pod ≈ '+cost(3)+' บาท/เดือน':'กรอกชั่วโมง 0–744 และอัตราค่าบริการที่ไม่ติดลบให้ครบ'
+}
+form.oninput=estimate
+estimate()
+</script></html>
