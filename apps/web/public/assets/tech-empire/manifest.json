@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 5,
   "tileSize": 64,
   "buildings": {
     "buildings/office_active.png": {
@@ -209,162 +209,401 @@
       "durationMs": 1000
     }
   },
+  "defenses": {
+    "defenses/tsunami_wall.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1000
+    },
+    "defenses/volcano_shield.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1100
+    },
+    "defenses/alien_jammer.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 900
+    }
+  },
   "terrain": {
     "terrain/land_0.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/land_1.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/land_2.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
+    },
+    "terrain/land_3.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": true
+    },
+    "terrain/land_4.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_0.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_1.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_2.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_3.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_4.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_5.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_6.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_7.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_8.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_9.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_10.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_11.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_12.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_13.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_14.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/road_15.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
+    },
+    "terrain/walkway_0.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_1.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_2.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_3.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_4.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_5.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_6.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_7.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_8.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_9.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_10.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_11.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_12.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_13.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_14.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/walkway_15.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
     },
     "terrain/industrial_0.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/industrial_1.png": {
       "frames": 1,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 0,
+      "opaque": true
+    },
+    "terrain/industrial_2.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": true
     },
     "terrain/coast_0.png": {
       "frames": 4,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 1900
+      "durationMs": 1900,
+      "opaque": true
     },
     "terrain/coast_1.png": {
       "frames": 4,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 1900
+      "durationMs": 1900,
+      "opaque": true
     },
     "terrain/coast_2.png": {
       "frames": 4,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 1900
+      "durationMs": 1900,
+      "opaque": true
     },
     "terrain/hazard_0.png": {
       "frames": 4,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 1800
+      "durationMs": 1800,
+      "opaque": false
     },
     "terrain/hazard_1.png": {
       "frames": 4,
       "frameWidth": 64,
       "frameHeight": 64,
-      "durationMs": 1800
+      "durationMs": 1800,
+      "opaque": false
+    },
+    "terrain/edges/grass_to_concrete_n.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/edges/seawall_shadow_n.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false,
+      "translucent": true
+    },
+    "terrain/edges/grass_to_concrete_e.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/edges/seawall_shadow_e.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false,
+      "translucent": true
+    },
+    "terrain/edges/grass_to_concrete_s.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/edges/seawall_shadow_s.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false,
+      "translucent": true
+    },
+    "terrain/edges/grass_to_concrete_w.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false
+    },
+    "terrain/edges/seawall_shadow_w.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 0,
+      "opaque": false,
+      "translucent": true
     }
   },
   "vehicles": {
@@ -449,10 +688,10 @@
       "durationMs": 0
     },
     "props/streetlight_night.png": {
-      "frames": 1,
+      "frames": 4,
       "frameWidth": 32,
       "frameHeight": 64,
-      "durationMs": 0
+      "durationMs": 1500
     },
     "props/tree_campus_0.png": {
       "frames": 1,
@@ -473,16 +712,16 @@
       "durationMs": 0
     },
     "props/vending_machine.png": {
-      "frames": 1,
+      "frames": 4,
       "frameWidth": 32,
       "frameHeight": 32,
-      "durationMs": 0
+      "durationMs": 1200
     },
     "props/bus_stop.png": {
-      "frames": 1,
+      "frames": 4,
       "frameWidth": 64,
       "frameHeight": 48,
-      "durationMs": 0
+      "durationMs": 1400
     },
     "props/coastal_boat.png": {
       "frames": 2,
@@ -495,44 +734,169 @@
       "frameWidth": 128,
       "frameHeight": 64,
       "durationMs": 0
+    },
+    "props/grass_sway_0.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 1600
+    },
+    "props/grass_sway_1.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 1700
+    },
+    "props/flower_patch.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 1800
+    },
+    "props/tree_campus_sway_0.png": {
+      "frames": 4,
+      "frameWidth": 48,
+      "frameHeight": 56,
+      "durationMs": 2000
+    },
+    "props/tree_campus_sway_1.png": {
+      "frames": 4,
+      "frameWidth": 48,
+      "frameHeight": 56,
+      "durationMs": 2100
+    },
+    "props/palm_sway.png": {
+      "frames": 4,
+      "frameWidth": 48,
+      "frameHeight": 64,
+      "durationMs": 1800
+    },
+    "props/bush_cluster_0.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 24,
+      "durationMs": 1900
+    },
+    "props/bush_cluster_1.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 24,
+      "durationMs": 1900
+    },
+    "props/campus_planter.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 24,
+      "durationMs": 1900
+    },
+    "props/garden_stone.png": {
+      "frames": 1,
+      "frameWidth": 32,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "props/campus_gate.png": {
+      "frames": 4,
+      "frameWidth": 64,
+      "frameHeight": 48,
+      "durationMs": 1400
+    },
+    "props/cloud_shadow_soft.png": {
+      "frames": 1,
+      "frameWidth": 192,
+      "frameHeight": 96,
+      "durationMs": 0,
+      "translucent": true
+    },
+    "props/table_meal_set.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 1100
+    },
+    "props/parked_scooter.png": {
+      "frames": 1,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 0
+    },
+    "props/seagull.png": {
+      "frames": 4,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 640
+    },
+    "props/boat_wake.png": {
+      "frames": 2,
+      "frameWidth": 64,
+      "frameHeight": 32,
+      "durationMs": 800
+    },
+    "props/door_glow_warm.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 1400,
+      "translucent": true
+    },
+    "props/headlight_cone.png": {
+      "frames": 1,
+      "frameWidth": 64,
+      "frameHeight": 32,
+      "durationMs": 0,
+      "translucent": true
+    },
+    "props/brake_glow.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0,
+      "translucent": true
+    },
+    "props/street_halo_warm.png": {
+      "frames": 2,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "durationMs": 1600,
+      "translucent": true
     }
   },
   "emotes": {
     "emotes/emote_coffee.png": {
-      "frames": 1,
+      "frames": 4,
       "frameWidth": 16,
       "frameHeight": 16,
-      "durationMs": 0
+      "durationMs": 960
     },
     "emotes/emote_food.png": {
-      "frames": 1,
+      "frames": 4,
       "frameWidth": 16,
       "frameHeight": 16,
-      "durationMs": 0
+      "durationMs": 960
     },
     "emotes/emote_code.png": {
-      "frames": 1,
+      "frames": 4,
       "frameWidth": 16,
       "frameHeight": 16,
-      "durationMs": 0
+      "durationMs": 960
     },
     "emotes/emote_home.png": {
-      "frames": 1,
+      "frames": 4,
       "frameWidth": 16,
       "frameHeight": 16,
-      "durationMs": 0
+      "durationMs": 960
     },
     "emotes/emote_sleep.png": {
-      "frames": 1,
+      "frames": 4,
       "frameWidth": 16,
       "frameHeight": 16,
-      "durationMs": 0
+      "durationMs": 960
     },
     "emotes/emote_happy.png": {
-      "frames": 1,
+      "frames": 4,
       "frameWidth": 16,
       "frameHeight": 16,
-      "durationMs": 0
+      "durationMs": 960
     }
   },
   "npcs": {
@@ -560,6 +924,54 @@
       "frameHeight": 32,
       "durationMs": 720
     },
+    "npcs/software_engineer_eating.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/software_engineer_drinking.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/software_engineer_sitting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/software_engineer_carrying.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/software_engineer_rider_up.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/software_engineer_rider_down.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/software_engineer_rider_left.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/software_engineer_rider_right.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
     "npcs/hardware_researcher_working.png": {
       "frames": 4,
       "frameWidth": 32,
@@ -583,6 +995,54 @@
       "frameWidth": 32,
       "frameHeight": 32,
       "durationMs": 720
+    },
+    "npcs/hardware_researcher_eating.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/hardware_researcher_drinking.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/hardware_researcher_sitting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/hardware_researcher_carrying.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/hardware_researcher_rider_up.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/hardware_researcher_rider_down.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/hardware_researcher_rider_left.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/hardware_researcher_rider_right.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
     },
     "npcs/grid_technician_working.png": {
       "frames": 4,
@@ -608,6 +1068,54 @@
       "frameHeight": 32,
       "durationMs": 720
     },
+    "npcs/grid_technician_eating.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/grid_technician_drinking.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/grid_technician_sitting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/grid_technician_carrying.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/grid_technician_rider_up.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/grid_technician_rider_down.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/grid_technician_rider_left.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/grid_technician_rider_right.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
     "npcs/systems_analyst_working.png": {
       "frames": 4,
       "frameWidth": 32,
@@ -632,6 +1140,54 @@
       "frameHeight": 32,
       "durationMs": 720
     },
+    "npcs/systems_analyst_eating.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/systems_analyst_drinking.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/systems_analyst_sitting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/systems_analyst_carrying.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/systems_analyst_rider_up.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/systems_analyst_rider_down.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/systems_analyst_rider_left.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/systems_analyst_rider_right.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
     "npcs/factory_technician_working.png": {
       "frames": 4,
       "frameWidth": 32,
@@ -655,6 +1211,362 @@
       "frameWidth": 32,
       "frameHeight": 32,
       "durationMs": 720
+    },
+    "npcs/factory_technician_eating.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/factory_technician_drinking.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/factory_technician_sitting.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/factory_technician_carrying.png": {
+      "frames": 4,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 720
+    },
+    "npcs/factory_technician_rider_up.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/factory_technician_rider_down.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/factory_technician_rider_left.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    },
+    "npcs/factory_technician_rider_right.png": {
+      "frames": 2,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "durationMs": 320
+    }
+  },
+  "ui": {
+    "ui/frames/panel_dark.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/frames/panel_light.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/frames/slot_inset.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/frames/slot_selected.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/frames/alert_banner.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/frames/tooltip_dark.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/frames/tab_active.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/frames/tab_idle.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_gold_normal.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_gold_hover.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_gold_pressed.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_blue_normal.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_blue_hover.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_blue_pressed.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_slate_normal.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_slate_hover.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_slate_pressed.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_light_normal.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_light_hover.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_light_pressed.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_danger_normal.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_danger_hover.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/buttons/btn_danger_pressed.png": {
+      "frames": 1,
+      "frameWidth": 24,
+      "frameHeight": 24,
+      "durationMs": 0
+    },
+    "ui/icons/ico_gold.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_material.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_energy.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_worker.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_research.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_component.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_data.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_sun.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_sunset.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_moon.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_ap.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_clock.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_warning.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_check.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_checkbox_empty.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_map.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_tech.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_market.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_trophy.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_build.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_shield.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_cafe.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_projector.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_settings.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_close.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_upgrade.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_pause.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
+    },
+    "ui/icons/ico_play.png": {
+      "frames": 1,
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "durationMs": 0
     }
   },
   "disasters": {

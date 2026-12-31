@@ -1,50 +1,45 @@
 import type { TechEmpireV1 } from '@1coe/shared';
 import {
-  AlertTriangle,
-  Building2,
-  Coffee,
   Crosshair,
-  FlaskConical,
   LogOut,
-  Map as MapIcon,
   Monitor,
-  PauseCircle,
-  PlayCircle,
   Radio,
   RefreshCw,
   RotateCcw,
-  ShieldAlert,
   Sparkles,
-  Store,
   Terminal,
   Trash2,
-  Trophy,
-  UserCheck,
   Users,
   WifiOff,
   Wrench,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { BuildPalette } from './BuildPalette';
-import { AMENITY_META, useCampusLivingStore } from './campusLivingStore';
+import { useCallback, useEffect, useState } from 'react';
+import { BuildPalette, type DockTab } from './BuildPalette';
+import { AMENITY_META, DEFENSE_META, useCampusLivingStore } from './campusLivingStore';
 import { CityGridCanvas } from './CityGridCanvas';
+import { DailyReportCard } from './DailyReportCard';
 import type { FixtureMode } from './fixtures';
 import { HostProjectorModal } from './HostProjectorModal';
 import { HudBar } from './HudBar';
 import { LobbyPreview } from './LobbyPreview';
 import { MarketPanel } from './MarketPanel';
 import { MatchResultPanel } from './MatchResultPanel';
+import { MissionTracker } from './MissionTracker';
+import './pixel-game-ui.css';
 import './pixel-tech-ui.css';
 import { playPixelSfx } from './pixelAudio';
 import {
   AmenityPixelSprite,
   BuildingPixelSprite,
+  DefensePixelSprite,
   EmotePixelSprite,
   NpcPixelSprite,
+  PixelIcon,
 } from './PixelSprites';
 import { ResearchPanel } from './ResearchPanel';
 import { RoomPortal } from './RoomPortal';
+import type { UiIconName } from './spriteManifest';
 import { BUILDING_META, useTechEmpireStore } from './store';
 
 interface TechEmpireViewProps {
@@ -55,33 +50,33 @@ type WorkspaceTab = 'city' | 'research' | 'market' | 'score';
 
 const FIXTURE_TABS: { id: FixtureMode; label: string }[] = [
   { id: 'campus', label: 'Campus 6×5' },
-  { id: 'starter', label: 'M2' },
+  { id: 'starter', label: 'Starter' },
   { id: 'lobby', label: 'Lobby' },
 ];
 
-const WORKSPACE_TABS: { id: WorkspaceTab; label: string; icon: typeof MapIcon }[] = [
-  { id: 'city', label: 'แผนที่เมือง', icon: MapIcon },
-  { id: 'research', label: 'วิจัย', icon: FlaskConical },
-  { id: 'market', label: 'ตลาดกลาง', icon: Store },
-  { id: 'score', label: 'คะแนน', icon: Trophy },
+const WORKSPACE_TABS: { id: WorkspaceTab; label: string; icon: UiIconName }[] = [
+  { id: 'city', label: 'แผนที่เมือง', icon: 'ico_map' },
+  { id: 'research', label: 'วิจัย', icon: 'ico_tech' },
+  { id: 'market', label: 'ตลาดกลาง', icon: 'ico_market' },
+  { id: 'score', label: 'คะแนน', icon: 'ico_trophy' },
 ];
 
 const EMPLOYEE_STATE_BADGE: Record<TechEmpireV1.Employee['state'], { label: string; cls: string }> =
   {
-    working: { label: 'WORKING', cls: 'bg-[#ECFDF5] text-[#047857] border-[#10B981]' },
-    commuting: { label: 'COMMUTING', cls: 'bg-[#ECFEFF] text-[#0E7490] border-[#06B6D4]' },
-    resting: { label: 'RESTING', cls: 'bg-[#FFFBEB] text-[#B45309] border-[#F59E0B]' },
-    evacuating: { label: 'EVACUATING', cls: 'bg-[#FEF2F2] text-[#B91C1C] border-[#EF4444]' },
+    working: { label: 'ทำงาน', cls: 'bg-[#14532D] text-[#4ADE80]' },
+    commuting: { label: 'เดินทาง', cls: 'bg-[#0E7490] text-[#67E8F9]' },
+    resting: { label: 'พักผ่อน', cls: 'bg-[#78350F] text-[#FDE68A]' },
+    evacuating: { label: 'อพยพ', cls: 'bg-[#7F1D1D] text-[#FEF3C7]' },
   };
 
 function StatMeter({ label, value, color }: { label: string; value: number; color: string }) {
   return (
-    <div className="space-y-1">
-      <div className="flex justify-between text-[11px]">
-        <span className="font-semibold text-[#475569]">{label}</span>
-        <span className="font-mono-num font-black text-[#0F2942]">{value}%</span>
+    <div className="space-y-0.5">
+      <div className="flex justify-between text-[10px]">
+        <span className="font-bold text-[#334155]">{label}</span>
+        <span className="px-font-num font-bold text-[#142233]">{value}%</span>
       </div>
-      <div className="h-1.5 overflow-hidden bg-[#E2E8F0]">
+      <div className="h-1.5 overflow-hidden border border-[#9EB0C4] bg-[#D4DDE7]">
         <div
           className="h-full transition-all"
           style={{ width: `${Math.min(100, Math.max(0, value))}%`, backgroundColor: color }}
@@ -121,22 +116,33 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
   const focusTarget = useTechEmpireStore((s) => s.focusTarget);
   const dismissToast = useTechEmpireStore((s) => s.dismissToast);
   const repairBuildingLocal = useTechEmpireStore((s) => s.repairBuildingLocal);
+  const repairAllBuildingsLocal = useTechEmpireStore((s) => s.repairAllBuildingsLocal);
+  const upgradeBuildingLocal = useTechEmpireStore((s) => s.upgradeBuildingLocal);
   const toggleBuildingPauseLocal = useTechEmpireStore((s) => s.toggleBuildingPauseLocal);
 
   const amenities = useCampusLivingStore((s) => s.amenities);
+  const defenses = useCampusLivingStore((s) => s.defenses);
+  const dayPhase = useCampusLivingStore((s) => s.dayPhase);
   const amenityBuildTool = useCampusLivingStore((s) => s.amenityBuildTool);
+  const defenseBuildTool = useCampusLivingStore((s) => s.defenseBuildTool);
   const selectedAmenityId = useCampusLivingStore((s) => s.selectedAmenityId);
+  const selectedDefenseId = useCampusLivingStore((s) => s.selectedDefenseId);
   const npcRoutines = useCampusLivingStore((s) => s.npcRoutines);
   const setAmenityBuildTool = useCampusLivingStore((s) => s.setAmenityBuildTool);
+  const setDefenseBuildTool = useCampusLivingStore((s) => s.setDefenseBuildTool);
   const selectAmenity = useCampusLivingStore((s) => s.selectAmenity);
+  const selectDefense = useCampusLivingStore((s) => s.selectDefense);
   const selectVehicle = useCampusLivingStore((s) => s.selectVehicle);
   const treatTeamAtAmenity = useCampusLivingStore((s) => s.treatTeamAtAmenity);
   const removeAmenity = useCampusLivingStore((s) => s.removeAmenity);
+  const removeDefense = useCampusLivingStore((s) => s.removeDefense);
 
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('city');
+  const [dockTab, setDockTab] = useState<DockTab>('core');
   const [showProjector, setShowProjector] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [disasterOpen, setDisasterOpen] = useState(false);
   const [seenLogCount, setSeenLogCount] = useState(actionLog.length);
 
   const hasUnreadLogs = !drawerOpen && actionLog.length > seenLogCount;
@@ -148,6 +154,7 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
     activeState !== null && !isSnapshotState(activeState) ? activeState : null;
 
   const selectedAmenity = amenities.find((a) => a.id === selectedAmenityId);
+  const selectedDefense = defenses.find((d) => d.id === selectedDefenseId);
   const selectedBuilding = snapshot
     ? snapshot.city.buildings.find((b) => b.buildingId === selectedBuildingId)
     : undefined;
@@ -164,14 +171,23 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
         )
       : [];
 
-  const hasInspectorSelection = Boolean(selectedAmenity || selectedBuilding || selectedEmployee);
+  const hasInspectorSelection = Boolean(
+    selectedAmenity || selectedDefense || selectedBuilding || selectedEmployee,
+  );
 
-  function closeInspector() {
+  const activeDisaster = snapshot?.activeEvents[0] ?? null;
+  const damagedBuildings = snapshot
+    ? snapshot.city.buildings.filter((b) => b.status === 'damaged')
+    : [];
+  const totalRepairCost = damagedBuildings.reduce((sum, b) => sum + (b.repairCost ?? 60), 0);
+
+  const closeInspector = useCallback(() => {
     selectBuilding(null);
     selectEmployee(null);
     selectAmenity(null);
+    selectDefense(null);
     selectVehicle(null);
-  }
+  }, [selectBuilding, selectEmployee, selectAmenity, selectDefense, selectVehicle]);
 
   // Global keyboard shortcuts (ESC, B, +, -, 0) — disabled while typing in form inputs
   useEffect(() => {
@@ -187,45 +203,35 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
       if (isTyping) return;
 
       if (e.key === 'Escape') {
-        if (buildTool || amenityBuildTool) {
+        if (buildTool || amenityBuildTool || defenseBuildTool) {
           playPixelSfx('click', sfxEnabled);
           setBuildTool(null);
           setAmenityBuildTool(null);
-          return;
-        }
-        if (showProjector) {
+          setDefenseBuildTool(null);
+        } else if (disasterOpen) {
+          setDisasterOpen(false);
+        } else if (showProjector) {
           setShowProjector(false);
-          return;
-        }
-        if (drawerOpen) {
+        } else if (drawerOpen) {
           setDrawerOpen(false);
-          return;
+        } else if (hasInspectorSelection) {
+          closeInspector();
         }
-        if (hasInspectorSelection) {
-          playPixelSfx('click', sfxEnabled);
-          selectBuilding(null);
-          selectEmployee(null);
-          selectAmenity(null);
-          selectVehicle(null);
-        }
-      } else if ((e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (workspaceTab === 'city' && snapshot) {
-          playPixelSfx('click', sfxEnabled);
-          setDockCollapsed((prev) => !prev);
-        }
-      } else if ((e.key === '+' || e.key === '=') && !e.ctrlKey && !e.metaKey) {
-        if (workspaceTab === 'city' && snapshot) {
-          playPixelSfx('click', sfxEnabled);
+        return;
+      }
+
+      if ((e.key === 'b' || e.key === 'B') && workspaceTab === 'city' && snapshot) {
+        playPixelSfx('click', sfxEnabled);
+        setDockCollapsed((prev) => !prev);
+        return;
+      }
+
+      if (workspaceTab === 'city' && snapshot) {
+        if (e.key === '+' || e.key === '=') {
           setZoom(zoom + 0.15);
-        }
-      } else if (e.key === '-' && !e.ctrlKey && !e.metaKey) {
-        if (workspaceTab === 'city' && snapshot) {
-          playPixelSfx('click', sfxEnabled);
+        } else if (e.key === '-' || e.key === '_') {
           setZoom(zoom - 0.15);
-        }
-      } else if (e.key === '0' && !e.ctrlKey && !e.metaKey) {
-        if (workspaceTab === 'city' && snapshot) {
-          playPixelSfx('click', sfxEnabled);
+        } else if (e.key === '0') {
           setZoom(1);
         }
       }
@@ -236,6 +242,8 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
   }, [
     buildTool,
     amenityBuildTool,
+    defenseBuildTool,
+    disasterOpen,
     showProjector,
     drawerOpen,
     hasInspectorSelection,
@@ -245,10 +253,13 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
     sfxEnabled,
     setBuildTool,
     setAmenityBuildTool,
+    setDefenseBuildTool,
     selectBuilding,
     selectEmployee,
     selectAmenity,
+    selectDefense,
     selectVehicle,
+    closeInspector,
     setZoom,
   ]);
 
@@ -256,73 +267,585 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
 
   return (
     <div
-      className={`pt-backdrop flex flex-col text-[#0F2942] ${
-        isCityViewport ? 'h-screen overflow-hidden' : 'min-h-screen pb-16 lg:pb-8'
+      className={`px-ui-root flex flex-col text-[#142233] ${
+        isCityViewport
+          ? 'px-world-backdrop h-screen w-screen overflow-hidden'
+          : !snapshot
+            ? 'min-h-screen bg-[#1E324A]'
+            : 'px-world-backdrop min-h-screen pb-16'
       }`}
     >
-      {/* Slim Top Navigation Bar */}
-      <header className="z-40 shrink-0 border-b-2 border-[#0F2942] bg-[#0F2942] text-white">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-1.5">
-          <div className="flex items-center gap-2">
-            <span className="border border-[#06B6D4] bg-[#1E293B] px-2 py-0.5 font-mono-num text-[11px] font-black tracking-wider text-[#67E8F9]">
-              1CoE: TECH EMPIRE
-            </span>
+      {/* Portal / Lobby Header (only shown before entering a match) */}
+      {!snapshot && (
+        <header className="px-panel-dark z-40 shrink-0 !border-x-0 !border-t-0 !border-b-[6px] text-white">
+          <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-1">
+            <div className="flex items-center gap-2">
+              <span className="px-font-pixel bg-[#142233] px-2 py-0.5 text-[11px] font-bold text-[#67E8F9]">
+                1CoE: TECH EMPIRE
+              </span>
 
-            {/* Live vs Sandbox Switcher */}
-            <div className="flex items-center border border-white/20 bg-[#1E293B] p-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  playPixelSfx('click', sfxEnabled);
-                  setSessionMode('live');
-                }}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-black transition ${
-                  sessionMode === 'live'
-                    ? 'bg-[#06B6D4] text-[#0F2942]'
-                    : 'text-[#CBD5E1] hover:text-white'
-                }`}
-              >
-                <Radio className="h-3 w-3" />
-                <span>LIVE</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playPixelSfx('click', sfxEnabled);
-                  setSessionMode('sandbox');
-                }}
-                className={`px-2 py-0.5 text-[10px] font-black transition ${
-                  sessionMode === 'sandbox'
-                    ? 'bg-[#F59E0B] text-[#0F2942]'
-                    : 'text-[#CBD5E1] hover:text-white'
-                }`}
-              >
-                SANDBOX
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPixelSfx('click', sfxEnabled);
+                    setSessionMode('live');
+                  }}
+                  className={`!border-[4px] !px-2 !py-0.5 text-[10px] ${
+                    sessionMode === 'live' ? 'px-btn-blue' : 'px-btn-slate'
+                  }`}
+                >
+                  <Radio className="h-3 w-3" />
+                  <span>ห้องเล่นสด</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPixelSfx('click', sfxEnabled);
+                    setSessionMode('sandbox');
+                  }}
+                  className={`!border-[4px] !px-2 !py-0.5 text-[10px] ${
+                    sessionMode === 'sandbox' ? 'px-btn-gold' : 'px-btn-slate'
+                  }`}
+                >
+                  Sandbox
+                </button>
+              </div>
+
+              {sessionMode === 'live' && liveState && (
+                <span className="px-font-pixel hidden items-center gap-1 bg-[#142233] px-1.5 py-0.5 text-[9px] text-[#4ADE80] md:inline-flex">
+                  {connectionState === 'connected' ? (
+                    <Radio className="h-2.5 w-2.5" />
+                  ) : (
+                    <WifiOff className="h-2.5 w-2.5 text-[#FBBF24]" />
+                  )}
+                  <span>{connectionState}</span>
+                </span>
+              )}
             </div>
 
-            {sessionMode === 'live' && liveState && (
-              <span
-                className={`hidden items-center gap-1 border px-1.5 py-0.5 font-mono-num text-[9px] font-extrabold uppercase md:inline-flex ${
-                  connectionState === 'connected'
-                    ? 'border-[#10B981] bg-[#052E16] text-[#6EE7B7]'
-                    : 'border-[#F59E0B] bg-[#451A03] text-[#FDE68A]'
+            <div className="flex items-center gap-1.5">
+              {sessionMode === 'sandbox' ? (
+                <>
+                  <div className="hidden items-center gap-1 sm:flex">
+                    {FIXTURE_TABS.map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          playPixelSfx('click', sfxEnabled);
+                          loadFixture(tab.id);
+                        }}
+                        className={`!border-[4px] !px-2 !py-0.5 text-[10px] ${
+                          fixtureMode === tab.id ? 'px-btn-light' : 'px-btn-slate'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playPixelSfx('click', sfxEnabled);
+                      resetFixture();
+                    }}
+                    title="รีเซ็ตฉาก"
+                    className="px-btn-slate !border-[4px] !px-2 !py-0.5 text-[10px]"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                  </button>
+                </>
+              ) : (
+                liveState && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playPixelSfx('click', sfxEnabled);
+                        void refreshLiveState();
+                      }}
+                      title="ซิงก์ข้อมูลล่าสุด"
+                      className="px-btn-slate !border-[4px] !px-2 !py-0.5 text-[10px]"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playPixelSfx('click', sfxEnabled);
+                        leaveLiveRoom();
+                      }}
+                      title="ออกจากห้อง"
+                      className="px-btn-danger !border-[4px] !px-2 !py-0.5 text-[10px]"
+                    >
+                      <LogOut className="h-3 w-3" />
+                    </button>
+                  </>
+                )
+              )}
+
+              {activeState && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPixelSfx('click', sfxEnabled);
+                    setShowProjector(true);
+                  }}
+                  className="px-btn-gold !border-[4px] !px-2 !py-0.5 text-[10px]"
+                >
+                  <Monitor className="h-3 w-3" />
+                  <span className="hidden md:inline">โปรเจกเตอร์</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </header>
+      )}
+
+      {/* Single 1-Row Top Game HUD Bar (when in-game) */}
+      {snapshot && (
+        <HudBar
+          snapshot={snapshot}
+          onOpenLegacyGame={onOpenLegacyGame}
+          onOpenProjector={() => setShowProjector(true)}
+          onToggleDrawer={() => {
+            setDrawerOpen((prev) => {
+              const next = !prev;
+              if (next) setSeenLogCount(actionLog.length);
+              return next;
+            });
+          }}
+          drawerOpen={drawerOpen}
+          hasUnreadLogs={hasUnreadLogs}
+        />
+      )}
+
+      {/* Main Content Shell */}
+      {showRoomPortal ? (
+        <main className="relative flex-1">
+          <RoomPortal />
+        </main>
+      ) : lobby ? (
+        <main className="relative flex-1">
+          <LobbyPreview lobby={lobby} onOpenProjector={() => setShowProjector(true)} />
+        </main>
+      ) : snapshot ? (
+        workspaceTab === 'city' ? (
+          /* Full-Viewport Seamless Pixel City World */
+          <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+            {/* Full-Bleed Map Canvas */}
+            <CityGridCanvas snapshot={snapshot} />
+
+            {/* Top-Left Collapsed Quest Tracker Chip */}
+            <MissionTracker snapshot={snapshot} />
+
+            {/* Auto Daily Report Summary Card on New Day */}
+            <DailyReportCard snapshot={snapshot} />
+
+            {/* Damaged Buildings Quick Focus & Repair All Chip */}
+            {damagedBuildings.length > 0 && (
+              <div
+                className={`absolute left-3 z-40 flex items-center gap-1 transition-all ${
+                  dayPhase !== 'day' ? 'top-24' : 'top-14'
                 }`}
               >
-                {connectionState === 'connected' ? (
-                  <Radio className="h-2.5 w-2.5" />
-                ) : (
-                  <WifiOff className="h-2.5 w-2.5" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPixelSfx('click', sfxEnabled);
+                    const first = damagedBuildings[0];
+                    selectBuilding(first.buildingId);
+                    focusTarget('building', first.buildingId);
+                  }}
+                  title="โฟกัสอาคารที่เสียหาย"
+                  className="px-alert-banner flex items-center gap-1.5 !border-[5px] !px-2 !py-0.5 text-[11px] font-bold shadow-[2px_2px_0_#142233]"
+                >
+                  <PixelIcon name="ico_warning" size={13} />
+                  <span>เสียหาย {damagedBuildings.length} หลัง</span>
+                </button>
+                {sessionMode === 'sandbox' && (
+                  <button
+                    type="button"
+                    onClick={() => repairAllBuildingsLocal()}
+                    className="px-btn-gold !border-[5px] !px-2 !py-0.5 text-[11px] shadow-[2px_2px_0_#142233]"
+                  >
+                    <Wrench className="h-3 w-3" />
+                    <span>ซ่อมทั้งหมด ({totalRepairCost}G)</span>
+                  </button>
                 )}
-                <span>{connectionState}</span>
-              </span>
+              </div>
             )}
 
-            {/* Integrated Desktop Workspace Tabs */}
-            {snapshot && (
-              <nav className="ml-1 hidden items-center gap-1 border-l border-white/15 pl-2 lg:flex">
+            {/* Top-Center Compact Clickable Disaster Warning Chip (row 2 on <640px mobile so it never overlaps Quest chip) */}
+            {activeDisaster && (
+              <div
+                className={`absolute left-1/2 z-40 -translate-x-1/2 transition-all ${
+                  dayPhase !== 'day' ? 'top-24 sm:top-12' : 'top-14 sm:top-3'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPixelSfx('click', sfxEnabled);
+                    setDisasterOpen((v) => !v);
+                  }}
+                  className="px-alert-banner flex items-center gap-2 !border-[6px] !px-2.5 !py-0.5 text-xs font-bold shadow-[2px_2px_0_#142233]"
+                >
+                  <PixelIcon name="ico_warning" size={15} />
+                  <span className="max-w-[180px] truncate text-[#FEF3C7]">
+                    {activeDisaster.title}
+                  </span>
+                  <span className="px-font-num bg-[#142233]/80 px-1.5 py-0.5 text-[10px] text-[#FACC15]">
+                    {activeDisaster.remainingTurns} วัน
+                  </span>
+                  <span className="hidden items-center gap-1 sm:inline-flex">
+                    <span className="h-2 w-12 overflow-hidden border border-[#142233] bg-[#142233]">
+                      <span
+                        className="block h-full bg-[#4ADE80]"
+                        style={{ width: `${Math.min(100, activeDisaster.readinessScore)}%` }}
+                      />
+                    </span>
+                    <span className="px-font-num text-[10px] text-[#4ADE80]">
+                      {activeDisaster.readinessScore}%
+                    </span>
+                  </span>
+                </button>
+
+                {disasterOpen && (
+                  <div className="px-panel-light mt-1.5 w-72 !border-[8px] !p-2.5 text-xs shadow-[3px_3px_0_#142233]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#991B1B]">{activeDisaster.title}</span>
+                      <button
+                        type="button"
+                        onClick={() => setDisasterOpen(false)}
+                        aria-label="ปิดรายละเอียดภัยพิบัติ"
+                      >
+                        <PixelIcon name="ico_close" size={14} />
+                      </button>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-snug text-[#334155]">
+                      {activeDisaster.description}
+                    </p>
+                    <div className="mt-2 flex items-center justify-between text-[11px]">
+                      <span className="font-bold text-[#142233]">
+                        ความพร้อมป้องกัน:{' '}
+                        <strong className="px-font-num text-[#16A34A]">
+                          {activeDisaster.readinessScore}%
+                        </strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playPixelSfx('click', sfxEnabled);
+                          setDockCollapsed(false);
+                          setDockTab('defenses');
+                          setDisasterOpen(false);
+                        }}
+                        className="px-btn-blue !border-[5px] !px-2 !py-0.5 text-[11px]"
+                      >
+                        <PixelIcon name="ico_shield" size={13} />
+                        <span>ซื้ออุปกรณ์ป้องกัน</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Compact Right Inspector (Bottom Sheet on Mobile <640px, Right Card on Desktop) */}
+            {hasInspectorSelection && (
+              <aside className="px-panel-light absolute right-2 bottom-28 left-2 z-45 !border-[8px] !p-0 shadow-[3px_3px_0_#142233] sm:top-14 sm:right-3 sm:bottom-auto sm:left-auto sm:w-72">
+                {selectedBuilding && (
+                  <div>
+                    <div className="flex items-center justify-between gap-2 bg-[#1E324A] px-2.5 py-2 text-white">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="px-slot flex h-10 w-10 shrink-0 items-center justify-center !border-[4px] !p-0.5">
+                          <BuildingPixelSprite
+                            type={selectedBuilding.type}
+                            status={selectedBuilding.status}
+                            animated
+                            className={selectedBuilding.footprint.w > 1 ? 'h-7 w-9' : 'h-7 w-7'}
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-bold">
+                            {BUILDING_META[selectedBuilding.type].labelTh}{' '}
+                            <span className="px-font-num text-[#67E8F9]">
+                              Lv.{selectedBuilding.level}
+                            </span>
+                          </div>
+                          <div className="px-font-num text-[10px] text-[#9EB0C4]">
+                            ({selectedBuilding.x}, {selectedBuilding.y}) ·{' '}
+                            {selectedBuilding.footprint.w}×{selectedBuilding.footprint.h}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playPixelSfx('click', sfxEnabled);
+                          closeInspector();
+                        }}
+                        aria-label="ปิด"
+                        className="shrink-0 p-0.5 hover:brightness-110"
+                      >
+                        <PixelIcon name="ico_close" size={16} />
+                      </button>
+                    </div>
+
+                    <div className="space-y-2 p-2.5">
+                      <p className="text-[11px] leading-snug text-[#334155]">
+                        {BUILDING_META[selectedBuilding.type].description}
+                      </p>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <div className="px-slot !border-[5px] !p-1.5">
+                          <div className="text-[10px] text-[#475569]">พนักงาน</div>
+                          <div className="px-font-num text-xs font-bold text-[#142233]">
+                            {selectedBuilding.assignedWorkers}/{selectedBuilding.maxWorkers} คน
+                          </div>
+                        </div>
+                        <div className="px-slot !border-[5px] !p-1.5">
+                          <div className="text-[10px] text-[#475569]">ค่าดูแล</div>
+                          <div className="px-font-num text-xs font-bold text-[#142233]">
+                            -{selectedBuilding.upkeepPerTurn}G/วัน
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        {sessionMode === 'sandbox' &&
+                          selectedBuilding.status === 'active' &&
+                          selectedBuilding.level < 3 && (
+                            <button
+                              type="button"
+                              onClick={() => upgradeBuildingLocal(selectedBuilding.buildingId)}
+                              className="px-btn-blue w-full !border-[6px] !py-1 text-xs"
+                            >
+                              <PixelIcon name="ico_upgrade" size={14} />
+                              <span>
+                                อัปเกรด Lv.{selectedBuilding.level + 1} (
+                                {selectedBuilding.level * 120}G)
+                              </span>
+                            </button>
+                          )}
+
+                        <div className="flex gap-1.5">
+                          {sessionMode === 'sandbox' &&
+                            (selectedBuilding.status === 'active' ||
+                              selectedBuilding.status === 'paused') && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  toggleBuildingPauseLocal(selectedBuilding.buildingId)
+                                }
+                                className="px-btn-light flex-1 !border-[5px] !py-1 text-[11px]"
+                              >
+                                <PixelIcon
+                                  name={
+                                    selectedBuilding.status === 'active' ? 'ico_pause' : 'ico_play'
+                                  }
+                                  size={13}
+                                />
+                                <span>
+                                  {selectedBuilding.status === 'active' ? 'พักเครื่อง' : 'เดินเครื่อง'}
+                                </span>
+                              </button>
+                            )}
+
+                          <button
+                            type="button"
+                            onClick={() => focusTarget('building', selectedBuilding.buildingId)}
+                            title="โฟกัสบนแผนที่"
+                            className="px-btn-light !border-[5px] !px-2 !py-1 text-[11px]"
+                          >
+                            <Crosshair className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+
+                        {selectedBuilding.status === 'damaged' && (
+                          <div className="flex items-center justify-between gap-2 border-2 border-[#DC2626] bg-[#FEF2F2] px-2 py-1 text-[11px] font-bold text-[#991B1B]">
+                            <span>เสียหาย ({selectedBuilding.repairCost ?? 60}G)</span>
+                            {sessionMode === 'sandbox' && (
+                              <button
+                                type="button"
+                                onClick={() => repairBuildingLocal(selectedBuilding.buildingId)}
+                                className="px-btn-danger !border-[4px] !px-2 !py-0.5 text-[10px]"
+                              >
+                                <Wrench className="h-3 w-3" />
+                                <span>ซ่อม</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {selectedDefense && !selectedBuilding && (
+                  <div>
+                    <div className="flex items-center justify-between gap-2 bg-[#1E324A] px-2.5 py-2 text-white">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="px-slot flex h-10 w-10 shrink-0 items-center justify-center !border-[4px] !p-0.5">
+                          <DefensePixelSprite type={selectedDefense.type} animated className="h-8 w-8" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-bold">
+                            {DEFENSE_META[selectedDefense.type].labelTh}
+                          </div>
+                          <div className="px-font-num text-[10px] text-[#4ADE80]">
+                            +{DEFENSE_META[selectedDefense.type].readinessBonus}% ป้องกัน
+                          </div>
+                        </div>
+                      </div>
+                      <button type="button" onClick={closeInspector} aria-label="ปิด">
+                        <PixelIcon name="ico_close" size={16} />
+                      </button>
+                    </div>
+                    <div className="space-y-2 p-2.5">
+                      <p className="text-[11px] leading-snug text-[#334155]">
+                        {DEFENSE_META[selectedDefense.type].description}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => removeDefense(selectedDefense.id)}
+                        className="px-btn-danger w-full !border-[5px] !py-1 text-[11px]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>รื้อถอนอุปกรณ์ป้องกัน</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {selectedAmenity && !selectedBuilding && !selectedDefense && (
+                  <div>
+                    <div className="flex items-center justify-between gap-2 bg-[#1E324A] px-2.5 py-2 text-white">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="px-slot flex h-10 w-10 shrink-0 items-center justify-center !border-[4px] !p-0.5">
+                          <AmenityPixelSprite type={selectedAmenity.type} animated className="h-8 w-8" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-bold">
+                            {AMENITY_META[selectedAmenity.type].labelTh}
+                          </div>
+                          <div className="text-[10px] text-[#9EB0C4]">
+                            ผู้มาพัก {amenityVisitors.length} คน
+                          </div>
+                        </div>
+                      </div>
+                      <button type="button" onClick={closeInspector} aria-label="ปิด">
+                        <PixelIcon name="ico_close" size={16} />
+                      </button>
+                    </div>
+                    <div className="space-y-2 p-2.5">
+                      <p className="text-[11px] leading-snug text-[#334155]">
+                        {AMENITY_META[selectedAmenity.type].description}
+                      </p>
+                      {amenityVisitors.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {amenityVisitors.map((emp) => (
+                            <span
+                              key={emp.employeeId}
+                              className="inline-flex items-center gap-1 border border-[#9EB0C4] bg-white px-1.5 py-0.5 text-[10px] font-bold"
+                            >
+                              <EmotePixelSprite
+                                type={AMENITY_META[selectedAmenity.type].breakEmote}
+                                sizePx={13}
+                              />
+                              <span>{emp.name}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => treatTeamAtAmenity(selectedAmenity.id, snapshot)}
+                          className="px-btn-gold flex-1 !border-[5px] !py-1 text-[11px]"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>เลี้ยงเบรกทั้งทีม</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeAmenity(selectedAmenity.id)}
+                          title="รื้อถอน"
+                          className="px-btn-danger !border-[5px] !px-2 !py-1"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {selectedEmployee && !selectedBuilding && !selectedDefense && !selectedAmenity && (
+                  <div>
+                    <div className="flex items-center justify-between gap-2 bg-[#1E324A] px-2.5 py-2 text-white">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="px-slot flex h-10 w-10 shrink-0 items-center justify-center !border-[4px] !p-0.5">
+                          <NpcPixelSprite
+                            role={selectedEmployee.role}
+                            state={selectedEmployee.state}
+                            seedIndex={0}
+                            sizePx={30}
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-xs font-bold">
+                              {selectedEmployee.name}
+                            </span>
+                            <span
+                              className={`px-1 text-[9px] font-bold ${
+                                EMPLOYEE_STATE_BADGE[selectedEmployee.state].cls
+                              }`}
+                            >
+                              {EMPLOYEE_STATE_BADGE[selectedEmployee.state].label}
+                            </span>
+                          </div>
+                          <div className="truncate text-[10px] text-[#9EB0C4]">
+                            {selectedEmployee.role} · {selectedEmployee.salary}G/วัน
+                          </div>
+                        </div>
+                      </div>
+                      <button type="button" onClick={closeInspector} aria-label="ปิด">
+                        <PixelIcon name="ico_close" size={16} />
+                      </button>
+                    </div>
+                    <div className="space-y-2 p-2.5">
+                      {selectedEmployeeRoutine && (
+                        <div className="px-slot flex items-center gap-1.5 !border-[4px] !px-2 !py-1 text-[11px] font-bold">
+                          {selectedEmployeeRoutine.emote && (
+                            <EmotePixelSprite type={selectedEmployeeRoutine.emote} sizePx={14} />
+                          )}
+                          <span className="truncate">{selectedEmployeeRoutine.statusText}</span>
+                        </div>
+                      )}
+                      <div className="grid grid-cols-2 gap-2">
+                        <StatMeter label="ทักษะ" value={selectedEmployee.skill} color="#2563EB" />
+                        <StatMeter label="พลังงาน" value={selectedEmployee.energy} color="#06B6D4" />
+                        <StatMeter
+                          label="ความสุข"
+                          value={selectedEmployee.happiness}
+                          color="#16A34A"
+                        />
+                        <StatMeter label="ความเครียด" value={selectedEmployee.stress} color="#DC2626" />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </aside>
+            )}
+
+            {/* Unified Bottom Game Dock: Responsive Stack on Mobile, Side-by-Side on Desktop */}
+            <div className="z-40 flex shrink-0 flex-col-reverse gap-1.5 px-2 pt-1 pb-2 sm:flex-row sm:items-end sm:justify-between sm:gap-2 sm:px-3 sm:pb-2.5">
+              {/* Pixel Game Mode Bar (Full-Width on Mobile, Bottom-Left on Desktop) */}
+              <nav className="px-panel-dark grid shrink-0 grid-cols-4 gap-1 !border-[6px] !p-1 shadow-[3px_3px_0_#142233] sm:flex sm:items-center">
                 {WORKSPACE_TABS.map((tab) => {
-                  const Icon = tab.icon;
                   const active = workspaceTab === tab.id;
                   return (
                     <button
@@ -332,517 +855,89 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                         playPixelSfx('click', sfxEnabled);
                         setWorkspaceTab(tab.id);
                       }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black transition ${
-                        active
-                          ? 'bg-white text-[#0F2942]'
-                          : 'text-[#CBD5E1] hover:bg-white/10 hover:text-white'
+                      className={`!border-[5px] !px-1.5 !py-1 text-[10px] sm:!px-2.5 sm:text-[11px] ${
+                        active ? 'px-btn-gold' : 'px-btn-slate'
                       }`}
                     >
-                      <Icon className="h-3.5 w-3.5" />
-                      <span>{tab.label}</span>
+                      <PixelIcon name={tab.icon} size={14} />
+                      <span className="truncate">{tab.label}</span>
                     </button>
                   );
                 })}
               </nav>
-            )}
-          </div>
 
-          <div className="flex items-center gap-1.5">
-            {sessionMode === 'sandbox' ? (
-              <>
-                <div className="hidden items-center border border-white/20 bg-[#1E293B] p-0.5 sm:flex">
-                  {FIXTURE_TABS.map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        playPixelSfx('click', sfxEnabled);
-                        loadFixture(tab.id);
-                      }}
-                      className={`px-2 py-0.5 text-[10px] font-extrabold transition ${
-                        fixtureMode === tab.id
-                          ? 'bg-white text-[#0F2942]'
-                          : 'text-[#CBD5E1] hover:text-white'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playPixelSfx('click', sfxEnabled);
-                    resetFixture();
-                  }}
-                  title="รีเซ็ต Fixture"
-                  className="inline-flex items-center gap-1 border border-white/20 bg-[#1E293B] px-2 py-1 text-[11px] font-bold text-[#E2E8F0] hover:bg-[#334155]"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  <span className="hidden xl:inline">รีเซ็ต</span>
-                </button>
-              </>
-            ) : (
-              liveState && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playPixelSfx('click', sfxEnabled);
-                      void refreshLiveState();
-                    }}
-                    title="ซิงก์ข้อมูลล่าสุด"
-                    className="inline-flex items-center gap-1 border border-white/20 bg-[#1E293B] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#334155]"
-                  >
-                    <RefreshCw className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playPixelSfx('click', sfxEnabled);
-                      leaveLiveRoom();
-                    }}
-                    title="ออกจากห้อง"
-                    className="inline-flex items-center gap-1 border border-[#EF4444] bg-[#EF4444] px-2 py-1 text-[11px] font-bold text-white"
-                  >
-                    <LogOut className="h-3 w-3" />
-                  </button>
-                </>
-              )
-            )}
-
-            {activeState && (
-              <button
-                type="button"
-                onClick={() => {
-                  playPixelSfx('click', sfxEnabled);
-                  setShowProjector(true);
-                }}
-                title="เปิดจอโปรเจกเตอร์สำหรับห้องเรียน"
-                className="inline-flex items-center gap-1 border border-[#F59E0B] bg-[#F59E0B] px-2 py-1 text-[11px] font-black text-[#0F2942]"
-              >
-                <Monitor className="h-3 w-3" />
-                <span className="hidden md:inline">โปรเจกเตอร์</span>
-              </button>
-            )}
-
-            {/* Leaderboard, Workforce & Activity Log Drawer Button */}
-            {snapshot && (
-              <button
-                type="button"
-                onClick={() => {
-                  playPixelSfx('click', sfxEnabled);
-                  setDrawerOpen((prev) => {
-                    const next = !prev;
-                    if (next) setSeenLogCount(actionLog.length);
-                    return next;
-                  });
-                }}
-                title="อันดับคะแนน, บุคลากร และ Activity Log"
-                className={`relative inline-flex items-center gap-1 border px-2.5 py-1 text-[11px] font-black transition ${
-                  drawerOpen
-                    ? 'border-[#06B6D4] bg-[#06B6D4] text-[#0F2942]'
-                    : 'border-white/25 bg-[#1E293B] text-white hover:border-[#06B6D4]'
-                }`}
-              >
-                <Trophy className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">อันดับ &amp; Log</span>
-                {hasUnreadLogs && (
-                  <span className="absolute -top-1 -right-1 h-2.5 w-2.5 border border-[#0F2942] bg-[#EF4444]" />
-                )}
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content Shell */}
-      <main
-        className={`mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-2 px-3 pt-2 ${
-          isCityViewport ? 'min-h-0 pb-2' : 'pb-6'
-        }`}
-      >
-        {showRoomPortal ? (
-          <div className="pt-2">
-            <RoomPortal />
-          </div>
-        ) : lobby ? (
-          <div className="pt-4">
-            <LobbyPreview lobby={lobby} onOpenProjector={() => setShowProjector(true)} />
-          </div>
-        ) : snapshot ? (
-          <>
-            {/* Single-Row Top HUD */}
-            <div className="shrink-0">
-              <HudBar snapshot={snapshot} onOpenLegacyGame={onOpenLegacyGame} />
+              {/* Collapsible Inventory Build Dock */}
+              <div className="min-w-0 flex-1">
+                <BuildPalette
+                  snapshot={snapshot}
+                  collapsed={dockCollapsed}
+                  onToggleCollapse={() => setDockCollapsed((v) => !v)}
+                  activeTab={dockTab}
+                  onTabChange={setDockTab}
+                />
+              </div>
             </div>
-
-            {/* Slim Disaster Alert Banner (only shown when active) */}
-            {snapshot.activeEvents.length > 0 && (
-              <div className="flex shrink-0 items-center justify-between gap-2 border-2 border-[#EF4444] bg-[#FEF2F2] px-3 py-1.5 text-xs">
-                <div className="flex min-w-0 items-center gap-2">
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-[#EF4444]" />
-                  <span className="truncate font-black text-[#991B1B]">
-                    {snapshot.activeEvents[0].title}
-                  </span>
-                  <span className="hidden truncate text-[11px] font-semibold text-[#7F1D1D] md:inline">
-                    — {snapshot.activeEvents[0].description}
-                  </span>
-                </div>
-                <span className="font-mono-num shrink-0 border border-[#EF4444] bg-white px-2 py-0.5 text-[10px] font-black text-[#B91C1C]">
-                  SEV {snapshot.activeEvents[0].severity}/5 · เหลือ{' '}
-                  {snapshot.activeEvents[0].remainingTurns} วัน · READY{' '}
-                  {snapshot.activeEvents[0].readinessScore}%
-                </span>
-              </div>
+          </main>
+        ) : (
+          /* Non-Map Tabs (Research / Market / Score) with matching bottom Pixel Game Mode Bar */
+          <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 px-3 pt-4 pb-20">
+            {snapshot.room.status === 'finished' && workspaceTab !== 'score' && (
+              <MatchResultPanel snapshot={snapshot} />
             )}
+            {workspaceTab === 'research' && <ResearchPanel snapshot={snapshot} />}
+            {workspaceTab === 'market' && <MarketPanel snapshot={snapshot} />}
+            {workspaceTab === 'score' && <MatchResultPanel snapshot={snapshot} />}
 
-            {/* Map-First City Workspace */}
-            {workspaceTab === 'city' ? (
-              <div className="relative flex min-h-0 flex-1 flex-col gap-2">
-                {/* Full-Width Map Canvas */}
-                <CityGridCanvas snapshot={snapshot} />
+            <nav className="px-panel-dark fixed bottom-3 left-1/2 z-45 flex -translate-x-1/2 items-center gap-1 !border-[6px] !p-1 shadow-[3px_3px_0_#142233]">
+              {WORKSPACE_TABS.map((tab) => {
+                const active = workspaceTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      playPixelSfx('click', sfxEnabled);
+                      setWorkspaceTab(tab.id);
+                    }}
+                    className={`!border-[5px] !px-2.5 !py-1 text-[11px] ${
+                      active ? 'px-btn-gold' : 'px-btn-slate'
+                    }`}
+                  >
+                    <PixelIcon name={tab.icon} size={15} />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </main>
+        )
+      ) : null}
 
-                {/* Contextual Right Inspector Overlay (ONLY visible when an entity is selected) */}
-                {hasInspectorSelection && (
-                  <aside className="pt-panel pt-notch absolute top-14 right-3 z-45 max-h-[calc(100%-8rem)] w-80 max-w-[calc(100%-1.5rem)] overflow-y-auto bg-white p-3.5">
-                    <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
-                      <h3 className="flex items-center gap-1.5 font-mono-num text-[11px] font-black tracking-wide text-[#0F2942]">
-                        {selectedAmenity ? (
-                          <>
-                            <Coffee className="h-3.5 w-3.5 text-[#F59E0B]" />
-                            <span>AMENITY INSPECTOR</span>
-                          </>
-                        ) : selectedEmployee ? (
-                          <>
-                            <UserCheck className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                            <span>NPC INSPECTOR</span>
-                          </>
-                        ) : (
-                          <>
-                            <Building2 className="h-3.5 w-3.5 text-[#06B6D4]" />
-                            <span>BUILDING INSPECTOR</span>
-                          </>
-                        )}
-                      </h3>
-                      <div className="flex items-center gap-1">
-                        {(selectedBuilding || selectedEmployee) && !selectedAmenity && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (selectedEmployee) {
-                                focusTarget('employee', selectedEmployee.employeeId);
-                              } else if (selectedBuilding) {
-                                focusTarget('building', selectedBuilding.buildingId);
-                              }
-                            }}
-                            title="โฟกัสบนแผนที่"
-                            className="pt-btn-sm inline-flex items-center gap-1 bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-bold text-[#1D4ED8]"
-                          >
-                            <Crosshair className="h-3 w-3" />
-                            <span>โฟกัส</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playPixelSfx('click', sfxEnabled);
-                            closeInspector();
-                          }}
-                          aria-label="ปิด Inspector"
-                          className="p-1 text-[#64748B] hover:text-[#0F2942]"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {selectedAmenity ? (
-                      <div className="mt-3 space-y-2.5">
-                        <div className="pt-card flex items-center gap-2.5 p-2.5">
-                          <AmenityPixelSprite
-                            type={selectedAmenity.type}
-                            animated
-                            className="h-11 w-11 shrink-0"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-sm font-black text-[#0F2942]">
-                              {AMENITY_META[selectedAmenity.type].labelTh}
-                            </div>
-                            <div className="font-mono-num text-[10px] font-semibold text-[#64748B]">
-                              {AMENITY_META[selectedAmenity.type].labelEn} · ({selectedAmenity.x},{' '}
-                              {selectedAmenity.y})
-                            </div>
-                          </div>
-                        </div>
-
-                        <p className="text-xs leading-relaxed text-[#475569]">
-                          {AMENITY_META[selectedAmenity.type].description}
-                        </p>
-
-                        <div className="pt-card p-2.5">
-                          <div className="font-mono-num text-[10px] font-black text-[#475569]">
-                            MENU &amp; SERVICES
-                          </div>
-                          <ul className="mt-1 space-y-0.5 text-[11px] font-semibold text-[#0F2942]">
-                            {AMENITY_META[selectedAmenity.type].menuItems.map((item) => (
-                              <li key={item}>• {item}</li>
-                            ))}
-                          </ul>
-                        </div>
-
-                        <div className="pt-card p-2.5">
-                          <div className="flex items-center justify-between font-mono-num text-[10px] font-black text-[#475569]">
-                            <span>พนักงานที่กำลังพักเบรก</span>
-                            <span className="text-[#10B981]">{amenityVisitors.length} คน</span>
-                          </div>
-                          {amenityVisitors.length > 0 ? (
-                            <div className="mt-1.5 flex flex-wrap gap-1.5">
-                              {amenityVisitors.map((emp) => (
-                                <span
-                                  key={emp.employeeId}
-                                  className="inline-flex items-center gap-1 border border-[#E2E8F0] bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#0F2942]"
-                                >
-                                  <EmotePixelSprite
-                                    type={AMENITY_META[selectedAmenity.type].breakEmote}
-                                    sizePx={14}
-                                  />
-                                  <span>{emp.name}</span>
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <p className="mt-1 text-[11px] text-[#64748B]">
-                              ยังไม่มีพนักงานแวะมาในตอนนี้
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => treatTeamAtAmenity(selectedAmenity.id, snapshot)}
-                            className="pt-btn inline-flex flex-1 items-center justify-center gap-1.5 bg-[#1D4ED8] px-3 py-1.5 text-xs font-black text-white"
-                          >
-                            <Sparkles className="h-3.5 w-3.5" />
-                            <span>เลี้ยงเบรกทั้งทีม</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => removeAmenity(selectedAmenity.id)}
-                            title="รื้อถอนโซนพักผ่อนนี้"
-                            className="pt-btn-sm inline-flex items-center justify-center bg-white px-2.5 py-1.5 text-[#EF4444]"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ) : selectedEmployee ? (
-                      <div className="mt-3 space-y-2.5">
-                        <div className="pt-card flex items-center justify-between gap-2 p-2.5">
-                          <div className="flex items-center gap-2.5">
-                            <NpcPixelSprite
-                              role={selectedEmployee.role}
-                              state={selectedEmployee.state}
-                              seedIndex={0}
-                              sizePx={38}
-                            />
-                            <div>
-                              <div className="text-sm font-black text-[#0F2942]">
-                                {selectedEmployee.name}
-                              </div>
-                              <div className="font-mono-num text-[10px] font-semibold text-[#64748B]">
-                                {selectedEmployee.role}
-                              </div>
-                            </div>
-                          </div>
-                          <span
-                            className={`border px-1.5 py-0.5 font-mono-num text-[9px] font-black ${
-                              EMPLOYEE_STATE_BADGE[selectedEmployee.state].cls
-                            }`}
-                          >
-                            {EMPLOYEE_STATE_BADGE[selectedEmployee.state].label}
-                          </span>
-                        </div>
-
-                        {selectedEmployeeRoutine && (
-                          <div className="flex items-center gap-2 border border-[#06B6D4] bg-[#ECFEFF] px-2.5 py-1.5 text-xs font-bold text-[#0F2942]">
-                            {selectedEmployeeRoutine.emote && (
-                              <EmotePixelSprite
-                                type={selectedEmployeeRoutine.emote}
-                                sizePx={16}
-                              />
-                            )}
-                            <span>{selectedEmployeeRoutine.statusText}</span>
-                          </div>
-                        )}
-
-                        <div className="pt-card space-y-2 p-2.5">
-                          <StatMeter label="Skill" value={selectedEmployee.skill} color="#1D4ED8" />
-                          <StatMeter label="Energy" value={selectedEmployee.energy} color="#06B6D4" />
-                          <StatMeter
-                            label="Happiness"
-                            value={selectedEmployee.happiness}
-                            color="#10B981"
-                          />
-                          <StatMeter label="Stress" value={selectedEmployee.stress} color="#EF4444" />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2 text-xs">
-                          <div className="pt-card p-2">
-                            <div className="text-[10px] text-[#64748B]">เงินเดือน</div>
-                            <div className="font-mono-num font-black text-[#0F2942]">
-                              {selectedEmployee.salary}G/วัน
-                            </div>
-                          </div>
-                          <div className="pt-card p-2">
-                            <div className="text-[10px] text-[#64748B]">อาคารประจำ</div>
-                            <div className="font-mono-num truncate font-black text-[#1D4ED8]">
-                              {selectedEmployee.assignedBuildingId ?? 'ว่าง'}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ) : selectedBuilding ? (
-                      <div className="mt-3 space-y-2.5">
-                        <div className="pt-card flex items-center gap-2.5 p-2.5">
-                          <BuildingPixelSprite
-                            type={selectedBuilding.type}
-                            status={selectedBuilding.status}
-                            animated
-                            className={selectedBuilding.footprint.w > 1 ? 'h-9 w-18' : 'h-9 w-9'}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-sm font-black text-[#0F2942]">
-                              {BUILDING_META[selectedBuilding.type].labelTh}
-                            </div>
-                            <div className="font-mono-num text-[10px] font-semibold text-[#64748B]">
-                              L{selectedBuilding.level} · ({selectedBuilding.x},{' '}
-                              {selectedBuilding.y}) · {selectedBuilding.footprint.w}×
-                              {selectedBuilding.footprint.h}
-                            </div>
-                          </div>
-                        </div>
-
-                        <p className="text-xs leading-relaxed text-[#475569]">
-                          {BUILDING_META[selectedBuilding.type].description}
-                        </p>
-
-                        <div className="grid grid-cols-2 gap-2 text-xs">
-                          <div className="pt-card p-2">
-                            <div className="text-[10px] text-[#64748B]">พนักงาน</div>
-                            <div className="font-mono-num font-black text-[#0F2942]">
-                              {selectedBuilding.assignedWorkers}/{selectedBuilding.maxWorkers} คน
-                            </div>
-                          </div>
-                          <div className="pt-card p-2">
-                            <div className="text-[10px] text-[#64748B]">ค่าบำรุงรักษา</div>
-                            <div className="font-mono-num font-black text-[#0F2942]">
-                              -{selectedBuilding.upkeepPerTurn}G/วัน
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap gap-2">
-                          {sessionMode === 'sandbox' &&
-                            (selectedBuilding.status === 'active' ||
-                              selectedBuilding.status === 'paused') && (
-                              <button
-                                type="button"
-                                onClick={() => toggleBuildingPauseLocal(selectedBuilding.buildingId)}
-                                className={`pt-btn-sm inline-flex flex-1 items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-black ${
-                                  selectedBuilding.status === 'active'
-                                    ? 'bg-[#FFFBEB] text-[#B45309]'
-                                    : 'bg-[#ECFDF5] text-[#047857]'
-                                }`}
-                              >
-                                {selectedBuilding.status === 'active' ? (
-                                  <>
-                                    <PauseCircle className="h-3.5 w-3.5" />
-                                    <span>พักเครื่อง (Pause)</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <PlayCircle className="h-3.5 w-3.5" />
-                                    <span>เดินเครื่องต่อ</span>
-                                  </>
-                                )}
-                              </button>
-                            )}
-
-                          {selectedBuilding.status === 'damaged' && (
-                            <div className="flex w-full items-center justify-between gap-2 border border-[#EF4444] bg-[#FEF2F2] px-2.5 py-2 text-xs font-bold text-[#991B1B]">
-                              <span className="inline-flex items-center gap-1">
-                                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                                <span>เสียหาย ({selectedBuilding.repairCost ?? 60}G)</span>
-                              </span>
-                              {sessionMode === 'sandbox' && (
-                                <button
-                                  type="button"
-                                  onClick={() => repairBuildingLocal(selectedBuilding.buildingId)}
-                                  className="pt-btn-sm inline-flex items-center gap-1 border-[#EF4444] bg-[#EF4444] px-2 py-1 text-[10px] font-black text-white"
-                                >
-                                  <Wrench className="h-3 w-3" />
-                                  <span>ซ่อมแซม</span>
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    ) : null}
-                  </aside>
-                )}
-
-                {/* Collapsible Bottom Build Dock */}
-                <div className="shrink-0">
-                  <BuildPalette
-                    snapshot={snapshot}
-                    collapsed={dockCollapsed}
-                    onToggleCollapse={() => setDockCollapsed((v) => !v)}
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="mx-auto w-full max-w-5xl flex-1 space-y-4">
-                {snapshot.room.status === 'finished' && workspaceTab !== 'score' && (
-                  <MatchResultPanel snapshot={snapshot} />
-                )}
-                {workspaceTab === 'research' && <ResearchPanel snapshot={snapshot} />}
-                {workspaceTab === 'market' && <MarketPanel snapshot={snapshot} />}
-                {workspaceTab === 'score' && <MatchResultPanel snapshot={snapshot} />}
-              </div>
-            )}
-          </>
-        ) : null}
-      </main>
-
-      {/* Leaderboard, Workforce & Activity Log Drawer (On-Demand Overlay) */}
+      {/* Leaderboard, Workforce & Activity Log Drawer */}
       {drawerOpen && snapshot && (
-        <div className="pt-panel pt-notch fixed top-12 right-3 z-50 flex max-h-[calc(100vh-4rem)] w-84 max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden bg-white">
-          <div className="flex items-center justify-between border-b border-[#E2E8F0] px-3.5 py-2.5">
-            <span className="flex items-center gap-1.5 font-mono-num text-xs font-black text-[#0F2942]">
-              <Trophy className="h-3.5 w-3.5 text-[#F59E0B]" />
-              <span>LEADERBOARD · TEAM · LOG</span>
+        <div className="px-panel-light fixed top-14 right-3 z-50 flex max-h-[calc(100vh-4.5rem)] w-80 max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden !border-[8px] !p-0 shadow-[3px_3px_0_#142233]">
+          <div className="flex items-center justify-between bg-[#1E324A] px-3 py-2 text-white">
+            <span className="flex items-center gap-1.5 text-xs font-bold">
+              <PixelIcon name="ico_trophy" size={15} />
+              <span>อันดับ · พนักงาน · บันทึก</span>
             </span>
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              aria-label="ปิดหน้าต่างอันดับและ Log"
-              className="p-0.5 text-[#64748B] hover:text-[#0F2942]"
+              aria-label="ปิดหน้าต่างอันดับและบันทึก"
             >
-              <X className="h-4 w-4" />
+              <PixelIcon name="ico_close" size={15} />
             </button>
           </div>
 
-          <div className="space-y-4 overflow-y-auto p-3.5">
+          <div className="px-scroll space-y-3 overflow-y-auto p-3">
             {/* Leaderboard */}
             <div>
-              <div className="mb-1.5 flex items-center justify-between font-mono-num text-[10px] font-black text-[#475569]">
+              <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-[#334155]">
                 <span>อันดับในห้อง ({snapshot.leaderboard.length})</span>
                 {snapshot.city.research.activeResearch && (
-                  <span className="text-[#1D4ED8]">
-                    วิจัย: {snapshot.city.research.activeResearch.progress}%
+                  <span className="px-font-num text-[#2563EB]">
+                    วิจัย {snapshot.city.research.activeResearch.progress}%
                   </span>
                 )}
               </div>
@@ -852,22 +947,22 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                   return (
                     <div
                       key={row.playerId}
-                      className={`flex items-center justify-between border px-2.5 py-1.5 text-xs ${
-                        isSelf ? 'border-[#06B6D4] bg-[#ECFEFF]' : 'border-[#E2E8F0] bg-[#F8FAFC]'
+                      className={`flex items-center justify-between !border-[5px] !px-2 !py-1.5 text-xs ${
+                        isSelf ? 'px-slot-selected' : 'px-slot'
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <span className="font-mono-num flex h-5 w-5 items-center justify-center bg-[#0F2942] text-[10px] font-black text-[#F59E0B]">
+                        <span className="px-font-num flex h-5 w-5 items-center justify-center bg-[#142233] text-[10px] font-bold text-[#FBBF24]">
                           {row.rank}
                         </span>
                         <div>
-                          <div className="font-black text-[#0F2942]">{row.companyName}</div>
-                          <div className="text-[10px] text-[#64748B]">{row.displayName}</div>
+                          <div className="font-bold text-[#142233]">{row.companyName}</div>
+                          <div className="text-[10px] text-[#475569]">{row.displayName}</div>
                         </div>
                       </div>
-                      <div className="font-mono-num text-right">
-                        <div className="font-black text-[#1D4ED8]">{row.totalScore} pts</div>
-                        <div className="text-[10px] text-[#64748B]">
+                      <div className="px-font-num text-right">
+                        <div className="font-bold text-[#2563EB]">{row.totalScore} pts</div>
+                        <div className="text-[10px] text-[#475569]">
                           {row.valuation.toLocaleString()}G
                         </div>
                       </div>
@@ -879,12 +974,12 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
 
             {/* Workforce Quick-Jump */}
             <div>
-              <div className="mb-1.5 flex items-center justify-between font-mono-num text-[10px] font-black text-[#475569]">
+              <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-[#334155]">
                 <span className="inline-flex items-center gap-1">
-                  <Users className="h-3 w-3 text-[#10B981]" />
-                  <span>บุคลากร ({snapshot.city.employees.length})</span>
+                  <Users className="h-3.5 w-3.5 text-[#16A34A]" />
+                  <span>พนักงาน ({snapshot.city.employees.length})</span>
                 </span>
-                <span>IDLE {snapshot.city.company.resources.workforceIdle}</span>
+                <span className="px-font-num">ว่าง {snapshot.city.company.resources.workforceIdle}</span>
               </div>
               <div className="space-y-1">
                 {snapshot.city.employees.map((emp, idx) => (
@@ -899,19 +994,19 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
                       focusTarget('employee', emp.employeeId);
                       setDrawerOpen(false);
                     }}
-                    className="flex w-full items-center justify-between border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 text-left hover:border-[#0F2942] hover:bg-white"
+                    className="px-slot flex w-full items-center justify-between !border-[5px] !px-2 !py-1 text-left hover:brightness-105"
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       <NpcPixelSprite role={emp.role} state={emp.state} seedIndex={idx} sizePx={24} />
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-black text-[#0F2942]">{emp.name}</div>
-                        <div className="truncate text-[10px] text-[#64748B]">
+                        <div className="truncate text-xs font-bold text-[#142233]">{emp.name}</div>
+                        <div className="truncate text-[10px] text-[#475569]">
                           {npcRoutines[emp.employeeId]?.statusText ?? emp.role}
                         </div>
                       </div>
                     </div>
                     <span
-                      className={`shrink-0 border px-1.5 py-0.5 font-mono-num text-[9px] font-black ${
+                      className={`shrink-0 px-1.5 py-0.5 text-[9px] font-bold ${
                         EMPLOYEE_STATE_BADGE[emp.state].cls
                       }`}
                     >
@@ -924,11 +1019,11 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
 
             {/* Activity Terminal Log */}
             <div>
-              <div className="mb-1.5 flex items-center gap-1 font-mono-num text-[10px] font-black text-[#475569]">
-                <Terminal className="h-3 w-3" />
-                <span>ACTIVITY LOG</span>
+              <div className="mb-1.5 flex items-center gap-1 text-[11px] font-bold text-[#334155]">
+                <Terminal className="h-3.5 w-3.5" />
+                <span>บันทึกเหตุการณ์</span>
               </div>
-              <ul className="space-y-1 border border-[#0F2942] bg-[#0F172A] p-2.5 font-mono-num text-[10px] text-[#67E8F9]">
+              <ul className="space-y-1 border-2 border-[#142233] bg-[#142233] p-2 font-mono-num text-[10px] text-[#67E8F9]">
                 {actionLog.slice(0, 6).map((line, index) => (
                   <li key={`${line}-${index}`} className="leading-snug">
                     &gt; {line}
@@ -940,38 +1035,35 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
         </div>
       )}
 
-      {/* Pixel-Tech Terminal Toast Stack */}
+      {/* Pixel Terminal Toast Stack (cleanly above Bottom Game Dock) */}
       {toasts.length > 0 && (
-        <div className="fixed right-3 bottom-16 z-50 flex w-72 flex-col gap-1.5 lg:bottom-4">
+        <div className="fixed right-3 bottom-36 z-50 flex w-72 flex-col gap-1.5">
           {toasts.map((toast) => {
-            const stripColor =
+            const accent =
               toast.tone === 'error'
-                ? '#EF4444'
+                ? '#DC2626'
                 : toast.tone === 'warning'
                   ? '#F59E0B'
                   : toast.tone === 'success'
-                    ? '#10B981'
-                    : '#06B6D4';
+                    ? '#4ADE80'
+                    : '#38BDF8';
             return (
               <div
                 key={toast.id}
-                className="flex items-start justify-between gap-2 border-2 border-[#0F2942] bg-[#0F2942] p-2.5 text-white shadow-[2px_2px_0_#06B6D4]"
-                style={{ borderLeftWidth: 5, borderLeftColor: stripColor }}
+                className="px-tooltip-dark flex items-start justify-between gap-2 !border-[6px] !p-2 shadow-[2px_2px_0_#142233]"
+                style={{ borderLeftColor: accent }}
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 font-mono-num text-[10px] font-black text-[#67E8F9]">
-                    <Terminal className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{toast.title}</span>
+                  <div className="text-[11px] font-bold" style={{ color: accent }}>
+                    {toast.title}
                   </div>
-                  <div className="mt-0.5 text-[11px] font-medium text-[#E2E8F0]">
-                    {toast.detail}
-                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#EBF0F5]">{toast.detail}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => dismissToast(toast.id)}
                   aria-label="ปิดการแจ้งเตือน"
-                  className="p-0.5 text-[#94A3B8] hover:text-white"
+                  className="shrink-0 p-0.5 text-[#9EB0C4] hover:text-white"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -979,32 +1071,6 @@ export function TechEmpireView({ onOpenLegacyGame }: TechEmpireViewProps) {
             );
           })}
         </div>
-      )}
-
-      {/* Mobile Bottom Tab Bar */}
-      {snapshot && (
-        <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-4 border-t-2 border-[#0F2942] bg-white px-1 py-1 lg:hidden">
-          {WORKSPACE_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = workspaceTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  playPixelSfx('click', sfxEnabled);
-                  setWorkspaceTab(tab.id);
-                }}
-                className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-black ${
-                  active ? 'bg-[#0F2942] text-[#67E8F9]' : 'text-[#475569]'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span className="truncate">{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
       )}
 
       {showProjector && activeState && (

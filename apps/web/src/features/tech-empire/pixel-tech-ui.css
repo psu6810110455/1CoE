@@ -262,13 +262,152 @@
   animation-delay: -18s;
 }
 
+/* Living Wind Streaks (diagonal top-left -> bottom-right) */
+@keyframes ptWindStreak {
+  0% {
+    opacity: 0;
+    transform: translate3d(-40px, -16px, 0) rotate(14deg) scaleX(0.6);
+  }
+  20% {
+    opacity: 0.45;
+  }
+  75% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(180px, 52px, 0) rotate(14deg) scaleX(1.1);
+  }
+}
+
+.pt-wind-streak {
+  animation: ptWindStreak 3.4s linear infinite;
+}
+
+/* Drifting Leaves & Petals */
+@keyframes ptWindLeaf {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  15% {
+    opacity: 0.95;
+  }
+  55% {
+    transform: translate3d(26px, 14px, 0);
+  }
+  85% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(52px, 24px, 0);
+  }
+}
+
+.pt-wind-leaf {
+  animation: ptWindLeaf 4.2s ease-in-out infinite;
+}
+
+/* Rising Smoke / Steam / Welding Sparks / Fountain Mist */
+@keyframes ptParticleRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.8);
+  }
+  20% {
+    opacity: 0.88;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(12px, -30px, 0) scale(1.25);
+  }
+}
+
+.pt-particle-rise {
+  animation: ptParticleRise 2.4s ease-out infinite;
+}
+
+/* Night Fireflies & Warm Glow Float */
+@keyframes ptFirefly {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 0.95;
+    transform: translate3d(5px, -7px, 0);
+  }
+}
+
+.pt-firefly {
+  animation: ptFirefly 2.8s ease-in-out infinite;
+}
+
+/* Coastal Seagull Glide */
+@keyframes ptSeagullFly {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0);
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-44px, 140px, 0);
+  }
+}
+
+.pt-seagull-fly {
+  animation: ptSeagullFly 9.5s linear infinite;
+}
+
+/* Vehicle Boarding Suspension Dip */
+@keyframes ptVehicleDip {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(1.5px);
+  }
+}
+
+.pt-vehicle-dip {
+  animation: ptVehicleDip 0.24s steps(2, end) 2;
+}
+
+/* Disaster Micro-Shake (250ms) */
+@keyframes ptDisasterShake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  25% {
+    transform: translate3d(-2px, 1px, 0);
+  }
+  50% {
+    transform: translate3d(2px, -1px, 0);
+  }
+  75% {
+    transform: translate3d(-1px, 1px, 0);
+  }
+}
+
+.pt-disaster-shake {
+  animation: ptDisasterShake 250ms steps(2, end) 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pt-selected-cyan,
   .pt-end-turn-pulse,
-  .pt-float-text,
   .pt-focus-ping,
-  .pt-cloud-drift,
-  .pt-cloud-drift-slow {
+  .pt-disaster-shake {
     animation: none !important;
   }
 }

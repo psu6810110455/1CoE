@@ -2,19 +2,53 @@ import type { TechEmpireV1 } from '@1coe/shared';
 import { type CSSProperties, useState } from 'react';
 import {
   type AmenityType,
+  type DefenseType,
   type EmoteType,
   getAmenitySprite,
   getBuildingSprite,
+  getDefenseSprite,
   getDisasterSpriteUrl,
   getEmoteSpriteUrl,
+  getNpcRiderSpriteUrl,
   getNpcSpriteUrl,
   getPropSprite,
+  getTerrainEdgeSpriteUrl,
+  getUiIconUrl,
   getVehicleSprite,
+  getWalkwaySpriteUrl,
+  type NpcActionState,
   type PropType,
   type SpriteDescriptor,
+  type TerrainEdgeKind,
+  type TerrainEdgeSide,
+  type UiIconName,
   type VehicleDirection,
   type VehicleType,
 } from './spriteManifest';
+
+export function PixelIcon({
+  name,
+  size = 16,
+  className = '',
+  alt = '',
+}: {
+  name: UiIconName;
+  size?: number;
+  className?: string;
+  alt?: string;
+}) {
+  return (
+    <img
+      src={getUiIconUrl(name)}
+      alt={alt}
+      width={size}
+      height={size}
+      draggable={false}
+      className={`px-icon ${className}`}
+      style={{ width: size, height: size }}
+    />
+  );
+}
 
 interface SpriteCSSProperties extends CSSProperties {
   '--sprite-w'?: string;
@@ -114,7 +148,7 @@ export function TerrainPixelSprite({
 }
 
 interface NpcSpriteProps {
-  state: TechEmpireV1.Employee['state'];
+  state: NpcActionState;
   role?: string;
   seedIndex?: number;
   sizePx?: number;
@@ -231,6 +265,40 @@ export function AmenityPixelSprite({
   );
 }
 
+interface DefenseSpriteProps {
+  type: DefenseType;
+  className?: string;
+  animated?: boolean;
+  animDelayMs?: number;
+}
+
+export function DefensePixelSprite({
+  type,
+  className = 'h-full w-full',
+  animated = true,
+  animDelayMs = 0,
+}: DefenseSpriteProps) {
+  const { src, frames, durationMs } = getDefenseSprite(type);
+  const shouldAnimate = animated && frames > 1 && durationMs > 0;
+  return (
+    <div className={`${className} relative overflow-hidden select-none`}>
+      <img
+        src={src}
+        alt={type}
+        draggable={false}
+        className={`pixelated block h-full max-w-none select-none ${
+          shouldAnimate ? 'animate-strip-4' : ''
+        }`}
+        style={{
+          width: `${frames * 100}%`,
+          animationDuration: shouldAnimate ? `${durationMs}ms` : undefined,
+          animationDelay: shouldAnimate && animDelayMs !== 0 ? `${animDelayMs}ms` : undefined,
+        }}
+      />
+    </div>
+  );
+}
+
 interface VehicleSpriteProps {
   type: VehicleType;
   direction: VehicleDirection;
@@ -273,6 +341,7 @@ interface PropSpriteProps {
   heightPx: number;
   className?: string;
   animated?: boolean;
+  animDelayMs?: number;
 }
 
 export function PropPixelSprite({
@@ -281,6 +350,7 @@ export function PropPixelSprite({
   heightPx,
   className = '',
   animated = true,
+  animDelayMs = 0,
 }: PropSpriteProps) {
   const { src, frames, durationMs } = getPropSprite(type);
   const shouldAnimate = animated && frames > 1 && durationMs > 0;
@@ -299,27 +369,97 @@ export function PropPixelSprite({
         style={{
           width: `${frames * 100}%`,
           animationDuration: shouldAnimate ? `${durationMs}ms` : undefined,
+          animationDelay: shouldAnimate && animDelayMs !== 0 ? `${animDelayMs}ms` : undefined,
         }}
       />
     </div>
   );
 }
 
+export function NpcRiderOverlaySprite({
+  role,
+  direction,
+  sizePx = 36,
+  animated = true,
+}: {
+  role: string;
+  direction: VehicleDirection;
+  sizePx?: number;
+  animated?: boolean;
+}) {
+  return (
+    <div
+      className="pointer-events-none relative overflow-hidden select-none"
+      style={{ width: sizePx, height: sizePx }}
+    >
+      <img
+        src={getNpcRiderSpriteUrl(role, direction)}
+        alt={`${role} rider ${direction}`}
+        draggable={false}
+        className={`pixelated block h-full max-w-none select-none ${
+          animated ? 'animate-strip-2' : ''
+        }`}
+        style={{
+          width: '200%',
+          animationDuration: animated ? '320ms' : undefined,
+        }}
+      />
+    </div>
+  );
+}
+
+export function WalkwayPixelSprite({ mask }: { mask: number }) {
+  return (
+    <img
+      src={getWalkwaySpriteUrl(mask)}
+      alt=""
+      draggable={false}
+      className="pixelated pointer-events-none block h-full w-full select-none"
+    />
+  );
+}
+
+export function TerrainEdgeSprite({
+  kind,
+  side,
+}: {
+  kind: TerrainEdgeKind;
+  side: TerrainEdgeSide;
+}) {
+  return (
+    <img
+      src={getTerrainEdgeSpriteUrl(kind, side)}
+      alt=""
+      draggable={false}
+      className="pixelated pointer-events-none block h-full w-full select-none"
+    />
+  );
+}
+
 interface EmoteSpriteProps {
   type: EmoteType;
   sizePx?: number;
+  animated?: boolean;
 }
 
-export function EmotePixelSprite({ type, sizePx = 20 }: EmoteSpriteProps) {
+export function EmotePixelSprite({ type, sizePx = 20, animated = true }: EmoteSpriteProps) {
   return (
-    <img
-      src={getEmoteSpriteUrl(type)}
-      alt={type}
-      draggable={false}
-      width={sizePx}
-      height={sizePx}
-      className="pixelated block shrink-0 select-none"
+    <div
+      className="relative shrink-0 overflow-hidden select-none"
       style={{ width: sizePx, height: sizePx }}
-    />
+    >
+      <img
+        src={getEmoteSpriteUrl(type)}
+        alt={type}
+        draggable={false}
+        className={`pixelated block h-full max-w-none select-none ${
+          animated ? 'animate-strip-4' : ''
+        }`}
+        style={{
+          width: '400%',
+          animationDuration: animated ? '960ms' : undefined,
+        }}
+      />
+    </div>
   );
 }

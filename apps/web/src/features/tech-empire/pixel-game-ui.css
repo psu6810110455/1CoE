@@ -1,0 +1,326 @@
+/* ==========================================================================
+   1CoE: Tech Empire — Pixel Game UI System (9-Slice PNG & 16x16 Pixel Icons)
+   Palette: "CoE Slate & Sky Paper"
+   ========================================================================== */
+
+:root {
+  --px-ink: #142233;
+  --px-dark-base: #1E324A;
+  --px-dark-mid: #2B4666;
+  --px-dark-hi: #4A709C;
+
+  --px-light-bg: #EBF0F5;
+  --px-light-slot: #D4DDE7;
+  --px-light-hi: #FFFFFF;
+  --px-light-shadow: #9EB0C4;
+
+  --px-gold-hi: #FBBF24;
+  --px-gold-mid: #F59E0B;
+  --px-gold-dark: #B45309;
+
+  --px-blue-hi: #60A5FA;
+  --px-blue-mid: #2563EB;
+  --px-blue-dark: #1E3A8A;
+
+  --px-green-hi: #4ADE80;
+  --px-green-mid: #16A34A;
+  --px-green-dark: #14532D;
+
+  --px-alert-orange: #F97316;
+  --px-alert-red: #DC2626;
+  --px-alert-dark: #7F1D1D;
+  --px-alert-yellow: #FACC15;
+
+  --px-font-body: 'Chakra Petch', 'Noto Sans Thai', sans-serif;
+  --px-font-pixel: 'Silkscreen', 'Pixelify Sans', 'JetBrains Mono', monospace;
+  --px-font-num: 'Pixelify Sans', 'JetBrains Mono', monospace;
+}
+
+/* Typography helpers */
+.px-ui-root {
+  font-family: var(--px-font-body);
+  color: var(--px-ink);
+}
+
+.px-font-pixel {
+  font-family: var(--px-font-pixel);
+  letter-spacing: 0.02em;
+}
+
+.px-font-num {
+  font-family: var(--px-font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   9-Slice Frame Panels (24x24 source -> 6px slice, crisp nearest-neighbor)
+   -------------------------------------------------------------------------- */
+.px-panel-dark,
+.px-panel-light,
+.px-slot,
+.px-slot-selected,
+.px-alert-banner,
+.px-tab-active,
+.px-tab-idle {
+  border-style: solid;
+  border-width: 12px;
+  border-image-slice: 6 fill;
+  border-image-repeat: round;
+  image-rendering: pixelated;
+  background-color: transparent;
+}
+
+.px-panel-dark {
+  border-image-source: url('/assets/tech-empire/ui/frames/panel_dark.png');
+  color: #EBF0F5;
+}
+
+.px-panel-light {
+  border-image-source: url('/assets/tech-empire/ui/frames/panel_light.png');
+  color: var(--px-ink);
+}
+
+.px-slot {
+  border-width: 8px;
+  border-image-source: url('/assets/tech-empire/ui/frames/slot_inset.png');
+  color: var(--px-ink);
+}
+
+.px-slot-selected {
+  border-width: 8px;
+  border-image-source: url('/assets/tech-empire/ui/frames/slot_selected.png');
+  color: var(--px-ink);
+}
+
+.px-alert-banner {
+  border-width: 10px;
+  border-image-source: url('/assets/tech-empire/ui/frames/alert_banner.png');
+  color: #FEF3C7;
+}
+
+.px-tooltip-dark {
+  border-style: solid;
+  border-width: 8px;
+  border-image-source: url('/assets/tech-empire/ui/frames/tooltip_dark.png');
+  border-image-slice: 4 fill;
+  border-image-repeat: round;
+  image-rendering: pixelated;
+  background-color: transparent;
+  color: #EBF0F5;
+}
+
+.px-tab-active {
+  border-width: 8px 8px 0 8px;
+  border-image-source: url('/assets/tech-empire/ui/frames/tab_active.png');
+  border-image-slice: 6 6 0 6 fill;
+  color: var(--px-ink);
+}
+
+.px-tab-idle {
+  border-width: 8px 8px 0 8px;
+  border-image-source: url('/assets/tech-empire/ui/frames/tab_idle.png');
+  border-image-slice: 6 6 0 6 fill;
+  color: #CBD5E1;
+}
+
+/* --------------------------------------------------------------------------
+   9-Slice 3-State Game Buttons (normal / hover / pressed)
+   -------------------------------------------------------------------------- */
+.px-btn-gold,
+.px-btn-blue,
+.px-btn-slate,
+.px-btn-light,
+.px-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-style: solid;
+  border-width: 8px;
+  border-image-slice: 6 fill;
+  border-image-repeat: round;
+  image-rendering: pixelated;
+  background-color: transparent;
+  font-family: var(--px-font-body);
+  font-weight: 700;
+  line-height: 1.1;
+  cursor: pointer;
+  user-select: none;
+  transition: filter 70ms linear;
+}
+
+.px-btn-gold:disabled,
+.px-btn-blue:disabled,
+.px-btn-slate:disabled,
+.px-btn-light:disabled,
+.px-btn-danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: grayscale(0.35);
+}
+
+.px-btn-gold {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_gold_normal.png');
+  color: var(--px-ink);
+}
+.px-btn-gold:hover:not(:disabled) {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_gold_hover.png');
+}
+.px-btn-gold:active:not(:disabled) {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_gold_pressed.png');
+}
+
+.px-btn-blue {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_blue_normal.png');
+  color: #FFFFFF;
+}
+.px-btn-blue:hover:not(:disabled) {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_blue_hover.png');
+}
+.px-btn-blue:active:not(:disabled) {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_blue_pressed.png');
+}
+
+.px-btn-slate {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_slate_normal.png');
+  color: #EBF0F5;
+}
+.px-btn-slate:hover:not(:disabled) {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_slate_hover.png');
+}
+.px-btn-slate:active:not(:disabled) {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_slate_pressed.png');
+}
+
+.px-btn-light {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_light_normal.png');
+  color: var(--px-ink);
+}
+.px-btn-light:hover:not(:disabled) {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_light_hover.png');
+}
+.px-btn-light:active:not(:disabled) {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_light_pressed.png');
+}
+
+.px-btn-danger {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_danger_normal.png');
+  color: #FFFFFF;
+}
+.px-btn-danger:hover:not(:disabled) {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_danger_hover.png');
+}
+.px-btn-danger:active:not(:disabled) {
+  border-image-source: url('/assets/tech-empire/ui/buttons/btn_danger_pressed.png');
+}
+
+/* --------------------------------------------------------------------------
+   Pixel Icons & Pixel Checkbox
+   -------------------------------------------------------------------------- */
+.px-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.px-icon-sm {
+  width: 14px;
+  height: 14px;
+}
+
+.px-icon-lg {
+  width: 20px;
+  height: 20px;
+}
+
+.px-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  background-image: url('/assets/tech-empire/ui/icons/ico_checkbox_empty.png');
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.px-checkbox:checked {
+  background-image: url('/assets/tech-empire/ui/icons/ico_check.png');
+}
+
+/* --------------------------------------------------------------------------
+   Custom Pixel Scrollbar
+   -------------------------------------------------------------------------- */
+.px-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.px-scroll::-webkit-scrollbar-track {
+  background: var(--px-light-slot);
+  border-left: 2px solid var(--px-light-shadow);
+}
+
+.px-scroll::-webkit-scrollbar-thumb {
+  background: var(--px-dark-mid);
+  border: 2px solid var(--px-ink);
+  box-shadow: inset 1px 1px 0 var(--px-dark-hi);
+}
+
+.px-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--px-dark-hi);
+}
+
+.px-scroll-dark::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.px-scroll-dark::-webkit-scrollbar-track {
+  background: var(--px-dark-base);
+  border-left: 2px solid var(--px-ink);
+}
+
+.px-scroll-dark::-webkit-scrollbar-thumb {
+  background: var(--px-dark-hi);
+  border: 2px solid var(--px-ink);
+}
+
+/* --------------------------------------------------------------------------
+   Full-Viewport Seamless Pixel World Backdrop & Compact HUD Slots
+   -------------------------------------------------------------------------- */
+.px-world-backdrop {
+  background-color: #1B4965;
+  background-image:
+    radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.14) 0%, rgba(15, 41, 66, 0.58) 82%),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 32px 32px, 32px 32px;
+}
+
+.px-hud-slot {
+  background: #142233;
+  border: 2px solid #0F172A;
+  box-shadow:
+    inset 1px 1px 0 rgba(0, 0, 0, 0.45),
+    inset -1px -1px 0 rgba(74, 112, 156, 0.45);
+}
+
+.px-hud-slot:hover,
+.px-hud-slot[data-open='true'] {
+  background: #1E324A;
+  border-color: #38BDF8;
+}
+
+.px-btn-gold:active:not(:disabled),
+.px-btn-blue:active:not(:disabled),
+.px-btn-slate:active:not(:disabled),
+.px-btn-light:active:not(:disabled),
+.px-btn-danger:active:not(:disabled) {
+  transform: translateY(2px);
+}
+

@@ -12,9 +12,15 @@ export interface SpriteDescriptor {
 
 export type AmenityType = 'cafe' | 'restaurant' | 'tech_mart' | 'lounge_park';
 
+export type DefenseType = 'tsunami_wall' | 'volcano_shield' | 'alien_jammer';
+
 export type VehicleType = 'tech_car' | 'campus_shuttle' | 'scooter';
 
 export type VehicleDirection = 'up' | 'down' | 'left' | 'right';
+
+export type TerrainEdgeSide = 'n' | 'e' | 's' | 'w';
+
+export type TerrainEdgeKind = 'grass_to_concrete' | 'seawall_shadow';
 
 export type PropType =
   | 'streetlight_day'
@@ -25,7 +31,27 @@ export type PropType =
   | 'vending_machine'
   | 'bus_stop'
   | 'coastal_boat'
-  | 'cloud_shadow';
+  | 'cloud_shadow'
+  | 'grass_sway_0'
+  | 'grass_sway_1'
+  | 'flower_patch'
+  | 'tree_campus_sway_0'
+  | 'tree_campus_sway_1'
+  | 'palm_sway'
+  | 'bush_cluster_0'
+  | 'bush_cluster_1'
+  | 'campus_planter'
+  | 'garden_stone'
+  | 'campus_gate'
+  | 'cloud_shadow_soft'
+  | 'table_meal_set'
+  | 'parked_scooter'
+  | 'seagull'
+  | 'boat_wake'
+  | 'door_glow_warm'
+  | 'headlight_cone'
+  | 'brake_glow'
+  | 'street_halo_warm';
 
 export type EmoteType = 'coffee' | 'food' | 'code' | 'home' | 'sleep' | 'happy';
 
@@ -36,11 +62,18 @@ export type NpcSpriteRole =
   | 'systems_analyst'
   | 'factory_technician';
 
+export type NpcActionState =
+  | TechEmpireV1.Employee['state']
+  | 'eating'
+  | 'drinking'
+  | 'sitting'
+  | 'carrying';
+
 export type TerrainType = TechEmpireV1.City['map']['tiles'][number]['terrain'];
 
 const TERRAIN_VARIANT_COUNTS: Record<Exclude<TerrainType, 'road'>, number> = {
-  land: 3,
-  industrial: 2,
+  land: 5,
+  industrial: 3,
   coast: 3,
   hazard: 2,
 };
@@ -119,6 +152,15 @@ export function getTerrainSprite(
   return { src, frames: 1, durationMs: 0 };
 }
 
+export function getWalkwaySpriteUrl(mask: number): string {
+  const clamped = Math.max(0, Math.min(15, mask));
+  return `${BASE_PATH}/terrain/walkway_${clamped}.png`;
+}
+
+export function getTerrainEdgeSpriteUrl(kind: TerrainEdgeKind, side: TerrainEdgeSide): string {
+  return `${BASE_PATH}/terrain/edges/${kind}_${side}.png`;
+}
+
 export function getBuildingSprite(
   type: TechEmpireV1.Building['type'],
   status: TechEmpireV1.Building['status'] = 'active',
@@ -132,9 +174,14 @@ export function getBuildingSprite(
   return { src, frames: 4, durationMs };
 }
 
-export function getNpcSpriteUrl(role: string, state: TechEmpireV1.Employee['state']): string {
+export function getNpcSpriteUrl(role: string, state: NpcActionState): string {
   const normalized = normalizeNpcRole(role);
   return `${BASE_PATH}/npcs/${normalized}_${state}.png`;
+}
+
+export function getNpcRiderSpriteUrl(role: string, direction: VehicleDirection): string {
+  const normalized = normalizeNpcRole(role);
+  return `${BASE_PATH}/npcs/${normalized}_rider_${direction}.png`;
 }
 
 export function getDisasterSpriteUrl(
@@ -160,6 +207,22 @@ export function getAmenitySprite(type: AmenityType): SpriteDescriptor {
   };
 }
 
+const DEFENSE_DURATION_MS: Record<DefenseType, number> = {
+  tsunami_wall: 1000,
+  volcano_shield: 1100,
+  alien_jammer: 900,
+};
+
+export function getDefenseSprite(type: DefenseType): SpriteDescriptor {
+  return {
+    src: `${BASE_PATH}/defenses/${type}.png`,
+    frames: 4,
+    durationMs: DEFENSE_DURATION_MS[type],
+    frameWidth: 64,
+    frameHeight: 64,
+  };
+}
+
 export function getVehicleSprite(
   type: VehicleType,
   direction: VehicleDirection,
@@ -175,14 +238,34 @@ export function getVehicleSprite(
 
 const PROP_SPECS: Record<PropType, Omit<SpriteDescriptor, 'src'>> = {
   streetlight_day: { frames: 1, durationMs: 0, frameWidth: 32, frameHeight: 64 },
-  streetlight_night: { frames: 1, durationMs: 0, frameWidth: 32, frameHeight: 64 },
+  streetlight_night: { frames: 4, durationMs: 1500, frameWidth: 32, frameHeight: 64 },
   tree_campus_0: { frames: 1, durationMs: 0, frameWidth: 32, frameHeight: 48 },
   tree_campus_1: { frames: 1, durationMs: 0, frameWidth: 32, frameHeight: 48 },
   bench: { frames: 1, durationMs: 0, frameWidth: 32, frameHeight: 32 },
-  vending_machine: { frames: 1, durationMs: 0, frameWidth: 32, frameHeight: 32 },
-  bus_stop: { frames: 1, durationMs: 0, frameWidth: 64, frameHeight: 48 },
+  vending_machine: { frames: 4, durationMs: 1200, frameWidth: 32, frameHeight: 32 },
+  bus_stop: { frames: 4, durationMs: 1400, frameWidth: 64, frameHeight: 48 },
   coastal_boat: { frames: 2, durationMs: 1200, frameWidth: 64, frameHeight: 32 },
   cloud_shadow: { frames: 1, durationMs: 0, frameWidth: 128, frameHeight: 64 },
+  grass_sway_0: { frames: 4, durationMs: 1600, frameWidth: 32, frameHeight: 32 },
+  grass_sway_1: { frames: 4, durationMs: 1700, frameWidth: 32, frameHeight: 32 },
+  flower_patch: { frames: 4, durationMs: 1800, frameWidth: 32, frameHeight: 32 },
+  tree_campus_sway_0: { frames: 4, durationMs: 2000, frameWidth: 48, frameHeight: 56 },
+  tree_campus_sway_1: { frames: 4, durationMs: 2100, frameWidth: 48, frameHeight: 56 },
+  palm_sway: { frames: 4, durationMs: 1800, frameWidth: 48, frameHeight: 64 },
+  bush_cluster_0: { frames: 4, durationMs: 1900, frameWidth: 32, frameHeight: 24 },
+  bush_cluster_1: { frames: 4, durationMs: 1900, frameWidth: 32, frameHeight: 24 },
+  campus_planter: { frames: 4, durationMs: 1900, frameWidth: 32, frameHeight: 24 },
+  garden_stone: { frames: 1, durationMs: 0, frameWidth: 32, frameHeight: 16 },
+  campus_gate: { frames: 4, durationMs: 1400, frameWidth: 64, frameHeight: 48 },
+  cloud_shadow_soft: { frames: 1, durationMs: 0, frameWidth: 192, frameHeight: 96 },
+  table_meal_set: { frames: 2, durationMs: 1100, frameWidth: 32, frameHeight: 32 },
+  parked_scooter: { frames: 1, durationMs: 0, frameWidth: 32, frameHeight: 32 },
+  seagull: { frames: 4, durationMs: 640, frameWidth: 16, frameHeight: 16 },
+  boat_wake: { frames: 2, durationMs: 800, frameWidth: 64, frameHeight: 32 },
+  door_glow_warm: { frames: 2, durationMs: 1400, frameWidth: 32, frameHeight: 32 },
+  headlight_cone: { frames: 1, durationMs: 0, frameWidth: 64, frameHeight: 32 },
+  brake_glow: { frames: 1, durationMs: 0, frameWidth: 16, frameHeight: 16 },
+  street_halo_warm: { frames: 2, durationMs: 1600, frameWidth: 64, frameHeight: 64 },
 };
 
 export function getPropSprite(type: PropType): SpriteDescriptor {
@@ -194,4 +277,60 @@ export function getPropSprite(type: PropType): SpriteDescriptor {
 
 export function getEmoteSpriteUrl(type: EmoteType): string {
   return `${BASE_PATH}/emotes/emote_${type}.png`;
+}
+
+export type UiFrameName =
+  | 'panel_dark'
+  | 'panel_light'
+  | 'slot_inset'
+  | 'slot_selected'
+  | 'alert_banner'
+  | 'tooltip_dark'
+  | 'tab_active'
+  | 'tab_idle';
+
+export type UiButtonVariant = 'btn_gold' | 'btn_blue' | 'btn_slate' | 'btn_light' | 'btn_danger';
+
+export type UiButtonState = 'normal' | 'hover' | 'pressed';
+
+export type UiIconName =
+  | 'ico_gold'
+  | 'ico_material'
+  | 'ico_energy'
+  | 'ico_worker'
+  | 'ico_research'
+  | 'ico_component'
+  | 'ico_data'
+  | 'ico_sun'
+  | 'ico_sunset'
+  | 'ico_moon'
+  | 'ico_ap'
+  | 'ico_clock'
+  | 'ico_warning'
+  | 'ico_check'
+  | 'ico_checkbox_empty'
+  | 'ico_map'
+  | 'ico_tech'
+  | 'ico_market'
+  | 'ico_trophy'
+  | 'ico_build'
+  | 'ico_shield'
+  | 'ico_cafe'
+  | 'ico_projector'
+  | 'ico_settings'
+  | 'ico_close'
+  | 'ico_upgrade'
+  | 'ico_pause'
+  | 'ico_play';
+
+export function getUiFrameUrl(name: UiFrameName): string {
+  return `${BASE_PATH}/ui/frames/${name}.png`;
+}
+
+export function getUiButtonUrl(variant: UiButtonVariant, state: UiButtonState = 'normal'): string {
+  return `${BASE_PATH}/ui/buttons/${variant}_${state}.png`;
+}
+
+export function getUiIconUrl(name: UiIconName): string {
+  return `${BASE_PATH}/ui/icons/${name}.png`;
 }

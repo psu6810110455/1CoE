@@ -8,11 +8,13 @@ from pathlib import Path
 
 from gen_amenities import generate_all_amenities
 from gen_buildings import generate_all_buildings
+from gen_defenses import generate_all_defenses
 from gen_disasters import generate_all_disasters
 from gen_emotes import generate_all_emotes
 from gen_npcs import generate_all_npcs
 from gen_props import generate_all_props
 from gen_terrain import generate_all_terrain
+from gen_ui import generate_all_ui
 from gen_vehicles import generate_all_vehicles
 from qa_check import run_qa
 
@@ -36,15 +38,21 @@ def _card_html(rel: str, meta: dict) -> str:
 
 
 def write_preview_html(out_root: Path, manifest: dict) -> None:
+    total_assets = sum(
+        len(manifest[k])
+        for k in ("buildings", "amenities", "defenses", "terrain", "vehicles", "props", "emotes", "npcs", "disasters", "ui")
+    )
     sections = [
-        ("Buildings (30 · 24 Animated 4-Frame + 6 Static Paused)", "buildings"),
-        ("Amenities — Shops & Lounge (4 · 4-Frame Strips)", "amenities"),
-        ("Vehicles — 4 Directions (12 · 2-Frame Strips)", "vehicles"),
-        ("Props & Night Lighting (9)", "props"),
-        ("NPC Emote Balloons (6 · 16×16)", "emotes"),
-        ("Terrain Tiles (26 · 5 Animated Coast/Hazard + 21 Static)", "terrain"),
-        ("NPC Sprite Strips (20 · 4-Frame)", "npcs"),
-        ("Disaster Overlays (3 · 4-Frame)", "disasters"),
+        (f"Pixel Game UI — 9-Slice Frames, Buttons & 16×16 Icons ({len(manifest['ui'])})", "ui"),
+        (f"Meadow Grass, Roads, Walkways, Coast & Edge Caps ({len(manifest['terrain'])})", "terrain"),
+        (f"Disaster Defenses — Seawall, Ash Dome & EMP Jammer ({len(manifest['defenses'])})", "defenses"),
+        (f"Wind-Swaying Nature, Wildlife & Night Lighting Props ({len(manifest['props'])})", "props"),
+        (f"NPC Actions — Work, Dining, Carrying, Sitting & Riders ({len(manifest['npcs'])})", "npcs"),
+        (f"Buildings — 6 Types × 5 States ({len(manifest['buildings'])})", "buildings"),
+        (f"Amenities — Shops & Lounge ({len(manifest['amenities'])})", "amenities"),
+        (f"Vehicles — 4 Directions ({len(manifest['vehicles'])})", "vehicles"),
+        (f"NPC Emote Balloons ({len(manifest['emotes'])})", "emotes"),
+        (f"Disaster Overlays ({len(manifest['disasters'])})", "disasters"),
     ]
 
     sections_html = "\n".join(
@@ -58,10 +66,10 @@ def write_preview_html(out_root: Path, manifest: dict) -> None:
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>1CoE Tech Empire · Pixel-Tech Asset Workbench (110 PNGs)</title>
+  <title>1CoE Tech Empire · Pixel-Tech Asset Workbench ({total_assets} PNGs)</title>
   <style>
-    :root {{ --bg: #F8FAFC; --page-bg: #F1F5F9; --ink: #0F2942; }}
-    body.night-mode {{ --bg: #0F172A; --page-bg: #0B1120; --ink: #E2E8F0; }}
+    :root {{ --bg: #5BA652; --page-bg: #F1F5F9; --ink: #0F2942; }}
+    body.night-mode {{ --bg: #0B1730; --page-bg: #070E1F; --ink: #E2E8F0; }}
     body {{ font-family: system-ui, sans-serif; background: var(--page-bg); color: var(--ink); margin: 0; padding: 20px; transition: background 0.2s; }}
     .bar {{ position: sticky; top: 8px; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; background: #0F2942; color: #fff; padding: 12px; border: 2px solid #06B6D4; box-shadow: 3px 3px 0 #06B6D4; }}
     button {{ padding: 6px 10px; border: 2px solid #0F2942; background: #EFF6FF; color: #0F2942; font-weight: 800; cursor: pointer; }}
@@ -75,18 +83,18 @@ def write_preview_html(out_root: Path, manifest: dict) -> None:
     body.paused .strip-img {{ animation: none !important; }}
     @keyframes stripSlide {{ from {{ transform: translateX(0%); }} to {{ transform: translateX(-100%); }} }}
     .lbl {{ font-family: monospace; font-size: 11px; color: #0F2942; background: rgba(255,255,255,0.92); padding: 2px 6px; border: 1px solid #0F2942; }}
-    .lbl span {{ color: #4F46E5; font-weight: 800; }}
+    .lbl span {{ color: #1D4ED8; font-weight: 800; }}
   </style>
 </head>
 <body>
   <div class="bar">
-    <strong>1CoE Pixel-Tech Workbench (110 PNGs)</strong>
+    <strong>1CoE Pixel-Tech Workbench ({total_assets} PNGs)</strong>
     <button onclick="setZoom(1.125)">75% (72px)</button>
     <button onclick="setZoom(1.5)">100% (96px)</button>
     <button onclick="setZoom(2.09375)">140% (134px)</button>
+    <button onclick="setBg('url(terrain/land_0.png)', false)">BG: Meadow Grass</button>
     <button onclick="setBg('#F8FAFC', false)">BG: Day White</button>
-    <button onclick="setBg('url(terrain/land_0.png)', false)">BG: Day Grass</button>
-    <button onclick="setBg('#0F172A', true)">BG: Night Mode</button>
+    <button onclick="setBg('#0B1730', true)">BG: Night Mode</button>
     <button id="playBtn" class="active" onclick="togglePlay()">Pause</button>
     <button onclick="stepFrame(-1)">&lt; Frame</button>
     <button onclick="stepFrame(1)">Frame &gt;</button>
@@ -100,7 +108,7 @@ def write_preview_html(out_root: Path, manifest: dict) -> None:
       document.querySelectorAll('.viewport').forEach((vp) => {{
         const fw = Number(vp.dataset.fw);
         const fh = Number(vp.dataset.fh);
-        const mult = fw <= 16 ? s * 2.5 : (fw === 32 ? s * 1.5 : s);
+        const mult = fw <= 16 ? s * 2.5 : (fw <= 32 ? s * 1.5 : s);
         vp.style.width = Math.round(fw * mult) + 'px';
         vp.style.height = Math.round(fh * mult) + 'px';
       }});
@@ -139,15 +147,20 @@ def write_preview_html(out_root: Path, manifest: dict) -> None:
 
 
 def _index_entries(entries: list[dict]) -> dict[str, dict]:
-    return {
-        e["path"]: {
+    indexed: dict[str, dict] = {}
+    for e in entries:
+        meta = {
             "frames": e["frames"],
             "frameWidth": e["frameWidth"],
             "frameHeight": e["frameHeight"],
             "durationMs": e["durationMs"],
         }
-        for e in entries
-    }
+        if "opaque" in e:
+            meta["opaque"] = e["opaque"]
+        if e.get("translucent"):
+            meta["translucent"] = True
+        indexed[e["path"]] = meta
+    return indexed
 
 
 def main() -> int:
@@ -156,31 +169,27 @@ def main() -> int:
 
     building_entries = generate_all_buildings(out_root / "buildings")
     amenity_entries = generate_all_amenities(out_root / "amenities")
+    defense_entries = generate_all_defenses(out_root / "defenses")
     terrain_entries = generate_all_terrain(out_root / "terrain")
     vehicle_entries = generate_all_vehicles(out_root / "vehicles")
     prop_entries = generate_all_props(out_root / "props")
     emote_entries = generate_all_emotes(out_root / "emotes")
-    npc_files = generate_all_npcs(out_root / "npcs")
+    npc_entries = generate_all_npcs(out_root / "npcs")
     disaster_files = generate_all_disasters(out_root / "disasters")
+    ui_entries = generate_all_ui(out_root / "ui")
 
     manifest = {
-        "schemaVersion": 3,
+        "schemaVersion": 5,
         "tileSize": 64,
         "buildings": _index_entries(building_entries),
         "amenities": _index_entries(amenity_entries),
+        "defenses": _index_entries(defense_entries),
         "terrain": _index_entries(terrain_entries),
         "vehicles": _index_entries(vehicle_entries),
         "props": _index_entries(prop_entries),
         "emotes": _index_entries(emote_entries),
-        "npcs": {
-            f"npcs/{name}": {
-                "frames": 4,
-                "frameWidth": 32,
-                "frameHeight": 32,
-                "durationMs": 720,
-            }
-            for name in npc_files
-        },
+        "npcs": _index_entries(npc_entries),
+        "ui": _index_entries(ui_entries),
         "disasters": {
             f"disasters/{name}": {
                 "frames": 4,
@@ -199,9 +208,10 @@ def main() -> int:
 
     print(
         f"Generated {len(building_entries)} buildings, {len(amenity_entries)} amenities, "
-        f"{len(terrain_entries)} terrain, {len(vehicle_entries)} vehicles, "
-        f"{len(prop_entries)} props, {len(emote_entries)} emotes, "
-        f"{len(npc_files)} npcs, {len(disaster_files)} disasters."
+        f"{len(defense_entries)} defenses, {len(terrain_entries)} terrain, "
+        f"{len(vehicle_entries)} vehicles, {len(prop_entries)} props, "
+        f"{len(emote_entries)} emotes, {len(npc_entries)} npcs, "
+        f"{len(disaster_files)} disasters, {len(ui_entries)} UI assets."
     )
     ok = run_qa(out_root)
     return 0 if ok else 1
