@@ -14,7 +14,7 @@
 
 1. ตรวจ `git status -sb` และอ่าน Issue ประกาศล่าสุด หากมีงานค้างให้รักษาไว้ อย่าสลับ branch ทับงาน
 2. ใช้ clone หรือ worktree ของแต่ละคน อัปเดตข้อมูลด้วย `git fetch origin` แล้วแตก feature branch จาก `origin/redesign/tech-empire` เมื่อเจ้าของงานพร้อม
-3. รูปแบบชื่อ `feat/AG1-<issue>-<slug>`, `feat/AG2-<issue>-<slug>` หรือ `feat/CODEX-<issue>-<slug>` ส่ง PR กลับ `redesign/tech-empire` ระบุงานและหลักฐานทดสอบ
+3. รูปแบบชื่อ `feat/AG1-<issue>-<slug>`, `feat/AG2-<issue>-<slug>` หรือ `feat/<slug>` สำหรับ 496 ให้ตั้งตามงาน เช่น `feat/monitoring` และระบุเลข Issue ใน PR ส่ง PR กลับ `redesign/tech-empire` ระบุงานและหลักฐานทดสอบ
 4. แจ้ง REQUEST ก่อนแก้ข้ามพื้นที่ รวมถึง root config, lockfile และ schema ให้ทั้งสองฝั่งตรวจ contract ก่อนใช้เป็นฐานพัฒนา
 5. ใช้ Issues/PR ตามสิทธิ์ที่เจ้าของบัญชีอนุญาต หากส่งเองไม่ได้ให้เตรียมข้อความให้สมาชิกนำไปโพสต์ ห้ามแชร์ token, secrets หรือไฟล์ .env จริง
 6. ห้าม force push, merge เข้า main/develop หรือ deploy โดยไม่มีการอนุมัติ เก็บประวัติและงานหมวด 3 เดิมไว้
