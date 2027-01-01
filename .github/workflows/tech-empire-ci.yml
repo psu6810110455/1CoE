@@ -53,6 +53,8 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npm run lint
+      - name: Health, alerts and budget tests
+        run: make ops-test
       - name: Shared contracts and fixtures
         run: node --test packages/shared/test/*.test.mjs
       # Exercise both real data services on the disposable runner.
