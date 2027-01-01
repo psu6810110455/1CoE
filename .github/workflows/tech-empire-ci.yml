@@ -64,6 +64,8 @@ jobs:
         run: ./node_modules/.bin/tsx --test apps/api/test/*.test.ts
       - name: C-003 realtime integration
         run: ./node_modules/.bin/tsx --test scripts/c003-realtime.test.mjs
+      - name: Cross-origin deployment checks on loopback
+        run: node --test scripts/deployment-check.test.mjs
       - name: Vite and Socket.IO transport
         if: hashFiles('scripts/socket-proxy.test.mjs') != ''
         run: npm run test:socket
